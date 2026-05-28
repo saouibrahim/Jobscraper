@@ -1,0 +1,204 @@
+name: jobscraper
+
+services:
+  api:
+    profiles:
+      - app
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      APP_URL: http://web:3000
+      API_URL: http://api:8000
+      SCRAPER_URL: http://scraper:8010
+      AI_URL: http://ai:8020
+      JOBSCRAPER_API_AI_URL: http://ai:8020
+      DATABASE_URL: ${JOBSCRAPER_DATABASE_URL:-postgresql+psycopg://jobscraper:jobscraper@postgres:5432/jobscraper}
+      REDIS_URL: ${JOBSCRAPER_REDIS_URL:-redis://redis:6379/0}
+      RABBITMQ_URL: ${JOBSCRAPER_RABBITMQ_URL:-amqp://jobscraper:jobscraper@rabbitmq:5672//}
+      OPENSEARCH_URL: ${JOBSCRAPER_OPENSEARCH_URL:-http://opensearch:9200}
+      WEAVIATE_URL: ${JOBSCRAPER_WEAVIATE_URL:-http://weaviate:8080}
+      S3_ENDPOINT_URL: ${JOBSCRAPER_S3_ENDPOINT_URL:-http://minio:9000}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-jobscraper}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-jobscraper-secret}
+      S3_BUCKET: ${S3_BUCKET:-jobscraper-local}
+      S3_REGION: ${S3_REGION:-local}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - opensearch
+      - weaviate
+      - minio
+    restart: unless-stopped
+
+  scraper:
+    profiles:
+      - app
+    build:
+      context: .
+      dockerfile: services/scraper/Dockerfile
+      args:
+        SCRAPLING_EXTRAS: ${SCRAPLING_EXTRAS:-fetchers}
+        INSTALL_PLAYWRIGHT_BROWSERS: ${INSTALL_PLAYWRIGHT_BROWSERS:-false}
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      API_URL: http://api:8000
+      SCRAPER_URL: http://scraper:8010
+      DATABASE_URL: ${JOBSCRAPER_DATABASE_URL:-postgresql+psycopg://jobscraper:jobscraper@postgres:5432/jobscraper}
+      REDIS_URL: ${JOBSCRAPER_REDIS_URL:-redis://redis:6379/0}
+      RABBITMQ_URL: ${JOBSCRAPER_RABBITMQ_URL:-amqp://jobscraper:jobscraper@rabbitmq:5672//}
+      CELERY_BROKER_URL: ${JOBSCRAPER_CELERY_BROKER_URL:-amqp://jobscraper:jobscraper@rabbitmq:5672//}
+      CELERY_RESULT_BACKEND: ${JOBSCRAPER_CELERY_RESULT_BACKEND:-redis://redis:6379/1}
+      OPENSEARCH_URL: ${JOBSCRAPER_OPENSEARCH_URL:-http://opensearch:9200}
+      WEAVIATE_URL: ${JOBSCRAPER_WEAVIATE_URL:-http://weaviate:8080}
+    ports:
+      - "${SCRAPER_PORT:-8010}:8010"
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    restart: unless-stopped
+
+  ai:
+    profiles:
+      - app
+    build:
+      context: .
+      dockerfile: services/ai/Dockerfile
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      API_URL: http://api:8000
+      AI_URL: http://ai:8020
+      DATABASE_URL: ${JOBSCRAPER_DATABASE_URL:-postgresql+psycopg://jobscraper:jobscraper@postgres:5432/jobscraper}
+      REDIS_URL: ${JOBSCRAPER_REDIS_URL:-redis://redis:6379/0}
+      WEAVIATE_URL: ${JOBSCRAPER_WEAVIATE_URL:-http://weaviate:8080}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      CUSTOM_AI_API_KEY: ${CUSTOM_AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_CUSTOM_BASE_URL: ${AI_CUSTOM_BASE_URL:-}
+      ANTHROPIC_API_VERSION: ${ANTHROPIC_API_VERSION:-2023-06-01}
+      AI_RESUME_INPUT_CHAR_LIMIT: ${AI_RESUME_INPUT_CHAR_LIMIT:-12000}
+      AI_RESUME_MAX_OUTPUT_TOKENS: ${AI_RESUME_MAX_OUTPUT_TOKENS:-700}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+    ports:
+      - "${AI_PORT:-8020}:8020"
+    depends_on:
+      - postgres
+      - redis
+      - weaviate
+    restart: unless-stopped
+
+  web:
+    profiles:
+      - web
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      API_URL: http://api:8000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: jobscraper
+      POSTGRES_USER: jobscraper
+      POSTGRES_PASSWORD: jobscraper
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docs/architecture/database-schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobscraper -d jobscraper"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: jobscraper
+      RABBITMQ_DEFAULT_PASS: jobscraper
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  opensearch:
+    image: opensearchproject/opensearch:2
+    environment:
+      discovery.type: single-node
+      plugins.security.disabled: "true"
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: "JobScraperLocal123!"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+
+  weaviate:
+    image: semitechnologies/weaviate:1.25.8
+    environment:
+      QUERY_DEFAULTS_LIMIT: "25"
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "node1"
+    ports:
+      - "8080:8080"
+    volumes:
+      - weaviate-data:/var/lib/weaviate
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: jobscraper
+      MINIO_ROOT_PASSWORD: jobscraper-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: ["server", "/data", "--console-address", ":9001"]
+    volumes:
+      - minio-data:/data
+
+volumes:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  opensearch-data:
+  weaviate-data:
+  minio-data:

@@ -1,0 +1,104 @@
+from enum import StrEnum
+from typing import Any
+
+from pydantic import AnyHttpUrl, BaseModel, Field
+
+
+class SourceType(StrEnum):
+    LINKEDIN = "linkedin"
+    INDEED = "indeed"
+    JOBTEASER = "jobteaser"
+    WELCOME_TO_THE_JUNGLE = "welcome_to_the_jungle"
+    GLASSDOOR = "glassdoor"
+    MONSTER = "monster"
+    COMPANY_CAREER_PAGE = "company_career_page"
+    CUSTOM = "custom"
+
+
+class FetchMode(StrEnum):
+    STATIC = "static"
+    DYNAMIC = "dynamic"
+    STEALTH = "stealth"
+
+
+class ScrapeRunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    PAUSED = "paused"
+
+
+class SourceConfig(BaseModel):
+    source_type: SourceType
+    url: AnyHttpUrl
+    fetch_mode: FetchMode = FetchMode.STATIC
+    listing_selector: str | None = None
+    title_selector: str | None = None
+    company_selector: str | None = None
+    location_selector: str | None = None
+    description_selector: str | None = None
+    link_selector: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class SourcePolicy(BaseModel):
+    allowed: bool = True
+    access_type: str = "public"
+    rate_limit_per_hour: int = Field(default=60, ge=1, le=10000)
+    requires_admin_ack: bool = False
+    admin_acknowledged: bool = False
+    notes: str | None = None
+
+
+class ScrapeRequest(BaseModel):
+    source: SourceConfig
+    limit: int = Field(default=25, ge=1, le=100)
+    policy: SourcePolicy = Field(default_factory=SourcePolicy)
+    requested_by: str | None = None
+    tenant_id: str | None = None
+
+
+class RawJobListing(BaseModel):
+    source_type: SourceType
+    source_url: str
+    title: str | None = None
+    company: str | None = None
+    location: str | None = None
+    description: str | None = None
+    apply_url: str | None = None
+    raw: dict[str, Any] = Field(default_factory=dict)
+
+
+class NormalizedJobListing(BaseModel):
+    fingerprint: str
+    source_type: SourceType
+    source_url: str
+    title: str
+    company: str | None = None
+    location: str | None = None
+    description: str | None = None
+    apply_url: str | None = None
+
+
+class ScrapePreviewResponse(BaseModel):
+    raw: list[RawJobListing]
+    normalized: list[NormalizedJobListing]
+
+
+class ScrapeRun(BaseModel):
+    id: str
+    status: ScrapeRunStatus
+    source: SourceConfig
+    requested_by: str | None = None
+    tenant_id: str | None = None
+    raw_count: int = 0
+    normalized_count: int = 0
+    error: str | None = None
+    raw: list[RawJobListing] = Field(default_factory=list)
+    normalized: list[NormalizedJobListing] = Field(default_factory=list)
+
+
+class ScrapeRunList(BaseModel):
+    runs: list[ScrapeRun]

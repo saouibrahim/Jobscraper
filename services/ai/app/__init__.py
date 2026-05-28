@@ -1,0 +1,1 @@
+"""JobScraper AI service package."""

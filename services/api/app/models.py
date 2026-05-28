@@ -1,0 +1,458 @@
+from datetime import datetime
+from enum import Enum
+from typing import Any
+
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
+
+
+class APIStatus(BaseModel):
+    status: str
+    service: str = "api"
+    version: str
+    environment: str
+
+
+class UserProfile(BaseModel):
+    id: str
+    tenant_id: str
+    name: str
+    email: str
+    role: str
+    permissions: list[str] = Field(default_factory=list)
+    phone: str | None = None
+    location: str | None = None
+    current_title: str | None = None
+    years_experience: int | None = Field(default=None, ge=0, le=80)
+    linkedin_url: AnyHttpUrl | None = None
+    github_url: AnyHttpUrl | None = None
+    portfolio_url: AnyHttpUrl | None = None
+    work_authorization: str | None = None
+    languages: list[str] = Field(default_factory=list)
+
+
+class AuthSessionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=240)
+
+
+class AuthSessionRead(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserProfile
+    message: str
+
+
+class UserProfileUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: str | None = Field(default=None, min_length=3, max_length=240)
+    phone: str | None = Field(default=None, max_length=80)
+    location: str | None = Field(default=None, max_length=160)
+    current_title: str | None = Field(default=None, max_length=160)
+    years_experience: int | None = Field(default=None, ge=0, le=80)
+    linkedin_url: AnyHttpUrl | None = None
+    github_url: AnyHttpUrl | None = None
+    portfolio_url: AnyHttpUrl | None = None
+    work_authorization: str | None = Field(default=None, max_length=160)
+    languages: list[str] | None = None
+
+
+class JobSearchPreferences(BaseModel):
+    tenant_id: str
+    user_id: str
+    target_titles: list[str] = Field(default_factory=list)
+    target_locations: list[str] = Field(default_factory=list)
+    remote_preference: str = "hybrid_or_remote"
+    seniority: str = "mid_senior"
+    salary_min: int | None = Field(default=None, ge=0)
+    salary_currency: str = Field(default="USD", min_length=3, max_length=3)
+    industries: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+    excluded_keywords: list[str] = Field(default_factory=list)
+    visa_sponsorship_required: bool = False
+    updated_at: datetime
+
+
+class JobSearchPreferencesUpdate(BaseModel):
+    target_titles: list[str] | None = None
+    target_locations: list[str] | None = None
+    remote_preference: str | None = Field(default=None, max_length=80)
+    seniority: str | None = Field(default=None, max_length=80)
+    salary_min: int | None = Field(default=None, ge=0)
+    salary_currency: str | None = Field(default=None, min_length=3, max_length=3)
+    industries: list[str] | None = None
+    skills: list[str] | None = None
+    excluded_keywords: list[str] | None = None
+    visa_sponsorship_required: bool | None = None
+
+
+class TenantPlan(str, Enum):
+    starter = "starter"
+    growth = "growth"
+    scale = "scale"
+
+
+class TenantStatus(str, Enum):
+    active = "active"
+    trialing = "trialing"
+    suspended = "suspended"
+
+
+class TenantCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    plan: TenantPlan = TenantPlan.starter
+
+
+class TenantUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    plan: TenantPlan | None = None
+    status: TenantStatus | None = None
+
+
+class TenantRead(BaseModel):
+    id: str
+    name: str
+    plan: TenantPlan
+    status: TenantStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+class SourceType(str, Enum):
+    job_board = "job_board"
+    company_site = "company_site"
+    ats = "ats"
+    rss = "rss"
+    api = "api"
+
+
+class SourceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    type: SourceType
+    url: AnyHttpUrl
+    is_active: bool = True
+    cadence_minutes: int = Field(default=1440, ge=15, le=10080)
+    tags: list[str] = Field(default_factory=list)
+
+
+class SourceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    type: SourceType | None = None
+    url: AnyHttpUrl | None = None
+    is_active: bool | None = None
+    cadence_minutes: int | None = Field(default=None, ge=15, le=10080)
+    tags: list[str] | None = None
+
+
+class SourceRead(BaseModel):
+    id: str
+    tenant_id: str
+    name: str
+    type: SourceType
+    url: AnyHttpUrl
+    is_active: bool
+    cadence_minutes: int
+    tags: list[str]
+    total_jobs_discovered: int
+    last_run_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ScrapeRunStatus(str, Enum):
+    queued = "queued"
+    running = "running"
+    succeeded = "succeeded"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class ScrapeRunCreate(BaseModel):
+    source_id: str
+
+
+class ScrapeRunRead(BaseModel):
+    id: str
+    tenant_id: str
+    source_id: str
+    status: ScrapeRunStatus
+    jobs_discovered: int = 0
+    error: str | None = None
+    started_at: datetime
+    finished_at: datetime | None = None
+
+
+class JobStatus(str, Enum):
+    active = "active"
+    expired = "expired"
+    archived = "archived"
+
+
+class JobCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    company: str = Field(min_length=1, max_length=180)
+    location: str = Field(default="Remote", max_length=180)
+    remote: bool = True
+    url: AnyHttpUrl
+    source_id: str | None = None
+    description: str = ""
+    salary_min: int | None = Field(default=None, ge=0)
+    salary_max: int | None = Field(default=None, ge=0)
+    currency: str = Field(default="USD", min_length=3, max_length=3)
+    tags: list[str] = Field(default_factory=list)
+    posted_at: datetime | None = None
+
+
+class JobRead(BaseModel):
+    id: str
+    tenant_id: str
+    source_id: str | None
+    title: str
+    company: str
+    location: str
+    remote: bool
+    url: AnyHttpUrl
+    description: str
+    salary_min: int | None
+    salary_max: int | None
+    currency: str
+    tags: list[str]
+    posted_at: datetime | None
+    discovered_at: datetime
+    status: JobStatus
+    ai_score: float | None = None
+
+
+class BookmarkCreate(BaseModel):
+    job_id: str
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class BookmarkRead(BaseModel):
+    id: str
+    tenant_id: str
+    job_id: str
+    notes: str | None
+    created_at: datetime
+
+
+class SavedSearchCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    query: str = Field(default="", max_length=300)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    alert_enabled: bool = False
+    alert_frequency: str = Field(default="daily", max_length=40)
+
+
+class SavedSearchUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    query: str | None = Field(default=None, max_length=300)
+    filters: dict[str, Any] | None = None
+    alert_enabled: bool | None = None
+    alert_frequency: str | None = Field(default=None, max_length=40)
+
+
+class SavedSearchRead(BaseModel):
+    id: str
+    tenant_id: str
+    name: str
+    query: str
+    filters: dict[str, Any]
+    alert_enabled: bool
+    alert_frequency: str
+    matched_jobs: int
+    last_run_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ApplicationStage(str, Enum):
+    wishlist = "wishlist"
+    applied = "applied"
+    screening = "screening"
+    interview = "interview"
+    offer = "offer"
+    rejected = "rejected"
+
+
+class ApplicationCreate(BaseModel):
+    job_id: str
+    stage: ApplicationStage = ApplicationStage.wishlist
+    notes: str | None = Field(default=None, max_length=2000)
+    resume_id: str | None = None
+    applied_at: datetime | None = None
+
+
+class ApplicationUpdate(BaseModel):
+    stage: ApplicationStage | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+    resume_id: str | None = None
+    applied_at: datetime | None = None
+
+
+class ApplicationRead(BaseModel):
+    id: str
+    tenant_id: str
+    job_id: str
+    stage: ApplicationStage
+    notes: str | None
+    resume_id: str | None
+    applied_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class KanbanColumn(BaseModel):
+    stage: ApplicationStage
+    count: int
+    applications: list[ApplicationRead]
+
+
+class KanbanBoard(BaseModel):
+    tenant_id: str
+    columns: list[KanbanColumn]
+
+
+class ResumeMetadataCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    file_name: str = Field(min_length=1, max_length=240)
+    content_type: str = Field(default="application/pdf", max_length=120)
+    size_bytes: int = Field(default=0, ge=0)
+    is_default: bool = False
+    extracted_text: str | None = Field(default=None, max_length=120000)
+
+
+class ResumeMetadataUpdate(BaseModel):
+    label: str | None = Field(default=None, min_length=1, max_length=120)
+    file_name: str | None = Field(default=None, min_length=1, max_length=240)
+    content_type: str | None = Field(default=None, max_length=120)
+    size_bytes: int | None = Field(default=None, ge=0)
+    is_default: bool | None = None
+
+
+class ResumeMetadataRead(BaseModel):
+    id: str
+    tenant_id: str
+    label: str
+    file_name: str
+    content_type: str
+    size_bytes: int
+    is_default: bool
+    extracted_text: str | None = None
+    analysis: "ResumeAnalysisRead | None" = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ResumeAnalysisRead(BaseModel):
+    summary: str
+    skills: list[str] = Field(default_factory=list)
+    seniority: str | None = None
+    years_experience: int | None = None
+    target_titles: list[str] = Field(default_factory=list)
+    strengths: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    recommended_searches: list[str] = Field(default_factory=list)
+    provider: str = "local"
+    model: str | None = None
+    provider_error: str | None = None
+    analyzed_at: datetime
+
+
+class ResumeAnalyzeRequest(BaseModel):
+    resume_id: str | None = None
+    label: str = Field(default="Uploaded resume", min_length=1, max_length=120)
+    file_name: str = Field(default="resume.txt", min_length=1, max_length=240)
+    content_type: str = Field(default="text/plain", max_length=120)
+    size_bytes: int = Field(default=0, ge=0)
+    is_default: bool = True
+    text: str = Field(min_length=1, max_length=120000)
+
+
+class ResumeAnalyzeResponse(BaseModel):
+    resume: ResumeMetadataRead
+    analysis: ResumeAnalysisRead
+
+
+class AIScoreRequest(BaseModel):
+    job_id: str | None = None
+    resume_id: str | None = None
+    job_title: str | None = None
+    job_description: str | None = None
+    resume_text: str | None = None
+
+
+class AIScoreRead(BaseModel):
+    score: float = Field(ge=0, le=1)
+    verdict: str
+    matched_keywords: list[str]
+    missing_keywords: list[str]
+    explanation: str
+
+
+class AnalyticsOverview(BaseModel):
+    tenant_id: str
+    total_jobs: int
+    total_sources: int
+    total_scrape_runs: int
+    total_bookmarks: int
+    total_saved_searches: int
+    total_applications: int
+    jobs_discovered_7d: int
+    saved_search_alerts: int
+    applications_by_stage: dict[ApplicationStage, int]
+
+
+class BillingCheckoutRequest(BaseModel):
+    plan: TenantPlan
+    seats: int = Field(default=1, ge=1, le=500)
+    success_url: AnyHttpUrl
+    cancel_url: AnyHttpUrl
+
+
+class BillingCheckoutRead(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    provider: str
+    plan: TenantPlan
+    checkout_url: AnyHttpUrl
+    expires_at: datetime
+    message: str
+
+
+class AIProvider(str, Enum):
+    local = "local"
+    openai = "openai"
+    anthropic = "anthropic"
+    mistral = "mistral"
+    deepseek = "deepseek"
+    custom = "custom"
+
+
+class AIProviderSettingsRead(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    provider: AIProvider
+    model: str
+    api_key_present: bool
+    custom_base_url: str | None = None
+    allowed_providers: list[AIProvider]
+    updated_at: datetime
+
+
+class AIProviderSettingsUpdate(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    provider: AIProvider | None = None
+    model: str | None = Field(default=None, min_length=1, max_length=160)
+    api_key: str | None = Field(default=None, max_length=500)
+    clear_api_key: bool = False
+    custom_base_url: str | None = Field(default=None, max_length=500)
+
+
+class AIProviderTestRead(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    ok: bool
+    provider: AIProvider
+    model: str
+    message: str

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Python version
+        run: python3 --version
+      - name: Check service Python syntax
+        run: python3 scripts/check-python-syntax.py
+
+  frontend-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Node metadata tools
+        run: |
+          node --version
+          npm --version
+      - name: Check package metadata without installing dependencies
+        run: node scripts/check-frontend-metadata.mjs
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose configuration
+        run: docker compose --profile app --profile web config
