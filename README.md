@@ -107,7 +107,3 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8020
 ```
-
-## Next Build Step
-
-Start with the MVP path in the blueprint: authentication, tenant setup, source management, queue-backed scraping, normalized listings, deduplication, saved searches, and the first CRM pipeline board.
