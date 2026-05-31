@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
-import { createSource, type SourceCreatePayload } from "@/lib/client-api";
+import { createScrapeRun, createSource, type SourceCreatePayload } from "@/lib/client-api";
 
 export function SourceCreateForm() {
   const [status, setStatus] = useState<string | null>(null);
@@ -16,15 +16,24 @@ export function SourceCreateForm() {
     setStatus(null);
 
     try {
-      await createSource({
+      const source = await createSource({
         name: String(form.get("name") ?? ""),
         type: String(form.get("type") ?? "company_site") as SourceCreatePayload["type"],
         url: String(form.get("url") ?? ""),
-        cadence_minutes: Number(form.get("cadence_minutes") || 1440),
+        cadence_minutes: Number(form.get("cadence_minutes") || 180),
         tags: splitList(String(form.get("tags") ?? "")),
         is_active: form.get("is_active") === "on"
       });
-      setStatus("Source created. Refresh the page to see it in the server-rendered list.");
+      if (form.get("run_now") === "on") {
+        const run = await createScrapeRun({ source_id: source.id, limit: 25 });
+        setStatus(
+          run.status === "succeeded"
+            ? `Source created and ${run.jobs_discovered} new listing(s) were added.`
+            : `Source created, but the first scrape needs attention: ${run.error ?? "scrape failed"}`
+        );
+      } else {
+        setStatus("Source created. Open it from Sources or start a scrape when you are ready.");
+      }
       event.currentTarget.reset();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Unable to create source");
@@ -55,7 +64,7 @@ export function SourceCreateForm() {
       </label>
       <label className="grid gap-2 text-sm font-medium">
         Cadence
-        <input name="cadence_minutes" type="number" min="15" defaultValue="1440" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
+        <input name="cadence_minutes" type="number" min="15" defaultValue="180" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
       </label>
       <button className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -68,6 +77,10 @@ export function SourceCreateForm() {
       <label className="flex items-center gap-2 text-sm lg:col-span-3">
         <input name="is_active" type="checkbox" defaultChecked className="h-4 w-4" />
         Enable source immediately
+      </label>
+      <label className="flex items-center gap-2 text-sm lg:col-span-2">
+        <input name="run_now" type="checkbox" defaultChecked className="h-4 w-4" />
+        Run the first scrape now
       </label>
       {status ? <p className="text-sm text-muted-foreground lg:col-span-5">{status}</p> : null}
     </form>

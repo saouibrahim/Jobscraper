@@ -2,7 +2,6 @@ import {
   Activity,
   Bell,
   BriefcaseBusiness,
-  ChevronDown,
   DatabaseZap,
   KanbanSquare,
   LayoutDashboard,
@@ -37,14 +36,14 @@ type StatCardProps = {
 };
 
 const navItems = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard, active: true },
-  { label: "Sources", href: "/sources", icon: DatabaseZap },
-  { label: "Listings", href: "/listings", icon: BriefcaseBusiness },
-  { label: "Pipeline", href: "/applications", icon: KanbanSquare },
-  { label: "Analytics", href: "/analytics", icon: TrendingUp },
-  { label: "Profile", href: "/profile", icon: UsersRound },
-  { label: "CV Studio", href: "/resumes", icon: Sparkles },
-  { label: "Settings", href: "/settings", icon: Settings }
+  { label: "Dashboard", href: "/app", icon: LayoutDashboard, active: true },
+  { label: "Sources", href: "/app/sources", icon: DatabaseZap },
+  { label: "Listings", href: "/app/listings", icon: BriefcaseBusiness },
+  { label: "Pipeline", href: "/app/applications", icon: KanbanSquare },
+  { label: "Analytics", href: "/app/analytics", icon: TrendingUp },
+  { label: "Profile", href: "/app/profile", icon: UsersRound },
+  { label: "CV Studio", href: "/app/resumes", icon: Sparkles },
+  { label: "Settings", href: "/app/settings", icon: Settings }
 ];
 
 const numberFormatter = new Intl.NumberFormat("en-US");
@@ -85,7 +84,7 @@ export function DashboardShell({ dashboard }: DashboardShellProps) {
   return (
     <div className="min-h-screen bg-background/70 text-foreground lg:flex">
       <aside className="hidden w-72 shrink-0 border-r border-border bg-card/80 px-4 py-5 shadow-panel backdrop-blur lg:flex lg:flex-col">
-        <div className="flex items-center gap-3 px-2">
+        <Link href="/app" className="flex items-center gap-3 px-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -93,17 +92,7 @@ export function DashboardShell({ dashboard }: DashboardShellProps) {
             <p className="text-sm font-semibold tracking-wide">JobScraper</p>
             <p className="text-xs text-muted-foreground">Talent Ops Cloud</p>
           </div>
-        </div>
-
-        <div className="mt-7 rounded-lg border border-border bg-background/50 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Workspace</p>
-              <p className="mt-1 text-sm font-semibold">Acme Hiring Desk</p>
-            </div>
-            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          </div>
-        </div>
+        </Link>
 
         <nav className="mt-6 space-y-1">
           {navItems.map((item) => {
@@ -182,11 +171,11 @@ export function DashboardShell({ dashboard }: DashboardShellProps) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link href="/listings" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:bg-muted">
+              <Link href="/app/listings" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:bg-muted">
                 <ListFilter className="h-4 w-4" aria-hidden="true" />
                 Segment
               </Link>
-              <Link href="/sources" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:opacity-90">
+              <Link href="/app/sources" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:opacity-90">
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New source
               </Link>

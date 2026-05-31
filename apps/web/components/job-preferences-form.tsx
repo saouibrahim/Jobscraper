@@ -114,7 +114,7 @@ export function JobPreferencesForm() {
           <button className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
             {isSubmitting ? "Saving..." : "Save job preferences"}
           </button>
-          <Link className="h-11 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold" href="/resumes">
+          <Link className="h-11 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold" href="/app/resumes">
             Go to CV Studio
           </Link>
         </div>

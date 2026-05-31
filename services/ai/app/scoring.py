@@ -103,9 +103,15 @@ def analyze_resume_locally(text: str) -> ResumeAnalyzeResponse:
 
     summary_skills = ", ".join(normalized_skills[:8]) or "the extracted CV content"
     summary_roles = ", ".join(target_titles[:3]) or "roles matching the candidate background"
+    scorecard = _resume_scorecard(text, normalized_skills, target_titles)
+    overall_score = round(sum(item["score"] for item in scorecard) / max(len(scorecard), 1))
+    suggestions = _resume_suggestions(text, normalized_skills, target_titles, scorecard)
 
     return ResumeAnalyzeResponse(
         summary=f"Candidate profile shows experience with {summary_skills}. Best-fit searches should prioritize {summary_roles}.",
+        overall_score=overall_score,
+        scorecard=scorecard,
+        suggestions=suggestions,
         skills=normalized_skills,
         seniority=seniority,
         years_experience=None,
@@ -130,3 +136,85 @@ def _contains_skill(skill: str, lower_text: str, words: set[str]) -> bool:
     if " " in skill or "." in skill or "/" in skill:
         return skill in lower_text or compact in words
     return skill in words
+
+
+def _resume_scorecard(text: str, skills: list[str], target_titles: list[str]) -> list[dict]:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    bullet_count = sum(1 for line in lines if line.startswith(("-", "*", "•")) or line[:2].isdigit())
+    metric_count = sum(1 for token in text.split() if any(character.isdigit() for character in token))
+    word_count = len(text.split())
+
+    impact_score = min(100, 45 + metric_count * 8 + bullet_count * 2)
+    ats_score = min(100, 45 + len(skills) * 5 + len(target_titles) * 5)
+    clarity_score = 78 if 250 <= word_count <= 900 else 62 if word_count < 250 else 68
+    structure_score = min(100, 55 + min(len(lines), 30))
+
+    return [
+        {
+            "dimension": "Impact and metrics",
+            "score": impact_score,
+            "rationale": "Measures whether the CV uses quantified achievements instead of only responsibilities.",
+        },
+        {
+            "dimension": "ATS keyword coverage",
+            "score": ats_score,
+            "rationale": f"Detected {len(skills)} searchable skills and {len(target_titles)} likely target role signals.",
+        },
+        {
+            "dimension": "Clarity and length",
+            "score": clarity_score,
+            "rationale": f"CV contains about {word_count} words; concise, specific content usually performs better.",
+        },
+        {
+            "dimension": "Structure and scannability",
+            "score": structure_score,
+            "rationale": "Rewards clear sections, bullet-style formatting, and enough distinct content blocks for screening.",
+        },
+    ]
+
+
+def _resume_suggestions(
+    text: str, skills: list[str], target_titles: list[str], scorecard: list[dict]
+) -> list[dict]:
+    suggestions = []
+    if scorecard[0]["score"] < 75:
+        suggestions.append(
+            {
+                "title": "Add measurable outcomes",
+                "impact": "high",
+                "why": "Recruiters and ATS ranking systems respond better to proof of scope, scale, and results.",
+                "example_rewrite": "Improved scraping reliability by 32% by adding retries, validation, and observability.",
+                "copy_prompt": "Rewrite my CV bullets to include measurable outcomes. Keep each bullet under 25 words and do not invent facts.",
+            }
+        )
+    if len(skills) < 8:
+        suggestions.append(
+            {
+                "title": "Increase relevant keyword coverage",
+                "impact": "high",
+                "why": "The CV has too few explicit tools, platforms, and role keywords for strong matching.",
+                "example_rewrite": None,
+                "copy_prompt": "Extract missing ATS keywords from my target roles and suggest honest ways to add them to my CV.",
+            }
+        )
+    if not target_titles:
+        suggestions.append(
+            {
+                "title": "Make target roles obvious",
+                "impact": "medium",
+                "why": "A recruiter should understand the desired role within the first few seconds.",
+                "example_rewrite": "Backend Engineer focused on Python, APIs, automation, and data workflows.",
+                "copy_prompt": "Write a concise CV headline for my target jobs using only evidence from my CV.",
+            }
+        )
+    if len(text.split()) < 250:
+        suggestions.append(
+            {
+                "title": "Add more role evidence",
+                "impact": "medium",
+                "why": "The CV is short, which can make it hard to prove experience and seniority.",
+                "example_rewrite": None,
+                "copy_prompt": "Suggest CV sections or bullet topics I should add based on my current experience.",
+            }
+        )
+    return suggestions[:6]

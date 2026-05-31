@@ -30,7 +30,7 @@ export function ProfileClient() {
   }
 
   if (!profile || !preferences) {
-    return <Panel title="Loading profile">Loading your job search workspace...</Panel>;
+    return <Panel title="Loading profile">Loading your job search profile...</Panel>;
   }
 
   return (

@@ -1,0 +1,56 @@
+"use client";
+
+import { SignIn, SignUp } from "@clerk/nextjs";
+import { Github, LockKeyhole, Mail } from "lucide-react";
+
+import { LoginForm } from "@/components/login-form";
+
+export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
+  const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
+  if (hasClerk) {
+    return (
+      <div className="flex justify-center">
+        {mode === "sign-in" ? (
+          <SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl="/app" />
+        ) : (
+          <SignUp routing="hash" signInUrl="/login" forceRedirectUrl="/app" />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <LockKeyhole className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <h2 className="mt-4 text-xl font-semibold tracking-normal">OAuth sign-in</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Add Clerk keys to enable Google, GitHub, Microsoft, or passwordless login. Local development keeps the demo session available.
+        </p>
+        <div className="mt-5 grid gap-2">
+          {[
+            { label: "Continue with Google", icon: Mail },
+            { label: "Continue with GitHub", icon: Github }
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                disabled
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-muted-foreground opacity-70"
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <LoginForm />
+    </div>
+  );
+}

@@ -8,7 +8,7 @@ import { createDemoSession, saveSession } from "@/lib/client-api";
 export function LoginForm() {
   const router = useRouter();
   const [name, setName] = useState("Ibrahim");
-  const [email, setEmail] = useState("ibrahim@example.com");
+  const [email, setEmail] = useState("demo@jobscraper.local");
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -20,7 +20,7 @@ export function LoginForm() {
       const session = await createDemoSession({ name, email });
       saveSession(session);
       setStatus(session.message);
-      router.push("/job-preferences");
+      router.push("/app/job-preferences");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Unable to create session");
     } finally {

@@ -29,6 +29,9 @@ async def analyze_resume_with_ai_service(
     analyzed_at = data.get("analyzed_at")
     return ResumeAnalysisRead(
         summary=data.get("summary", payload.text[:500]),
+        overall_score=data.get("overall_score", 0),
+        scorecard=data.get("scorecard", []),
+        suggestions=data.get("suggestions", []),
         skills=data.get("skills", []),
         seniority=data.get("seniority"),
         years_experience=data.get("years_experience"),

@@ -2,6 +2,16 @@ import type { DashboardResult } from "@/lib/api";
 
 const browserApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ?? "http://localhost:8000";
 
+declare global {
+  interface Window {
+    Clerk?: {
+      session?: {
+        getToken: () => Promise<string | null>;
+      };
+    };
+  }
+}
+
 export type UserProfile = {
   id: string;
   tenant_id: string;
@@ -36,6 +46,19 @@ export type JobSearchPreferences = {
 
 export type ResumeAnalysis = {
   summary: string;
+  overall_score: number;
+  scorecard: Array<{
+    dimension: string;
+    score: number;
+    rationale: string;
+  }>;
+  suggestions: Array<{
+    title: string;
+    impact: "high" | "medium" | "low";
+    why: string;
+    example_rewrite?: string | null;
+    copy_prompt: string;
+  }>;
   skills: string[];
   seniority?: string | null;
   years_experience?: number | null;
@@ -76,6 +99,44 @@ export type SourceCreatePayload = {
   is_active: boolean;
 };
 
+export type SourceRecord = {
+  id: string;
+  tenant_id: string;
+  name: string;
+  type: SourceCreatePayload["type"];
+  url: string;
+  is_active: boolean;
+  cadence_minutes: number;
+  tags: string[];
+  total_jobs_discovered: number;
+  last_run_at?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ScrapeRun = {
+  id: string;
+  tenant_id: string;
+  source_id: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  jobs_discovered: number;
+  error?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+};
+
+export type SourceRecommendation = {
+  id: string;
+  name: string;
+  type: SourceCreatePayload["type"];
+  url: string;
+  description: string;
+  region: string;
+  cadence_minutes: number;
+  tags: string[];
+  reason: string;
+};
+
 export type AIProvider = "local" | "openai" | "anthropic" | "mistral" | "deepseek" | "custom";
 
 export type AIProviderSettings = {
@@ -100,6 +161,17 @@ export type AIProviderTestResult = {
   provider: AIProvider;
   model: string;
   message: string;
+};
+
+export type DeploymentReadiness = {
+  ready: boolean;
+  environment: string;
+  checks: Array<{
+    key: string;
+    label: string;
+    ready: boolean;
+    detail: string;
+  }>;
 };
 
 export async function createDemoSession(payload: { name: string; email: string }) {
@@ -127,7 +199,23 @@ export async function listResumes() {
 }
 
 export async function createSource(payload: SourceCreatePayload) {
-  return apiPost("/v1/sources", payload);
+  return apiPost<SourceRecord>("/v1/sources", payload);
+}
+
+export async function getSourceRecommendations() {
+  return apiGet<SourceRecommendation[]>("/v1/sources/recommendations");
+}
+
+export async function createScrapeRun(payload: { source_id: string; limit?: number }) {
+  return apiPost<ScrapeRun>("/v1/scrape-runs", payload);
+}
+
+export async function createApplication(payload: {
+  job_id: string;
+  stage: "wishlist" | "applied" | "screening" | "interview" | "offer" | "rejected";
+  notes?: string | null;
+}) {
+  return apiPost("/v1/applications", payload);
 }
 
 export async function getAIProviderSettings() {
@@ -140,6 +228,10 @@ export async function updateAIProviderSettings(payload: AIProviderSettingsUpdate
 
 export async function testAIProviderSettings() {
   return apiPost<AIProviderTestResult>("/v1/admin/ai-provider/test", {});
+}
+
+export async function getDeploymentReadiness() {
+  return apiGet<DeploymentReadiness>("/v1/admin/deployment-readiness");
 }
 
 export async function analyzeResume(payload: {
@@ -199,9 +291,11 @@ async function apiPut<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function apiFormPost<T>(path: string, body: FormData): Promise<T> {
+  const authHeaders = await getAuthHeaders();
   const response = await fetch(`${browserApiUrl}${path}`, {
     method: "POST",
-    body
+    body,
+    headers: authHeaders
   });
 
   if (!response.ok) {
@@ -213,11 +307,13 @@ async function apiFormPost<T>(path: string, body: FormData): Promise<T> {
 }
 
 async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
+  const authHeaders = await getAuthHeaders();
   const response = await fetch(`${browserApiUrl}${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
+      ...authHeaders,
       ...init.headers
     }
   });
@@ -228,6 +324,29 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
   }
 
   return (await response.json()) as T;
+}
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  if (typeof window === "undefined") {
+    return {};
+  }
+
+  const token = await window.Clerk?.session?.getToken();
+  if (token) {
+    return { Authorization: `Bearer ${token}` };
+  }
+
+  const rawSession = window.localStorage.getItem("jobscraper.session");
+  if (!rawSession) {
+    return {};
+  }
+
+  try {
+    const session = JSON.parse(rawSession) as { access_token?: string };
+    return session.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  } catch {
+    return {};
+  }
 }
 
 export function dashboardModeLabel(dashboard: DashboardResult) {

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Bookmark, MapPin, MoreHorizontal } from "lucide-react";
 
+import { createApplication } from "@/lib/client-api";
 import type { ApplicationStage, JobListing } from "@/lib/api";
 
 type ListingsTableProps = {
@@ -27,10 +28,35 @@ const filters: Array<{ label: string; value: FilterStage }> = [
 
 export function ListingsTable({ listings }: ListingsTableProps) {
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
+  const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const filteredListings = useMemo(
     () => listings.filter((listing) => activeFilter === "all" || listing.stage === activeFilter),
     [activeFilter, listings]
   );
+
+  function openListing(listing: JobListing) {
+    setOpenedListing(listing);
+    setStatus(null);
+    window.open(listing.url, "_blank", "noopener,noreferrer");
+  }
+
+  async function markApplied() {
+    if (!openedListing) {
+      return;
+    }
+    try {
+      await createApplication({
+        job_id: openedListing.id,
+        stage: "applied",
+        notes: "Marked applied after opening the original job listing."
+      });
+      setStatus(`${openedListing.title} moved to Applied. I will track follow-up status from the pipeline.`);
+      setOpenedListing(null);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not mark this job as applied.");
+    }
+  }
 
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
@@ -60,6 +86,37 @@ export function ListingsTable({ listings }: ListingsTableProps) {
         </div>
       </div>
 
+      {openedListing ? (
+        <div className="border-b border-border bg-primary/5 p-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm font-semibold">Did you apply to {openedListing.company}?</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                If you submitted the application on the job site, I will move it into Applied tracking.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={markApplied}
+                className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                Yes, applied
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenedListing(null)}
+                className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
+              >
+                Not yet
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {status ? <p className="border-b border-border p-4 text-sm text-muted-foreground">{status}</p> : null}
+
       <div className="overflow-x-auto">
         <table className="w-full min-w-[980px] border-collapse text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
@@ -88,6 +145,7 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                     <div className="min-w-0">
                       <p className="font-semibold text-card-foreground">{listing.title}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
+                      <p className="mt-2 max-w-xl text-xs text-muted-foreground">{listing.description}</p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {listing.tags.map((tag) => (
                           <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
@@ -123,7 +181,12 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                 <td className="px-5 py-4 text-muted-foreground">{listing.postedAt}</td>
                 <td className="px-5 py-4">
                   <div className="flex justify-end gap-2">
-                    <button className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={`Open ${listing.title}`}>
+                    <button
+                      type="button"
+                      onClick={() => openListing(listing)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      aria-label={`Open ${listing.title}`}
+                    >
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={`More actions for ${listing.title}`}>

@@ -11,15 +11,15 @@ import {
 import Link from "next/link";
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/sources", label: "Sources", icon: DatabaseZap },
-  { href: "/listings", label: "Listings", icon: BriefcaseBusiness },
-  { href: "/applications", label: "Applications", icon: KanbanSquare },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/profile", label: "Profile", icon: UserRound },
-  { href: "/job-preferences", label: "Job Preferences", icon: Settings },
-  { href: "/resumes", label: "CV Studio", icon: FileText },
-  { href: "/settings", label: "Settings", icon: Settings }
+  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/app/sources", label: "Sources", icon: DatabaseZap },
+  { href: "/app/listings", label: "Listings", icon: BriefcaseBusiness },
+  { href: "/app/applications", label: "Applications", icon: KanbanSquare },
+  { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/app/profile", label: "Profile", icon: UserRound },
+  { href: "/app/job-preferences", label: "Job Preferences", icon: Settings },
+  { href: "/app/resumes", label: "CV Studio", icon: FileText },
+  { href: "/app/settings", label: "Settings", icon: Settings }
 ];
 
 export function AppFrame({
@@ -34,7 +34,7 @@ export function AppFrame({
   return (
     <div className="min-h-screen bg-background/70 text-foreground lg:flex">
       <aside className="hidden w-72 shrink-0 border-r border-border bg-card/82 px-4 py-5 shadow-panel backdrop-blur lg:flex lg:flex-col">
-        <Link href="/" className="flex items-center gap-3 px-2">
+        <Link href="/app" className="flex items-center gap-3 px-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -61,8 +61,8 @@ export function AppFrame({
         </nav>
 
         <div className="mt-auto rounded-lg border border-border bg-background/65 p-4 text-sm">
-          <p className="font-semibold">Next step</p>
-          <p className="mt-2 text-muted-foreground">Connect Clerk/Auth0 and move profile storage to PostgreSQL.</p>
+          <p className="font-semibold">Account</p>
+          <p className="mt-2 text-muted-foreground">OAuth-ready app access with tenant and billing controls coming into focus.</p>
         </div>
       </aside>
 
@@ -76,7 +76,7 @@ export function AppFrame({
             href="/login"
             className="inline-flex h-10 w-fit items-center rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
           >
-            Demo login
+            Account
           </Link>
         </div>
         {children}

@@ -1,15 +1,17 @@
 import { AIProviderSettingsPanel } from "@/components/ai-provider-settings";
 import { AppFrame } from "@/components/app-frame";
+import { DeploymentReadinessPanel } from "@/components/deployment-readiness";
 
 export default function SettingsPage() {
   return (
     <AppFrame title="Settings" eyebrow="Workspace configuration">
       <div className="grid gap-4">
+        <DeploymentReadinessPanel />
         <AIProviderSettingsPanel />
         <div className="grid gap-4 md:grid-cols-3">
-          <Card title="Authentication" body="Demo login is active. Clerk/Auth0 is the next production integration." />
-          <Card title="Billing" body="Stripe checkout is stubbed and ready for real Stripe keys and webhook handling." />
-          <Card title="Storage" body="Resume text is in-memory for MVP. Move files to MinIO/S3 in the persistence phase." />
+          <Card title="Authentication" body="Clerk OAuth is wired. Add production keys, JWKS URL, and turn on API auth enforcement before launch." />
+          <Card title="Billing" body="Stripe checkout is still the next paid-service integration for subscriptions and plan limits." />
+          <Card title="Persistence" body="API state can now persist to a configured PostgreSQL state store while the normalized schema matures." />
         </div>
       </div>
     </AppFrame>

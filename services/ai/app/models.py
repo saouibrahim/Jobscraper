@@ -52,8 +52,25 @@ class ResumeAnalyzeRequest(BaseModel):
     skill_vocabulary: list[str] = Field(default_factory=lambda: ["python", "typescript", "react", "fastapi", "sql", "aws"])
 
 
+class ResumeScorecardItem(BaseModel):
+    dimension: str
+    score: int = Field(ge=0, le=100)
+    rationale: str
+
+
+class ResumeSuggestion(BaseModel):
+    title: str
+    impact: str = Field(pattern="^(high|medium|low)$")
+    why: str
+    example_rewrite: str | None = None
+    copy_prompt: str
+
+
 class ResumeAnalyzeResponse(BaseModel):
     summary: str
+    overall_score: int = Field(default=0, ge=0, le=100)
+    scorecard: list[ResumeScorecardItem] = Field(default_factory=list)
+    suggestions: list[ResumeSuggestion] = Field(default_factory=list)
     skills: list[str]
     seniority: str | None = None
     years_experience: int | None = None

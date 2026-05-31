@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Sparkles, Upload } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, FileText, Sparkles, Upload } from "lucide-react";
 
 import {
   analyzeResume,
@@ -133,17 +134,25 @@ export function ResumeStudio() {
             <div className="rounded-lg border border-border bg-background/70 p-3 text-sm">
               <p className="font-semibold">AI provider</p>
               <p className="mt-1 text-muted-foreground">
-                {analysis.provider === "openai"
-                  ? `OpenAI${analysis.model ? ` / ${analysis.model}` : ""}`
-                  : `Local fallback. ${analysis.provider_error ?? "OpenAI was not configured or the OpenAI request failed."}`}
+                {providerLabel(analysis)}
               </p>
             </div>
+            <ScoreSummary analysis={analysis} />
             <Block title="Summary" text={analysis.summary} />
+            <Scorecard values={analysis.scorecard} />
+            <Suggestions values={analysis.suggestions} />
             <Pills title="Skills" values={analysis.skills} />
             <Pills title="Target titles" values={analysis.target_titles} />
             <Pills title="Strengths" values={analysis.strengths} />
             <Pills title="Gaps" values={analysis.gaps} />
             <Pills title="Recommended searches" values={analysis.recommended_searches} />
+            <Link
+              href="/app/sources"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Next: choose job sites
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">Upload or paste your CV text to generate an analysis.</p>
@@ -170,12 +179,14 @@ function isPlainTextFile(file: File) {
 }
 
 function providerMessage(analysis: ResumeAnalysis) {
-  if (analysis.provider === "openai") {
-    return `Analyzed with OpenAI${analysis.model ? ` / ${analysis.model}` : ""}.`;
+  return `Analyzed with ${providerLabel(analysis)}.`;
+}
+
+function providerLabel(analysis: ResumeAnalysis) {
+  if (analysis.provider === "local") {
+    return `Local fallback${analysis.provider_error ? `. ${analysis.provider_error}` : ""}`;
   }
-  return `Analyzed with local fallback. ${
-    analysis.provider_error ?? "Check OPENAI_API_KEY and AI service logs if you expected OpenAI."
-  }`;
+  return `${analysis.provider}${analysis.model ? ` / ${analysis.model}` : ""}`;
 }
 
 function friendlyError(error: unknown) {
@@ -198,6 +209,75 @@ function Block({ title, text }: { title: string; text: string }) {
     <div>
       <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
       <p className="mt-2 text-sm text-foreground">{text}</p>
+    </div>
+  );
+}
+
+function ScoreSummary({ analysis }: { analysis: ResumeAnalysis }) {
+  const score = Math.max(0, Math.min(100, analysis.overall_score ?? 0));
+  return (
+    <div className="grid gap-3 rounded-lg border border-border bg-background/70 p-4 md:grid-cols-[96px_1fr] md:items-center">
+      <div className="flex h-24 w-24 items-center justify-center rounded-full border-8 border-primary/20 bg-primary/10">
+        <span className="text-2xl font-bold">{score}</span>
+      </div>
+      <div>
+        <p className="font-semibold">CV score</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          This score reflects ATS readiness, measurable impact, structure, and job-search relevance.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Scorecard({ values }: { values: ResumeAnalysis["scorecard"] }) {
+  if (!values.length) {
+    return null;
+  }
+
+  return (
+    <div>
+      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Scorecard</p>
+      <div className="mt-2 grid gap-2">
+        {values.map((item) => (
+          <div key={item.dimension} className="rounded-lg border border-border bg-background/70 p-3">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <p className="font-semibold">{item.dimension}</p>
+              <span className="font-semibold text-primary">{item.score}/100</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${item.score}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{item.rationale}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Suggestions({ values }: { values: ResumeAnalysis["suggestions"] }) {
+  if (!values.length) {
+    return null;
+  }
+
+  return (
+    <div>
+      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Priority fixes</p>
+      <div className="mt-2 grid gap-2">
+        {values.map((item) => (
+          <div key={item.title} className="rounded-lg border border-border bg-background/70 p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-semibold">{item.title}</p>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase text-muted-foreground">
+                {item.impact}
+              </span>
+            </div>
+            <p className="mt-2 text-muted-foreground">{item.why}</p>
+            {item.example_rewrite ? <p className="mt-2 text-xs text-foreground">{item.example_rewrite}</p> : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

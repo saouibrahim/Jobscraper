@@ -1,7 +1,9 @@
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from threading import RLock
-from uuid import uuid4
+from uuid import uuid4, uuid5, NAMESPACE_URL
 
+from app.config import settings
 from app.models import (
     AIScoreRead,
     AIScoreRequest,
@@ -36,15 +38,24 @@ from app.models import (
     ScrapeRunRead,
     ScrapeRunStatus,
     SourceCreate,
+    SourceRecommendationRead,
     SourceRead,
+    SourceType,
     SourceUpdate,
     TenantCreate,
+    TenantPlan,
     TenantRead,
     TenantStatus,
     TenantUpdate,
     UserProfile,
     UserProfileUpdate,
 )
+
+
+DEMO_TENANT_ID = "tenant_demo"
+DEMO_USER_ID = "user_demo"
+_current_user_id: ContextVar[str] = ContextVar("current_user_id", default=DEMO_USER_ID)
+_current_tenant_id: ContextVar[str] = ContextVar("current_tenant_id", default=DEMO_TENANT_ID)
 
 
 class NotFoundError(Exception):
@@ -67,25 +78,31 @@ class InMemoryRepository:
         self.saved_searches: dict[str, SavedSearchRead] = {}
         self.applications: dict[str, ApplicationRead] = {}
         self.resumes: dict[str, ResumeMetadataRead] = {}
-        self.default_tenant_id = "tenant_demo"
-        self.profile = UserProfile(
-            id="user_demo",
-            tenant_id=self.default_tenant_id,
-            name="Demo Recruiter",
-            email="demo@jobscraper.local",
-            role="owner",
-            permissions=[
-                "tenants:read",
-                "sources:write",
-                "jobs:read",
-                "applications:write",
-                "billing:manage",
-                "ai:manage",
-            ],
-            location="Remote",
-            current_title="Job seeker",
-            languages=["English"],
+        self.profiles: dict[str, UserProfile] = {}
+        self.preferences_by_user: dict[str, JobSearchPreferences] = {}
+        self.demo_sessions: dict[str, str] = {}
+        self.default_tenant_id = DEMO_TENANT_ID
+        self.profile = _with_platform_permissions(
+            UserProfile(
+                id=DEMO_USER_ID,
+                tenant_id=self.default_tenant_id,
+                name="Demo Recruiter",
+                email="demo@jobscraper.local",
+                role="owner",
+                permissions=[
+                    "tenants:read",
+                    "sources:write",
+                    "jobs:read",
+                    "applications:write",
+                    "billing:manage",
+                    "ai:manage",
+                ],
+                location="Remote",
+                current_title="Job seeker",
+                languages=["English"],
+            )
         )
+        self.profiles[self.profile.id] = self.profile
         self.preferences = JobSearchPreferences(
             tenant_id=self.default_tenant_id,
             user_id=self.profile.id,
@@ -101,30 +118,135 @@ class InMemoryRepository:
             visa_sponsorship_required=False,
             updated_at=_now(),
         )
+        self.preferences_by_user[self.profile.id] = self.preferences
         self._seed()
 
+    def snapshot(self) -> dict:
+        with self._lock:
+            return {
+                "tenants": _dump_collection(self.tenants),
+                "sources": _dump_collection(self.sources),
+                "scrape_runs": _dump_collection(self.scrape_runs),
+                "jobs": _dump_collection(self.jobs),
+                "bookmarks": _dump_collection(self.bookmarks),
+                "saved_searches": _dump_collection(self.saved_searches),
+                "applications": _dump_collection(self.applications),
+                "resumes": _dump_collection(self.resumes),
+                "profiles": _dump_collection(self.profiles),
+                "preferences_by_user": _dump_collection(self.preferences_by_user),
+            }
+
+    def load_snapshot(self, payload: dict | None) -> None:
+        if not payload:
+            return
+        with self._lock:
+            self.tenants = _load_collection(payload.get("tenants"), TenantRead)
+            self.sources = _load_collection(payload.get("sources"), SourceRead)
+            self.scrape_runs = _load_collection(payload.get("scrape_runs"), ScrapeRunRead)
+            self.jobs = _load_collection(payload.get("jobs"), JobRead)
+            self.bookmarks = _load_collection(payload.get("bookmarks"), BookmarkRead)
+            self.saved_searches = _load_collection(payload.get("saved_searches"), SavedSearchRead)
+            self.applications = _load_collection(payload.get("applications"), ApplicationRead)
+            self.resumes = _load_collection(payload.get("resumes"), ResumeMetadataRead)
+            self.profiles = _load_collection(payload.get("profiles"), UserProfile)
+            self.preferences_by_user = _load_collection(payload.get("preferences_by_user"), JobSearchPreferences)
+            self.profile = self.profiles.get(DEMO_USER_ID, self.profile)
+            self.preferences = self.preferences_by_user.get(DEMO_USER_ID, self.preferences)
+
     def get_me(self) -> UserProfile:
-        return self.profile
+        profile = self.profiles.get(_current_user_id.get(), self.profile)
+        return _with_platform_permissions(profile)
 
     def create_auth_session(self, payload: AuthSessionCreate) -> AuthSessionRead:
-        profile = self.update_profile(
-            UserProfileUpdate(name=payload.name, email=payload.email)
+        profile = self.ensure_identity_user(
+            subject=f"demo:{payload.email.lower()}",
+            email=payload.email,
+            name=payload.name,
         )
+        token = f"demo_{uuid4().hex}"
+        with self._lock:
+            self.demo_sessions[token] = profile.id
         return AuthSessionRead(
-            access_token=f"demo_{uuid4().hex}",
+            access_token=token,
             user=profile,
-            message="Demo session created. Replace this with Clerk/Auth0 JWT validation before production.",
+            message="Demo session created. Configure Clerk keys to switch to production OAuth.",
         )
+
+    def user_id_for_demo_session(self, token: str) -> str | None:
+        return self.demo_sessions.get(token)
+
+    def ensure_identity_user(self, subject: str, email: str, name: str) -> UserProfile:
+        user_id = _stable_id("user", subject)
+        tenant_id = _stable_id("tenant", subject)
+        now = _now()
+        with self._lock:
+            if tenant_id not in self.tenants:
+                self.tenants[tenant_id] = TenantRead(
+                    id=tenant_id,
+                    name=f"{name or 'My'} job search",
+                    plan=TenantPlan.starter,
+                    status=TenantStatus.trialing,
+                    created_at=now,
+                    updated_at=now,
+                )
+            if user_id not in self.profiles:
+                self.profiles[user_id] = _with_platform_permissions(
+                    UserProfile(
+                        id=user_id,
+                        tenant_id=tenant_id,
+                        name=name or "JobScraper user",
+                        email=email,
+                        role="owner",
+                        permissions=[
+                            "sources:write",
+                            "jobs:read",
+                            "applications:write",
+                            "billing:manage",
+                            "ai:use",
+                        ],
+                        languages=[],
+                    )
+                )
+            else:
+                self.profiles[user_id] = _with_platform_permissions(
+                    _copy_model(
+                        self.profiles[user_id],
+                        update={"name": name or self.profiles[user_id].name, "email": email},
+                    )
+                )
+            if user_id not in self.preferences_by_user:
+                self.preferences_by_user[user_id] = JobSearchPreferences(
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    target_titles=[],
+                    target_locations=[],
+                    remote_preference="hybrid_or_remote",
+                    seniority="mid_senior",
+                    salary_min=None,
+                    salary_currency="USD",
+                    industries=[],
+                    skills=[],
+                    excluded_keywords=[],
+                    visa_sponsorship_required=False,
+                    updated_at=now,
+                )
+            return self.profiles[user_id]
 
     def update_profile(self, payload: UserProfileUpdate) -> UserProfile:
         with self._lock:
-            self.profile = _copy_model(
-                self.profile, update=_model_updates(payload)
+            user_id = _current_user_id.get()
+            profile = self.profiles.get(user_id, self.profile)
+            updated = _with_platform_permissions(
+                _copy_model(profile, update=_model_updates(payload))
             )
-            return self.profile
+            self.profiles[updated.id] = updated
+            if updated.id == self.profile.id:
+                self.profile = updated
+            return updated
 
     def get_preferences(self) -> JobSearchPreferences:
-        return self.preferences
+        user_id = _current_user_id.get()
+        return self.preferences_by_user.get(user_id, self.preferences)
 
     def update_preferences(
         self, payload: JobSearchPreferencesUpdate
@@ -133,11 +255,16 @@ class InMemoryRepository:
         if "salary_currency" in updates and updates["salary_currency"]:
             updates["salary_currency"] = updates["salary_currency"].upper()
         with self._lock:
-            self.preferences = _copy_model(
-                self.preferences,
+            user_id = _current_user_id.get()
+            preferences = self.preferences_by_user.get(user_id, self.preferences)
+            updated = _copy_model(
+                preferences,
                 update={**updates, "updated_at": _now()}
             )
-            return self.preferences
+            self.preferences_by_user[user_id] = updated
+            if user_id == self.profile.id:
+                self.preferences = updated
+            return updated
 
     def list_tenants(self) -> list[TenantRead]:
         with self._lock:
@@ -179,7 +306,7 @@ class InMemoryRepository:
         now = _now()
         source = SourceRead(
             id=_new_id("source"),
-            tenant_id=tenant_id or self.default_tenant_id,
+            tenant_id=tenant_id or _current_tenant_id.get(),
             name=payload.name,
             type=payload.type,
             url=payload.url,
@@ -208,6 +335,186 @@ class InMemoryRepository:
             self.sources[source_id] = updated
             return updated
 
+    def recommend_sources(self) -> list[SourceRecommendationRead]:
+        preferences = self.get_preferences()
+        locations = [location.lower() for location in preferences.target_locations]
+        regions = set()
+        for location in locations:
+            if any(token in location for token in ["france", "paris", "lyon", "marseille", "lille", "toulouse"]):
+                regions.add("france")
+            if any(token in location for token in ["uk", "united kingdom", "london", "manchester"]):
+                regions.add("uk")
+            if any(token in location for token in ["usa", "us", "new york", "austin", "chicago", "remote us"]):
+                regions.add("us")
+            if any(token in location for token in ["germany", "berlin", "munich", "hamburg"]):
+                regions.add("germany")
+            if "remote" in location:
+                regions.add("remote")
+
+        base = [
+            _source_recommendation(
+                "linkedin",
+                "LinkedIn Jobs",
+                "https://www.linkedin.com/jobs/",
+                "global",
+                "Large professional network with broad company coverage.",
+                ["global", "professional", "network"],
+            ),
+            _source_recommendation(
+                "indeed",
+                "Indeed",
+                "https://www.indeed.com/",
+                "global",
+                "Broad job board useful as a baseline source in most markets.",
+                ["global", "job-board"],
+            ),
+            _source_recommendation(
+                "welcome-to-the-jungle",
+                "Welcome to the Jungle",
+                "https://www.welcometothejungle.com/",
+                "europe",
+                "Strong European startup and tech company listings.",
+                ["europe", "startup", "tech"],
+            ),
+            _source_recommendation(
+                "glassdoor",
+                "Glassdoor",
+                "https://www.glassdoor.com/Job/",
+                "global",
+                "Useful for job listings plus company context and salary research.",
+                ["global", "company-research"],
+            ),
+        ]
+
+        regional = []
+        if "france" in regions:
+            regional.extend(
+                [
+                    _source_recommendation(
+                        "france-travail",
+                        "France Travail",
+                        "https://candidat.francetravail.fr/offres/emploi",
+                        "france",
+                        "Official French employment board with broad local coverage.",
+                        ["france", "public", "local"],
+                    ),
+                    _source_recommendation(
+                        "apec",
+                        "APEC",
+                        "https://www.apec.fr/candidat/recherche-emploi.html",
+                        "france",
+                        "Good for French professional and management roles.",
+                        ["france", "cadre", "professional"],
+                    ),
+                    _source_recommendation(
+                        "hellowork",
+                        "HelloWork",
+                        "https://www.hellowork.com/fr-fr/emploi.html",
+                        "france",
+                        "Popular French job board with regional search coverage.",
+                        ["france", "regional"],
+                    ),
+                ]
+            )
+        if "uk" in regions:
+            regional.extend(
+                [
+                    _source_recommendation(
+                        "reed",
+                        "Reed",
+                        "https://www.reed.co.uk/jobs",
+                        "uk",
+                        "Large UK job board across roles and regions.",
+                        ["uk", "job-board"],
+                    ),
+                    _source_recommendation(
+                        "totaljobs",
+                        "Totaljobs",
+                        "https://www.totaljobs.com/jobs",
+                        "uk",
+                        "Broad UK listings with strong city filtering.",
+                        ["uk", "job-board"],
+                    ),
+                ]
+            )
+        if "us" in regions:
+            regional.extend(
+                [
+                    _source_recommendation(
+                        "ziprecruiter",
+                        "ZipRecruiter",
+                        "https://www.ziprecruiter.com/jobs-search",
+                        "us",
+                        "Useful US job marketplace for broad role discovery.",
+                        ["us", "marketplace"],
+                    ),
+                    _source_recommendation(
+                        "builtin",
+                        "Built In",
+                        "https://builtin.com/jobs",
+                        "us",
+                        "Strong for US tech and startup roles.",
+                        ["us", "tech", "startup"],
+                    ),
+                ]
+            )
+        if "germany" in regions:
+            regional.extend(
+                [
+                    _source_recommendation(
+                        "stepstone-de",
+                        "StepStone Germany",
+                        "https://www.stepstone.de/jobs",
+                        "germany",
+                        "Major German job board with broad professional coverage.",
+                        ["germany", "job-board"],
+                    ),
+                    _source_recommendation(
+                        "arbeitsagentur",
+                        "Bundesagentur fur Arbeit",
+                        "https://www.arbeitsagentur.de/jobsuche/",
+                        "germany",
+                        "Official German employment listings.",
+                        ["germany", "public", "local"],
+                    ),
+                ]
+            )
+        if "remote" in regions:
+            regional.extend(
+                [
+                    _source_recommendation(
+                        "remoteok",
+                        "Remote OK",
+                        "https://remoteok.com/",
+                        "remote",
+                        "Remote-first technology roles.",
+                        ["remote", "tech"],
+                    ),
+                    _source_recommendation(
+                        "weworkremotely",
+                        "We Work Remotely",
+                        "https://weworkremotely.com/",
+                        "remote",
+                        "Curated remote jobs across engineering, product, and support.",
+                        ["remote", "curated"],
+                    ),
+                ]
+            )
+
+        recommendations = base + regional
+        if not regional:
+            recommendations.append(
+                _source_recommendation(
+                    "monster",
+                    "Monster",
+                    "https://www.monster.com/jobs/",
+                    "global",
+                    "Fallback broad-market board for locations without a local catalogue yet.",
+                    ["global", "fallback"],
+                )
+            )
+        return recommendations
+
     def list_scrape_runs(self, tenant_id: str | None = None) -> list[ScrapeRunRead]:
         return self._list_for_tenant(self.scrape_runs, tenant_id)
 
@@ -218,7 +525,7 @@ class InMemoryRepository:
             id=_new_id("run"),
             tenant_id=source.tenant_id,
             source_id=source.id,
-            status=ScrapeRunStatus.queued,
+            status=ScrapeRunStatus.running,
             jobs_discovered=0,
             started_at=now,
             finished_at=None,
@@ -230,6 +537,79 @@ class InMemoryRepository:
                 update={"last_run_at": now, "updated_at": now}
             )
         return run
+
+    def complete_scrape_run(
+        self,
+        run_id: str,
+        *,
+        jobs_discovered: int,
+        status: ScrapeRunStatus = ScrapeRunStatus.succeeded,
+        error: str | None = None,
+    ) -> ScrapeRunRead:
+        with self._lock:
+            run = self._get(self.scrape_runs, "scrape run", run_id)
+            completed = _copy_model(
+                run,
+                update={
+                    "status": status,
+                    "jobs_discovered": jobs_discovered,
+                    "error": error,
+                    "finished_at": _now(),
+                },
+            )
+            self.scrape_runs[run_id] = completed
+            return completed
+
+    def ingest_scraped_jobs(self, source_id: str, jobs: list[dict]) -> int:
+        source = self.get_source(source_id)
+        created_count = 0
+
+        for item in jobs:
+            title = _clean_text(item.get("title")) or "Untitled role"
+            company = _clean_text(item.get("company")) or "Unknown company"
+            location = _clean_text(item.get("location")) or "Remote"
+            description = _clean_text(item.get("description")) or ""
+            url = _clean_text(item.get("apply_url")) or _clean_text(item.get("source_url")) or str(source.url)
+
+            if self._job_exists(source.tenant_id, source.id, url, title, company, location):
+                continue
+
+            self.create_job(
+                JobCreate(
+                    source_id=source.id,
+                    title=title[:180],
+                    company=company[:180],
+                    location=location[:180],
+                    remote=_looks_remote(location, description),
+                    url=url,
+                    description=description,
+                    tags=_job_tags(source, item),
+                ),
+                tenant_id=source.tenant_id,
+            )
+            created_count += 1
+
+        return created_count
+
+    def _job_exists(
+        self,
+        tenant_id: str,
+        source_id: str,
+        url: str,
+        title: str,
+        company: str,
+        location: str,
+    ) -> bool:
+        normalized_url = _normalize_url(url)
+        fingerprint = _job_identity(title, company, location)
+        return any(
+            job.tenant_id == tenant_id
+            and (
+                _normalize_url(str(job.url)) == normalized_url
+                or (job.source_id == source_id and _job_identity(job.title, job.company, job.location) == fingerprint)
+            )
+            for job in self.jobs.values()
+        )
 
     def get_scrape_run(self, run_id: str) -> ScrapeRunRead:
         return self._get(self.scrape_runs, "scrape run", run_id)
@@ -262,7 +642,7 @@ class InMemoryRepository:
         now = _now()
         job = JobRead(
             id=_new_id("job"),
-            tenant_id=tenant_id or self.default_tenant_id,
+            tenant_id=tenant_id or _current_tenant_id.get(),
             source_id=payload.source_id,
             title=payload.title,
             company=payload.company,
@@ -328,7 +708,7 @@ class InMemoryRepository:
         now = _now()
         saved_search = SavedSearchRead(
             id=_new_id("search"),
-            tenant_id=self.default_tenant_id,
+            tenant_id=_current_tenant_id.get(),
             name=payload.name,
             query=payload.query,
             filters=payload.filters,
@@ -416,7 +796,7 @@ class InMemoryRepository:
             return updated
 
     def get_kanban_board(self, tenant_id: str | None = None) -> KanbanBoard:
-        tenant = tenant_id or self.default_tenant_id
+        tenant = tenant_id or _current_tenant_id.get()
         applications = self.list_applications(tenant_id=tenant)
         columns = [
             KanbanColumn(
@@ -435,7 +815,7 @@ class InMemoryRepository:
         now = _now()
         resume = ResumeMetadataRead(
             id=_new_id("resume"),
-            tenant_id=self.default_tenant_id,
+            tenant_id=_current_tenant_id.get(),
             label=payload.label,
             file_name=payload.file_name,
             content_type=payload.content_type,
@@ -539,7 +919,7 @@ class InMemoryRepository:
         )
 
     def get_analytics_overview(self, tenant_id: str | None = None) -> AnalyticsOverview:
-        tenant = tenant_id or self.default_tenant_id
+        tenant = tenant_id or _current_tenant_id.get()
         jobs = self._list_for_tenant(self.jobs, tenant)
         sources = self._list_for_tenant(self.sources, tenant)
         runs = self._list_for_tenant(self.scrape_runs, tenant)
@@ -708,17 +1088,54 @@ class InMemoryRepository:
 
     def _list_for_tenant(self, collection: dict[str, object], tenant_id: str | None):
         items = list(collection.values())
-        if tenant_id is None:
-            return items
-        return [item for item in items if getattr(item, "tenant_id", None) == tenant_id]
+        tenant = tenant_id or _current_tenant_id.get()
+        return [item for item in items if getattr(item, "tenant_id", None) == tenant]
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def set_request_context(user_id: str, tenant_id: str):
+    user_token = _current_user_id.set(user_id)
+    tenant_token = _current_tenant_id.set(tenant_id)
+    return user_token, tenant_token
+
+
+def reset_request_context(tokens) -> None:
+    user_token, tenant_token = tokens
+    _current_user_id.reset(user_token)
+    _current_tenant_id.reset(tenant_token)
+
+
 def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid4().hex[:12]}"
+
+
+def _stable_id(prefix: str, value: str) -> str:
+    digest = uuid5(NAMESPACE_URL, value.strip().lower()).hex[:12]
+    return f"{prefix}_{digest}"
+
+
+def _source_recommendation(
+    source_id: str,
+    name: str,
+    url: str,
+    region: str,
+    reason: str,
+    tags: list[str],
+) -> SourceRecommendationRead:
+    return SourceRecommendationRead(
+        id=source_id,
+        name=name,
+        type=SourceType.job_board,
+        url=url,
+        description=reason,
+        region=region,
+        cadence_minutes=180,
+        tags=tags,
+        reason=reason,
+    )
 
 
 def _model_updates(model: object) -> dict:
@@ -731,6 +1148,71 @@ def _copy_model(model: object, update: dict):
     if hasattr(model, "model_copy"):
         return model.model_copy(update=update)  # type: ignore[attr-defined]
     return model.copy(update=update)  # type: ignore[attr-defined]
+
+
+def _dump_collection(collection: dict[str, object]) -> dict[str, dict]:
+    dumped: dict[str, dict] = {}
+    for key, value in collection.items():
+        if hasattr(value, "model_dump"):
+            dumped[key] = value.model_dump(mode="json")  # type: ignore[attr-defined]
+        else:
+            dumped[key] = value.dict()  # type: ignore[attr-defined]
+    return dumped
+
+
+def _load_collection(payload: dict | None, model_cls) -> dict:
+    if not payload:
+        return {}
+    return {key: model_cls.model_validate(value) for key, value in payload.items()}
+
+
+def _platform_admin_emails() -> set[str]:
+    return {
+        email.strip().lower()
+        for email in settings.platform_admin_emails.split(",")
+        if email.strip()
+    }
+
+
+def _with_platform_permissions(profile: UserProfile) -> UserProfile:
+    permissions = [item for item in profile.permissions if item != "platform:admin"]
+    if profile.email.lower() in _platform_admin_emails():
+        permissions.append("platform:admin")
+    return _copy_model(profile, update={"permissions": permissions})
+
+
+def _clean_text(value: object) -> str | None:
+    if value is None:
+        return None
+    cleaned = " ".join(str(value).split())
+    return cleaned or None
+
+
+def _normalize_url(value: str) -> str:
+    return value.strip().lower().rstrip("/")
+
+
+def _job_identity(title: str, company: str, location: str) -> str:
+    return "|".join(
+        [
+            _clean_text(title.lower()) or "",
+            _clean_text(company.lower()) or "",
+            _clean_text(location.lower()) or "",
+        ]
+    )
+
+
+def _looks_remote(location: str, description: str) -> bool:
+    text = f"{location} {description}".lower()
+    return any(token in text for token in ["remote", "work from home", "anywhere", "hybrid"])
+
+
+def _job_tags(source: SourceRead, item: dict) -> list[str]:
+    tags = [tag for tag in source.tags if tag]
+    source_type = _clean_text(item.get("source_type"))
+    if source_type:
+        tags.append(source_type.replace("_", " "))
+    return list(dict.fromkeys(tags))[:8]
 
 
 def _keywords(text: str) -> set[str]:
@@ -777,6 +1259,40 @@ def _analyze_resume_text(text: str) -> ResumeAnalysisRead:
 
     return ResumeAnalysisRead(
         summary=text[:500],
+        overall_score=64,
+        scorecard=[
+            {
+                "dimension": "Impact and metrics",
+                "score": 58,
+                "rationale": "Local fallback found limited evidence of quantified achievements.",
+            },
+            {
+                "dimension": "ATS keyword coverage",
+                "score": min(100, 50 + len(skills) * 5),
+                "rationale": f"Detected {len(skills)} searchable skills in the CV text.",
+            },
+            {
+                "dimension": "Role clarity",
+                "score": 68 if target_titles else 52,
+                "rationale": "Target role signals are inferred from explicit CV keywords.",
+            },
+        ],
+        suggestions=[
+            {
+                "title": "Add measurable achievements",
+                "impact": "high",
+                "why": "Metrics help recruiters quickly understand scope and impact.",
+                "example_rewrite": "Improved workflow speed by 25% by automating weekly reporting.",
+                "copy_prompt": "Rewrite my CV bullets with measurable outcomes without inventing facts.",
+            },
+            {
+                "title": "Mirror target job keywords",
+                "impact": "medium",
+                "why": "Clear role keywords improve filtering and matching quality.",
+                "example_rewrite": None,
+                "copy_prompt": "Suggest honest ATS keywords to add based on my target roles and current CV.",
+            },
+        ],
         skills=skills,
         seniority=seniority,
         years_experience=None,

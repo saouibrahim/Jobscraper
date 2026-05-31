@@ -85,6 +85,9 @@ uploads/
 tmp/
 temp/
 
+# Local reference repos imported for development
+reactive-resume/
+
 # Terraform and IaC local state
 **/.terraform/
 *.tfstate

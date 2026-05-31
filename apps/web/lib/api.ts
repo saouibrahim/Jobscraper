@@ -18,6 +18,8 @@ export type JobListing = {
   company: string;
   location: string;
   source: string;
+  url: string;
+  description: string;
   salary: string;
   postedAt: string;
   matchScore: number;
@@ -83,6 +85,8 @@ type ApiJob = {
   company: string;
   location: string;
   remote: boolean;
+  url: string;
+  description: string;
   salary_min: number | null;
   salary_max: number | null;
   currency: string;
@@ -166,6 +170,8 @@ const mockDashboardData: DashboardData = {
       company: "Northstar AI",
       location: "New York, NY",
       source: "Greenhouse",
+      url: "https://example.com/jobs/senior-frontend-platform-engineer",
+      description: "Own frontend platform systems, design-system architecture, and developer experience for B2B AI workflows.",
       salary: "$175k-$215k",
       postedAt: "Today",
       matchScore: 96,
@@ -179,6 +185,8 @@ const mockDashboardData: DashboardData = {
       company: "LedgerGrid",
       location: "Austin, TX",
       source: "Company site",
+      url: "https://example.com/jobs/founding-product-engineer",
+      description: "Build full-stack product features across fintech workflows, integrations, and early customer feedback loops.",
       salary: "$150k-$190k",
       postedAt: "Today",
       matchScore: 91,
@@ -192,6 +200,8 @@ const mockDashboardData: DashboardData = {
       company: "Mercury Lane",
       location: "Remote US",
       source: "Lever",
+      url: "https://example.com/jobs/revenue-systems-analyst",
+      description: "Improve CRM reporting, revenue workflows, dashboards, and sales analytics automation.",
       salary: "$110k-$140k",
       postedAt: "Yesterday",
       matchScore: 88,
@@ -205,6 +215,8 @@ const mockDashboardData: DashboardData = {
       company: "CivicSignal",
       location: "Washington, DC",
       source: "RSS feed",
+      url: "https://example.com/jobs/staff-data-infrastructure-engineer",
+      description: "Lead Python data infrastructure, pipelines, and analytics systems for public-sector product teams.",
       salary: "$185k-$230k",
       postedAt: "2 days ago",
       matchScore: 84,
@@ -218,6 +230,8 @@ const mockDashboardData: DashboardData = {
       company: "Orbit CRM",
       location: "Chicago, IL",
       source: "Job board",
+      url: "https://example.com/jobs/enterprise-customer-engineer",
+      description: "Support enterprise customers with technical solution design, SaaS onboarding, and integrations.",
       salary: "$135k-$165k",
       postedAt: "3 days ago",
       matchScore: 81,
@@ -372,6 +386,8 @@ function composeDashboardData(
       company: job.company,
       location: job.location,
       source: job.source_id ? sourceNames.get(job.source_id) ?? "Source" : "Manual",
+      url: job.url,
+      description: job.description,
       salary: formatSalary(job),
       postedAt: relativeDate(job.posted_at ?? job.discovered_at),
       matchScore: Math.round((job.ai_score ?? 0.82) * 100),

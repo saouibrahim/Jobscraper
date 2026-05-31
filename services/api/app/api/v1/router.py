@@ -6,6 +6,7 @@ from app.ai_client import (
     test_ai_provider_settings,
     update_ai_provider_settings,
 )
+from app.config import settings
 from app.dependencies import get_repository
 from app.models import (
     AIScoreRead,
@@ -39,7 +40,9 @@ from app.models import (
     SavedSearchUpdate,
     ScrapeRunCreate,
     ScrapeRunRead,
+    ScrapeRunStatus,
     SourceCreate,
+    SourceRecommendationRead,
     SourceRead,
     SourceUpdate,
     TenantCreate,
@@ -50,19 +53,28 @@ from app.models import (
 )
 from app.repository import InMemoryRepository, NotFoundError
 from app.resume_extractor import ResumeExtractionError, extract_resume_text
+from app.scraper_client import run_scrape_source
 
 router = APIRouter(prefix="/v1")
 
 
-def _require_owner(
+def _platform_admin_emails() -> set[str]:
+    return {
+        email.strip().lower()
+        for email in settings.platform_admin_emails.split(",")
+        if email.strip()
+    }
+
+
+def _require_platform_admin(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> UserProfile:
     user = repo.get_me()
-    if user.role in {"owner", "admin", "developer"} or "ai:manage" in user.permissions:
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
         return user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Only SaaS owners or developers can manage AI provider settings.",
+        detail="Only platform admins can manage the global AI provider.",
     )
 
 
@@ -118,8 +130,8 @@ def update_job_search_preferences(
     response_model=AIProviderSettingsRead,
     tags=["admin"],
 )
-async def get_owner_ai_provider_settings(
-    _: UserProfile = Depends(_require_owner),
+async def get_platform_ai_provider_settings(
+    _: UserProfile = Depends(_require_platform_admin),
 ) -> AIProviderSettingsRead:
     return await _ai_or_502(get_ai_provider_settings)
 
@@ -129,9 +141,9 @@ async def get_owner_ai_provider_settings(
     response_model=AIProviderSettingsRead,
     tags=["admin"],
 )
-async def update_owner_ai_provider_settings(
+async def update_platform_ai_provider_settings(
     payload: AIProviderSettingsUpdate,
-    _: UserProfile = Depends(_require_owner),
+    _: UserProfile = Depends(_require_platform_admin),
 ) -> AIProviderSettingsRead:
     return await _ai_or_502(lambda: update_ai_provider_settings(payload))
 
@@ -141,10 +153,56 @@ async def update_owner_ai_provider_settings(
     response_model=AIProviderTestRead,
     tags=["admin"],
 )
-async def test_owner_ai_provider_settings(
-    _: UserProfile = Depends(_require_owner),
+async def test_platform_ai_provider_settings(
+    _: UserProfile = Depends(_require_platform_admin),
 ) -> AIProviderTestRead:
     return await _ai_or_502(test_ai_provider_settings)
+
+
+@router.get("/admin/deployment-readiness", tags=["admin"])
+def get_deployment_readiness(
+    _: UserProfile = Depends(_require_platform_admin),
+) -> dict:
+    checks = [
+        {
+            "key": "auth",
+            "label": "OAuth enforcement",
+            "ready": settings.auth_provider.lower() == "clerk"
+            and settings.auth_required
+            and bool(settings.clerk_jwks_url),
+            "detail": "Set Clerk as the API auth provider, require auth, and configure the Clerk JWKS URL.",
+        },
+        {
+            "key": "state",
+            "label": "Persistent state",
+            "ready": bool(settings.state_database_url or settings.state_file_path),
+            "detail": "Use JOBSCRAPER_API_STATE_DATABASE_URL for deploys. File state is only for local demos.",
+        },
+        {
+            "key": "scraper",
+            "label": "Scraper service",
+            "ready": bool(settings.scraper_url),
+            "detail": "The API must reach the Scrapling scraper service through JOBSCRAPER_API_SCRAPER_URL.",
+        },
+        {
+            "key": "ai",
+            "label": "AI service",
+            "ready": bool(settings.ai_url),
+            "detail": "The API must reach the AI service through JOBSCRAPER_API_AI_URL.",
+        },
+        {
+            "key": "platform_admin",
+            "label": "Platform admin",
+            "ready": bool(settings.platform_admin_emails)
+            and "demo@jobscraper.local" not in settings.platform_admin_emails.lower(),
+            "detail": "Replace the demo admin email with your real owner email.",
+        },
+    ]
+    return {
+        "ready": all(item["ready"] for item in checks),
+        "environment": settings.environment,
+        "checks": checks,
+    }
 
 
 @router.get("/tenants", response_model=list[TenantRead], tags=["tenants"])
@@ -202,6 +260,17 @@ def create_source(
     return repo.create_source(payload, tenant_id=tenant_id)
 
 
+@router.get(
+    "/sources/recommendations",
+    response_model=list[SourceRecommendationRead],
+    tags=["sources"],
+)
+def recommend_sources(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> list[SourceRecommendationRead]:
+    return repo.recommend_sources()
+
+
 @router.get("/sources/{source_id}", response_model=SourceRead, tags=["sources"])
 def get_source(
     source_id: str, repo: InMemoryRepository = Depends(get_repository)
@@ -232,10 +301,31 @@ def list_scrape_runs(
     status_code=status.HTTP_202_ACCEPTED,
     tags=["scrape runs"],
 )
-def create_scrape_run(
+async def create_scrape_run(
     payload: ScrapeRunCreate, repo: InMemoryRepository = Depends(get_repository)
 ) -> ScrapeRunRead:
-    return _or_404(lambda: repo.create_scrape_run(payload))
+    run = _or_404(lambda: repo.create_scrape_run(payload))
+    source = _or_404(lambda: repo.get_source(run.source_id))
+    try:
+        scrape_result = await run_scrape_source(source, limit=payload.limit)
+    except RuntimeError as exc:
+        return repo.complete_scrape_run(
+            run.id,
+            jobs_discovered=0,
+            status=ScrapeRunStatus.failed,
+            error=str(exc),
+        )
+
+    if scrape_result.get("status") != "succeeded":
+        return repo.complete_scrape_run(
+            run.id,
+            jobs_discovered=0,
+            status=ScrapeRunStatus.failed,
+            error=scrape_result.get("error") or "Scraper did not finish successfully.",
+        )
+
+    jobs_created = repo.ingest_scraped_jobs(run.source_id, scrape_result.get("normalized", []))
+    return repo.complete_scrape_run(run.id, jobs_discovered=jobs_created)
 
 
 @router.get("/scrape-runs/{run_id}", response_model=ScrapeRunRead, tags=["scrape runs"])

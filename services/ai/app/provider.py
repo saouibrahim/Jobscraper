@@ -16,9 +16,10 @@ from .scoring import analyze_resume_locally
 logger = logging.getLogger(__name__)
 
 RESUME_ANALYSIS_INSTRUCTIONS = (
-    "JSON only. Keys: summary, skills, seniority, years_experience, "
-    "target_titles, strengths, gaps, recommended_searches. No contact info. "
-    "Keep summary 1 sentence. Max 20 skills, 6 titles, 4 strengths, 4 gaps, 6 searches."
+    "JSON only. Keys: summary, overall_score, scorecard, suggestions, skills, seniority, "
+    "years_experience, target_titles, strengths, gaps, recommended_searches. No contact info. "
+    "Score 0-100. Keep summary 1 sentence. Max 5 scorecard items, 6 suggestions, 20 skills, "
+    "6 titles, 5 strengths, 5 gaps, 6 searches."
 )
 
 CONTACT_PATTERNS = [
@@ -255,6 +256,17 @@ def _resume_prompt(text: str) -> dict[str, Any]:
         "task": "cv_job_search_analysis",
         "schema": {
             "summary": "str",
+            "overall_score": "int 0-100",
+            "scorecard": [{"dimension": "str", "score": "int 0-100", "rationale": "str"}],
+            "suggestions": [
+                {
+                    "title": "str",
+                    "impact": "high|medium|low",
+                    "why": "str",
+                    "example_rewrite": "str|null",
+                    "copy_prompt": "str",
+                }
+            ],
             "skills": ["str"],
             "seniority": "junior|mid|senior|lead|null",
             "years_experience": "int|null",
@@ -366,6 +378,9 @@ def _response_from_output_text(
     safe_fallback = _prepare_resume_text(fallback_text)
     return ResumeAnalyzeResponse(
         summary=_short_text(parsed.get("summary"), safe_fallback[:320], 320),
+        overall_score=_int_score(parsed.get("overall_score") or parsed.get("overallScore")),
+        scorecard=_scorecard_items(parsed.get("scorecard")),
+        suggestions=_suggestions(parsed.get("suggestions")),
         skills=_string_list(parsed.get("skills"), max_items=20, max_chars=48),
         seniority=parsed.get("seniority"),
         years_experience=parsed.get("years_experience")
@@ -486,6 +501,74 @@ def _short_text(value: Any, fallback: str, max_chars: int) -> str:
     if len(text) <= max_chars:
         return text
     return text[: max_chars - 1].rstrip() + "."
+
+
+def _int_score(value: Any, default: int = 0) -> int:
+    try:
+        number = int(round(float(value)))
+    except (TypeError, ValueError):
+        number = default
+    return max(0, min(100, number))
+
+
+def _scorecard_items(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+
+    items: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        dimension = _short_text(item.get("dimension"), "", 80)
+        rationale = _short_text(item.get("rationale"), "", 220)
+        if not dimension or not rationale:
+            continue
+        items.append(
+            {
+                "dimension": dimension,
+                "score": _int_score(item.get("score")),
+                "rationale": rationale,
+            }
+        )
+        if len(items) >= 5:
+            break
+    return items
+
+
+def _suggestions(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+
+    suggestions: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        title = _short_text(item.get("title"), "", 90)
+        why = _short_text(item.get("why"), "", 240)
+        impact = str(item.get("impact", "medium")).lower()
+        if impact not in {"high", "medium", "low"}:
+            impact = "medium"
+        if not title or not why:
+            continue
+        suggestions.append(
+            {
+                "title": title,
+                "impact": impact,
+                "why": why,
+                "example_rewrite": _nullable_text(item.get("example_rewrite") or item.get("exampleRewrite"), 220),
+                "copy_prompt": _short_text(item.get("copy_prompt") or item.get("copyPrompt"), why, 280),
+            }
+        )
+        if len(suggestions) >= 6:
+            break
+    return suggestions
+
+
+def _nullable_text(value: Any, max_chars: int) -> str | None:
+    if value is None:
+        return None
+    text = _short_text(value, "", max_chars)
+    return text or None
 
 
 def _string_list(value: Any, max_items: int = 10, max_chars: int = 80) -> list[str]:

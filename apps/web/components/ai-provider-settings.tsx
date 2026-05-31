@@ -43,23 +43,28 @@ export function AIProviderSettingsPanel() {
   const [isTesting, setIsTesting] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const isOwner = useMemo(() => {
+  const isPlatformAdmin = useMemo(() => {
     if (!profile) {
       return false;
     }
-    return ["owner", "admin", "developer"].includes(profile.role) || profile.permissions?.includes("ai:manage");
+    return profile.permissions?.includes("platform:admin");
   }, [profile]);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const [profileResponse, settingsResponse] = await Promise.all([getProfile(), getAIProviderSettings()]);
+        const profileResponse = await getProfile();
         if (cancelled) {
           return;
         }
         setProfile(profileResponse);
-        applySettings(settingsResponse);
+        if (profileResponse.permissions?.includes("platform:admin")) {
+          const settingsResponse = await getAIProviderSettings();
+          if (!cancelled) {
+            applySettings(settingsResponse);
+          }
+        }
       } catch (error) {
         if (!cancelled) {
           setNotice({ type: "error", message: friendlyError(error) });
@@ -114,7 +119,7 @@ export function AIProviderSettingsPanel() {
     }
   }
 
-  if (!profile || !settings) {
+  if (!profile) {
     return (
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <p className="text-sm text-muted-foreground">Loading AI provider settings...</p>
@@ -122,13 +127,24 @@ export function AIProviderSettingsPanel() {
     );
   }
 
-  if (!isOwner) {
+  if (!isPlatformAdmin) {
     return (
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          Owner access required
+          Platform admin access required
         </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The global AI key is managed by the SaaS owner and is only used through approved app features.
+        </p>
+      </section>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+        <p className="text-sm text-muted-foreground">Loading AI provider settings...</p>
       </section>
     );
   }
@@ -137,12 +153,15 @@ export function AIProviderSettingsPanel() {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">AI Provider</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Owner Controls</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Platform AI Provider</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">Global Admin Controls</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            This shared provider powers CV analysis and other approved AI features for all users.
+          </p>
         </div>
         <div className="flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          {settings.api_key_present ? "Key stored" : "No key stored"}
+          {settings.api_key_present ? "Global key stored" : "No global key stored"}
         </div>
       </div>
 

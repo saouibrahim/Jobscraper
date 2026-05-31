@@ -1,0 +1,100 @@
+# JobScraper Production Launch Checklist
+
+This is the external setup needed before JobScraper can be deployed for real users.
+
+## Required Accounts
+
+- Clerk: OAuth, user sessions, Google/GitHub sign-in.
+- PostgreSQL: Supabase, Neon, AWS RDS, or Cloud SQL.
+- Redis: Upstash, AWS ElastiCache, or GCP Memorystore.
+- Object storage: AWS S3, Cloudflare R2, or MinIO-compatible storage.
+- AI provider: OpenAI, DeepSeek, Mistral, Anthropic, or your own OpenAI-compatible endpoint.
+- Stripe: subscription checkout, customer portal, and billing webhooks.
+- Sentry: frontend/backend error monitoring.
+- PostHog or Mixpanel: product analytics.
+
+For the current deployment direction, use Vercel for `apps/web` and Supabase for PostgreSQL. See `docs/deployment/vercel-supabase.md`.
+
+## Required Public Pages
+
+The web app now includes:
+
+- `/` landing page.
+- `/pricing` pricing page.
+- `/login` and `/signup`.
+- `/terms`.
+- `/privacy`.
+- `/refund-policy`.
+- `/contact`.
+- `/onboarding-guide`.
+
+## Minimum Production Environment
+
+```env
+ENVIRONMENT=production
+APP_URL=https://your-domain.com
+API_URL=https://api.your-domain.com
+NEXT_PUBLIC_API_URL=https://api.your-domain.com
+NEXT_PUBLIC_SUPPORT_EMAIL=support@your-domain.com
+
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/login
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/signup
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/app
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/app
+
+JOBSCRAPER_API_AUTH_PROVIDER=clerk
+JOBSCRAPER_API_AUTH_REQUIRED=true
+JOBSCRAPER_API_CLERK_JWKS_URL=
+JOBSCRAPER_API_CLERK_ISSUER=
+JOBSCRAPER_API_CLERK_AUDIENCE=
+JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS=you@your-domain.com
+
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/jobscraper
+JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/jobscraper
+REDIS_URL=redis://USER:PASSWORD@HOST:6379/0
+
+SCRAPER_URL=https://scraper.your-domain.com
+JOBSCRAPER_API_SCRAPER_URL=https://scraper.your-domain.com
+AI_URL=https://ai.your-domain.com
+JOBSCRAPER_API_AI_URL=https://ai.your-domain.com
+
+AI_PROVIDER=openai
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+MISTRAL_API_KEY=
+DEEPSEEK_API_KEY=
+CUSTOM_AI_API_KEY=
+AI_MODEL=gpt-4o-mini
+AI_CUSTOM_BASE_URL=
+AI_RESUME_INPUT_CHAR_LIMIT=12000
+AI_RESUME_MAX_OUTPUT_TOKENS=700
+
+S3_ENDPOINT_URL=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+S3_BUCKET=
+S3_REGION=
+
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+SENTRY_DSN=
+POSTHOG_KEY=
+```
+
+## Scraping Notes
+
+JobScraper calls `services/scraper`, which wraps the local `scrapling` project. The scraper chooses:
+
+- `Fetcher` for mostly static pages.
+- `DynamicFetcher` for JavaScript-rendered pages.
+- `StealthyFetcher` only for allowed, customer-authorized sources that require browser behavior.
+
+The scraper extracts raw cards, normalizes jobs, and sends them back to the API for deduplication and storage.
+
+Do not launch unrestricted LinkedIn or Glassdoor scraping. Treat those as restricted sources and use official APIs, partner feeds, user-authorized exports, or explicit customer authorization.
+
+## Current Production Gap
+
+The API now supports user/tenant separation and a PostgreSQL-backed state store. The next hardening step is replacing the state snapshot store with fully normalized PostgreSQL repositories over the schema in `docs/architecture/database-schema.sql`.

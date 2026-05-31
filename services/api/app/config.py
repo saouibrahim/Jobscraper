@@ -5,7 +5,16 @@ class Settings(BaseSettings):
     app_name: str = "JobScraper API"
     app_version: str = "0.1.0"
     environment: str = "local"
+    auth_provider: str = "demo"
+    auth_required: bool = False
+    clerk_jwks_url: str | None = None
+    clerk_issuer: str | None = None
+    clerk_audience: str | None = None
     ai_url: str = "http://localhost:8020"
+    scraper_url: str = "http://localhost:8010"
+    state_database_url: str | None = None
+    state_file_path: str | None = None
+    platform_admin_emails: str = "demo@jobscraper.local"
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",

@@ -158,6 +158,18 @@ class SourceRead(BaseModel):
     updated_at: datetime
 
 
+class SourceRecommendationRead(BaseModel):
+    id: str
+    name: str
+    type: SourceType
+    url: AnyHttpUrl
+    description: str
+    region: str
+    cadence_minutes: int = Field(default=180, ge=15, le=10080)
+    tags: list[str] = Field(default_factory=list)
+    reason: str
+
+
 class ScrapeRunStatus(str, Enum):
     queued = "queued"
     running = "running"
@@ -168,6 +180,7 @@ class ScrapeRunStatus(str, Enum):
 
 class ScrapeRunCreate(BaseModel):
     source_id: str
+    limit: int = Field(default=25, ge=1, le=100)
 
 
 class ScrapeRunRead(BaseModel):
@@ -343,8 +356,25 @@ class ResumeMetadataRead(BaseModel):
     updated_at: datetime
 
 
+class ResumeScorecardItem(BaseModel):
+    dimension: str
+    score: int = Field(ge=0, le=100)
+    rationale: str
+
+
+class ResumeSuggestion(BaseModel):
+    title: str
+    impact: str = Field(pattern="^(high|medium|low)$")
+    why: str
+    example_rewrite: str | None = None
+    copy_prompt: str
+
+
 class ResumeAnalysisRead(BaseModel):
     summary: str
+    overall_score: int = Field(default=0, ge=0, le=100)
+    scorecard: list[ResumeScorecardItem] = Field(default_factory=list)
+    suggestions: list[ResumeSuggestion] = Field(default_factory=list)
     skills: list[str] = Field(default_factory=list)
     seniority: str | None = None
     years_experience: int | None = None

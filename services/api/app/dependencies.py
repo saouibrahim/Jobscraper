@@ -1,10 +1,61 @@
 from collections.abc import Generator
 
-from app.repository import InMemoryRepository
+from fastapi import HTTPException, Request, status
+
+from app.auth import bearer_token, resolve_clerk_identity
+from app.config import settings
+from app.repository import InMemoryRepository, reset_request_context, set_request_context
+from app.state_store import FileStateStore, PostgresStateStore, StateStore
 
 
 repository = InMemoryRepository()
+state_store: StateStore | None = None
+
+if settings.state_database_url:
+    state_store = PostgresStateStore(settings.state_database_url)
+elif settings.state_file_path:
+    state_store = FileStateStore(settings.state_file_path)
+
+if state_store is not None:
+    repository.load_snapshot(state_store.load())
 
 
-def get_repository() -> Generator[InMemoryRepository, None, None]:
-    yield repository
+async def get_repository(request: Request) -> Generator[InMemoryRepository, None, None]:
+    context_tokens = None
+    try:
+        token = bearer_token(request)
+        if token and token.startswith("demo_"):
+            user_id = repository.user_id_for_demo_session(token)
+            if user_id:
+                profile = repository.profiles[user_id]
+                context_tokens = set_request_context(profile.id, profile.tenant_id)
+            elif settings.auth_required:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid demo session.",
+                )
+        elif token and settings.auth_provider.lower() == "clerk":
+            identity = await resolve_clerk_identity(token)
+            profile = repository.ensure_identity_user(
+                subject=identity.subject,
+                email=identity.email,
+                name=identity.name,
+            )
+            context_tokens = set_request_context(profile.id, profile.tenant_id)
+        elif token and settings.auth_required:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Unsupported authentication token.",
+            )
+        elif settings.auth_required and not request.url.path.endswith("/auth/session"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication is required.",
+            )
+
+        yield repository
+    finally:
+        if state_store is not None and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            state_store.save(repository.snapshot())
+        if context_tokens is not None:
+            reset_request_context(context_tokens)
