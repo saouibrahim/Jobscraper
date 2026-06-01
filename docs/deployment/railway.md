@@ -107,7 +107,7 @@ Set these on `jobscraper-scraper`:
 ENVIRONMENT=production
 ```
 
-The scraper service wraps the local `scrapling` folder. The API sends source URLs and selectors to `jobscraper-scraper`, the scraper uses Scrapling fetchers to extract job cards, and the API normalizes and deduplicates the returned listings.
+The scraper service uses the pinned `scrapling[fetchers]` Python package. The API sends source URLs and selectors to `jobscraper-scraper`, the scraper uses Scrapling fetchers to extract job cards, and the API normalizes and deduplicates the returned listings.
 
 ## Clerk Setup
 

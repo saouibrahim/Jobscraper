@@ -4,8 +4,7 @@
     "builder": "DOCKERFILE",
     "dockerfilePath": "services/scraper/Dockerfile",
     "watchPatterns": [
-      "services/scraper/**",
-      "scrapling/**"
+      "services/scraper/**"
     ]
   },
   "deploy": {
