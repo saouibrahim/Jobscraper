@@ -11,6 +11,7 @@ The repository currently uses [Scrapling](https://github.com/D4Vinci/Scrapling) 
 - [API architecture](A:/codeProjects/Jobscraper/docs/architecture/api-architecture.md)
 - [Scraping workflow design](A:/codeProjects/Jobscraper/docs/architecture/scraping-workflow.md)
 - [Install and run guide](A:/codeProjects/Jobscraper/docs/install-and-run.md)
+- [Railway deployment guide](A:/codeProjects/Jobscraper/docs/deployment/railway.md)
 - [Local infrastructure compose file](A:/codeProjects/Jobscraper/docker-compose.yml)
 - [FastAPI API scaffold](A:/codeProjects/Jobscraper/services/api)
 - [Scrapling scraper service scaffold](A:/codeProjects/Jobscraper/services/scraper)
@@ -74,6 +75,17 @@ The scraper image installs Scrapling with the `fetchers` extra by default. To ba
 $env:INSTALL_PLAYWRIGHT_BROWSERS="true"
 docker compose --profile app build scraper
 ```
+
+## Railway Deployment
+
+For the first commercial launch, deploy four Railway services from the same GitHub repository:
+
+- `jobscraper-web` using [apps/web/railway.json](A:/codeProjects/Jobscraper/apps/web/railway.json)
+- `jobscraper-api` using [services/api/railway.json](A:/codeProjects/Jobscraper/services/api/railway.json)
+- `jobscraper-ai` using [services/ai/railway.json](A:/codeProjects/Jobscraper/services/ai/railway.json)
+- `jobscraper-scraper` using [services/scraper/railway.json](A:/codeProjects/Jobscraper/services/scraper/railway.json)
+
+Use repository root `/` for all four services so the Dockerfiles can access shared workspace files and the local `scrapling` folder. Full setup steps and production variables are in [docs/deployment/railway.md](A:/codeProjects/Jobscraper/docs/deployment/railway.md).
 
 ## Service Scaffolds
 

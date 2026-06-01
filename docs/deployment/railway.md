@@ -1,0 +1,161 @@
+# Railway Deployment Guide
+
+This is the recommended launch setup for the first commercial version of JobScraper.
+
+Use Railway for the deployable services:
+
+- `jobscraper-web`: Next.js marketing site and app dashboard.
+- `jobscraper-api`: FastAPI core API.
+- `jobscraper-ai`: AI provider gateway for CV analysis and scoring.
+- `jobscraper-scraper`: Scrapling-powered scraping service.
+
+Keep Supabase as the PostgreSQL database for now if you already created it. Moving the database into Railway is optional later; keeping Supabase avoids extra migration work during the two-week launch window.
+
+## Service Setup
+
+Create one Railway project, then create four services from the same GitHub repo.
+
+For every service:
+
+```txt
+Source: GitHub repo
+Root Directory: /
+```
+
+Then set each service's config file path:
+
+```txt
+jobscraper-web      /apps/web/railway.json
+jobscraper-api      /services/api/railway.json
+jobscraper-ai       /services/ai/railway.json
+jobscraper-scraper  /services/scraper/railway.json
+```
+
+Do not set the root directory to `services/api` or `services/scraper`. The Dockerfiles build from the repository root, and the scraper service needs access to the local `scrapling` folder.
+
+After the first deploy, generate public domains for all four services in Railway.
+
+## Web Service Variables
+
+Set these on `jobscraper-web`:
+
+```env
+NODE_ENV=production
+NEXT_PUBLIC_API_URL=https://YOUR_API_DOMAIN.up.railway.app
+NEXT_PUBLIC_SUPPORT_EMAIL=support@your-domain.com
+
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_or_test_...
+CLERK_SECRET_KEY=sk_live_or_test_...
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/login
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/signup
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/app
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/app
+```
+
+## API Service Variables
+
+Set these on `jobscraper-api`:
+
+```env
+JOBSCRAPER_API_ENVIRONMENT=production
+JOBSCRAPER_API_AUTH_PROVIDER=clerk
+JOBSCRAPER_API_AUTH_REQUIRED=true
+
+JOBSCRAPER_API_CLERK_JWKS_URL=https://YOUR_CLERK_DOMAIN/.well-known/jwks.json
+JOBSCRAPER_API_CLERK_ISSUER=https://YOUR_CLERK_DOMAIN
+JOBSCRAPER_API_CLERK_AUDIENCE=
+JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS=you@your-domain.com
+
+JOBSCRAPER_API_CORS_ORIGINS=https://YOUR_WEB_DOMAIN.up.railway.app,https://your-domain.com,http://localhost:3000,http://localhost:3001
+
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres?sslmode=require
+JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres?sslmode=require
+
+JOBSCRAPER_API_AI_URL=https://YOUR_AI_DOMAIN.up.railway.app
+JOBSCRAPER_API_SCRAPER_URL=https://YOUR_SCRAPER_DOMAIN.up.railway.app
+```
+
+For Supabase, use the pooled connection string and replace `postgresql://` with `postgresql+psycopg://`.
+
+## AI Service Variables
+
+Set these on `jobscraper-ai`:
+
+```env
+ENVIRONMENT=production
+AI_PROVIDER=openai
+AI_MODEL=gpt-4o-mini
+OPENAI_API_KEY=sk-...
+
+ANTHROPIC_API_KEY=
+MISTRAL_API_KEY=
+DEEPSEEK_API_KEY=
+CUSTOM_AI_API_KEY=
+AI_CUSTOM_BASE_URL=
+ANTHROPIC_API_VERSION=2023-06-01
+AI_RESUME_INPUT_CHAR_LIMIT=12000
+AI_RESUME_MAX_OUTPUT_TOKENS=700
+```
+
+For lower AI costs during launch, start with `gpt-4o-mini` or DeepSeek. Keep the provider switch owner-only in the app settings.
+
+## Scraper Service Variables
+
+Set these on `jobscraper-scraper`:
+
+```env
+ENVIRONMENT=production
+```
+
+The scraper service wraps the local `scrapling` folder. The API sends source URLs and selectors to `jobscraper-scraper`, the scraper uses Scrapling fetchers to extract job cards, and the API normalizes and deduplicates the returned listings.
+
+## Clerk Setup
+
+In Clerk:
+
+1. Enable Email, Google OAuth, and GitHub OAuth.
+2. Add the Railway web domain to allowed origins.
+3. Add these redirect URLs:
+
+```txt
+https://YOUR_WEB_DOMAIN.up.railway.app/login
+https://YOUR_WEB_DOMAIN.up.railway.app/signup
+https://YOUR_WEB_DOMAIN.up.railway.app/app
+```
+
+4. Copy the JWKS URL and issuer into the API service variables.
+
+## Cost Control
+
+Before opening the app publicly:
+
+1. Add a Railway usage hard limit.
+2. Keep AI and scraper services at one replica.
+3. Start scraping every 3 hours for paid users only.
+4. Avoid browser automation until a source really needs it.
+5. Keep LinkedIn and Glassdoor disabled unless using official/user-authorized access.
+
+## Two-Week Launch Priorities
+
+Week 1:
+
+- Deploy all four Railway services.
+- Connect Clerk and Supabase.
+- Confirm CV upload, AI analysis, source selection, scrape run, listings, and application tracking.
+- Add Stripe Checkout and subscription-gated source limits.
+
+Week 2:
+
+- Replace demo/local-only copy with production onboarding text.
+- Add Sentry and PostHog.
+- Add support email delivery.
+- Add legal review for Terms, Privacy, Refund Policy, and scraping compliance.
+- Run closed beta with 5 to 10 real users.
+- Tune scraping sources for the first target country.
+
+## Launch Blockers To Clear
+
+- Stripe billing is still not fully wired.
+- CV file storage still needs Supabase Storage or S3/R2.
+- The current PostgreSQL persistence is a state snapshot store; normalized production tables should replace it before heavy usage.
+- Queue workers and scheduled scraping still need to be added for serious scale.

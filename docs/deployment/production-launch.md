@@ -13,7 +13,9 @@ This is the external setup needed before JobScraper can be deployed for real use
 - Sentry: frontend/backend error monitoring.
 - PostHog or Mixpanel: product analytics.
 
-For the current deployment direction, use Vercel for `apps/web` and Supabase for PostgreSQL. See `docs/deployment/vercel-supabase.md`.
+For the fastest commercial launch, use Railway for the web, API, AI, and scraper services, and Supabase for PostgreSQL. See `docs/deployment/railway.md`.
+
+Vercel remains a valid frontend-only option. See `docs/deployment/vercel-supabase.md` if you decide to keep the web app on Vercel.
 
 ## Required Public Pages
 
@@ -50,6 +52,7 @@ JOBSCRAPER_API_CLERK_JWKS_URL=
 JOBSCRAPER_API_CLERK_ISSUER=
 JOBSCRAPER_API_CLERK_AUDIENCE=
 JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS=you@your-domain.com
+JOBSCRAPER_API_CORS_ORIGINS=https://your-domain.com,https://api.your-domain.com,http://localhost:3000,http://localhost:3001
 
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/jobscraper
 JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/jobscraper
