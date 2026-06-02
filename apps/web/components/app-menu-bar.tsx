@@ -1,5 +1,6 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import {
   BarChart3,
   BriefcaseBusiness,
@@ -7,6 +8,7 @@ import {
   FileText,
   KanbanSquare,
   LayoutDashboard,
+  LogOut,
   Settings,
   SlidersHorizontal,
   UserRound
@@ -62,10 +64,10 @@ export function AppMenuBar() {
           })}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-1 sm:flex">
+        <div className="flex shrink-0 items-center gap-1">
           <Link
             href="/app/profile"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border transition ${
+            className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
               isActive(pathname, "/app/profile") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
             aria-label="Profile"
@@ -75,7 +77,7 @@ export function AppMenuBar() {
           </Link>
           <Link
             href="/app/settings"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border transition ${
+            className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
               isActive(pathname, "/app/settings") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
             aria-label="Settings"
@@ -83,6 +85,7 @@ export function AppMenuBar() {
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </Link>
+          <LogoutButton />
         </div>
       </div>
     </header>
@@ -97,4 +100,46 @@ function isActive(pathname: string | null, href: string) {
     return pathname === "/app";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function LogoutButton() {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <LocalLogoutButton />;
+  }
+
+  return <ClerkLogoutButton />;
+}
+
+function ClerkLogoutButton() {
+  const { signOut } = useClerk();
+
+  async function logout() {
+    window.localStorage.removeItem("jobscraper.session");
+    await signOut({ redirectUrl: "/" });
+  }
+
+  return <LogoutControl onClick={logout} />;
+}
+
+function LocalLogoutButton() {
+  function logout() {
+    window.localStorage.removeItem("jobscraper.session");
+    window.location.assign("/login");
+  }
+
+  return <LogoutControl onClick={logout} />;
+}
+
+function LogoutControl({ onClick }: { onClick: () => void | Promise<void> }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      aria-label="Log out"
+      title="Log out"
+    >
+      <LogOut className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
 }
