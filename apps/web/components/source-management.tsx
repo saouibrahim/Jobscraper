@@ -1,11 +1,6 @@
-"use client";
-
-import { useState } from "react";
-import { CheckCircle2, CirclePause, ExternalLink, Globe2, Play, Radio, ServerCog, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CirclePause, ExternalLink, Globe2, Radio, ServerCog, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
-import { createScrapeRun } from "@/lib/client-api";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 import type { JobSource, SourceStatus } from "@/lib/api";
 
 type SourceManagementProps = {
@@ -52,42 +47,7 @@ const sourceIcons: Record<JobSource["sourceType"], typeof ServerCog> = {
   rss: Radio
 };
 
-export function SourceManagement({ sources, onComplete }: SourceManagementProps) {
-  const [runningSourceId, setRunningSourceId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-
-  async function runSource(source: JobSource) {
-    setRunningSourceId(source.id);
-    setStatus(null);
-    try {
-      const run = await createScrapeRun({ source_id: source.id, limit: 25 });
-      if (run.status === "succeeded") {
-        setStatus(`${source.name} finished. ${run.jobs_discovered} new listing(s) were added.`);
-        onComplete?.();
-        return;
-      }
-      void reportSupportEvent({
-        type: "error",
-        title: "Manual source scrape failed",
-        message: run.error ?? "Scrape failed.",
-        severity: "medium",
-        context: { sourceId: source.id, sourceName: source.name }
-      });
-      setStatus(customerSafeErrorMessage);
-    } catch (error) {
-      void reportSupportEvent({
-        type: "error",
-        title: "Manual scrape request failed",
-        message: errorDetail(error),
-        severity: "medium",
-        context: { sourceId: source.id, sourceName: source.name }
-      });
-      setStatus(customerSafeErrorMessage);
-    } finally {
-      setRunningSourceId(null);
-    }
-  }
-
+export function SourceManagement({ sources }: SourceManagementProps) {
   return (
     <section className="rounded-lg border border-border bg-card shadow-soft">
       <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -107,7 +67,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
           const StatusIcon = meta.icon;
           const SourceIcon = sourceIcons[source.sourceType];
           return (
-            <article key={source.id} className="grid gap-4 p-5 md:grid-cols-[minmax(0,1.2fr)_120px_120px_92px_120px] md:items-center">
+            <article key={source.id} className="grid gap-4 p-5 md:grid-cols-[minmax(0,1.2fr)_120px_120px_92px] md:items-center">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <SourceIcon className="h-5 w-5" aria-hidden="true" />
@@ -139,16 +99,6 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
                 <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 {meta.label}
               </div>
-
-              <button
-                type="button"
-                onClick={() => runSource(source)}
-                disabled={runningSourceId === source.id || !source.enabled}
-                className="inline-flex h-9 w-fit items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                {runningSourceId === source.id ? "Running..." : "Scrape"}
-              </button>
             </article>
           );
         })}
@@ -156,7 +106,6 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
           <p className="p-5 text-sm text-muted-foreground">Choose recommended job sites above to start scraping.</p>
         ) : null}
       </div>
-      {status ? <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground">{status}</p> : null}
     </section>
   );
 }

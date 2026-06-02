@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Play, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, Sparkles } from "lucide-react";
 
 import {
-  createScrapeRun,
   createSource,
   getProfile,
   getSourceRecommendations,
@@ -133,9 +132,7 @@ export function SourceRecommendations({
     setStatus(null);
     try {
       const created = [];
-      const failed = [];
       const skipped = [];
-      let jobsDiscovered = 0;
       for (const item of selectedItems) {
         const restricted = isRestrictedSource(item);
         const source = await createSource({
@@ -151,35 +148,17 @@ export function SourceRecommendations({
           created.push(source.name);
           continue;
         }
-        const run = await createScrapeRun({ source_id: source.id, limit: 25 });
-        if (run.status === "succeeded") {
-          jobsDiscovered += run.jobs_discovered;
-        } else {
-          failed.push(source.name);
-          void reportSupportEvent({
-            type: "error",
-            title: "Recommended source scrape failed",
-            message: run.error ?? "Scrape failed.",
-            severity: "medium",
-            context: { sourceId: source.id, sourceName: source.name }
-          });
-        }
         created.push(source.name);
       }
-      if (failed.length) {
-        setStatus({
-          type: "error",
-          message: `Added ${created.length} source(s). ${failed.length} source(s) need attention. We created an internal ticket for review.`
-        });
-      } else if (skipped.length) {
+      if (skipped.length) {
         setStatus({
           type: "info",
-          message: `Added ${created.length} source(s) and found ${jobsDiscovered} listing(s). ${skipped.join(", ")} needs official or customer-authorized access before scraping.`
+          message: `Saved ${created.length} source(s). ${skipped.join(", ")} needs official or customer-authorized access before scraping. Go to Listings to start scraping.`
         });
       } else {
         setStatus({
           type: "success",
-          message: `Added ${created.length} source(s) and found ${jobsDiscovered} new listing(s). Current cadence: every 3 hours.`
+          message: `Saved ${created.length} source(s). Open Listings and click Start scraper to collect jobs.`
         });
       }
       onComplete?.();
@@ -204,7 +183,7 @@ export function SourceRecommendations({
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Recommended sites</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Choose where to search</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Recommendations use your job preferences and target locations. Public sources can run immediately; restricted sources need official or user-authorized access.
+            Recommendations use your job preferences and target locations. Save the sites you want, then run scraping from Listings.
           </p>
         </div>
         <button
@@ -213,14 +192,14 @@ export function SourceRecommendations({
           disabled={isSubmitting || isCheckingAccess || !canAddSources || selectedItems.length === 0}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
-          <Play className="h-4 w-4" aria-hidden="true" />
-          {isSubmitting ? "Starting..." : canAddSources ? "Start scraping" : "Add sources to scrape"}
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          {isSubmitting ? "Saving..." : canAddSources ? "Save sources" : "No source slots left"}
         </button>
       </div>
 
       {!isCheckingAccess && !canAddSources ? (
         <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-          {sourceManagementRequirement()} You can still run scraping from any connected sources below.
+          {sourceManagementRequirement()} You can still run scraping from any connected sources on the Listings page.
         </p>
       ) : null}
 

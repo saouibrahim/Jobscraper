@@ -107,7 +107,7 @@ export function DashboardShell({ dashboard }: DashboardShellProps) {
         </section>
 
         <section className="mt-5">
-          <ListingsTable listings={data.listings} />
+          <ListingsTable listings={data.listings} sources={data.sources} />
         </section>
 
         <section className="mt-5">

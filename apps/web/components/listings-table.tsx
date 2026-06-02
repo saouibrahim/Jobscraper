@@ -1,15 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, CheckCircle2, MapPin, MoreHorizontal, X } from "lucide-react";
+import { ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, Play, X } from "lucide-react";
 
-import { createApplication, createBookmark } from "@/lib/client-api";
-import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
+import { createApplication, createBookmark, createScrapeRun } from "@/lib/client-api";
+import type { ApplicationStage, JobListing, JobListingStage, JobSource } from "@/lib/api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 type ListingsTableProps = {
   listings: JobListing[];
-  onChanged?: () => void;
+  sources: JobSource[];
+  onChanged?: () => void | Promise<void>;
+};
+
+type ScrapeProgress = {
+  total: number;
+  completed: number;
+  discovered: number;
 };
 
 type FilterStage = "all" | "saved" | "applied" | "interview";
@@ -29,13 +36,15 @@ const filters: Array<{ label: string; value: FilterStage }> = [
   { label: "Interview", value: "interview" }
 ];
 
-export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
+export function ListingsTable({ listings, sources, onChanged }: ListingsTableProps) {
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
   const [detailsListing, setDetailsListing] = useState<JobListing | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
+  const [isScraping, setIsScraping] = useState(false);
+  const [scrapeProgress, setScrapeProgress] = useState<ScrapeProgress>({ total: 0, completed: 0, discovered: 0 });
 
   const rows = useMemo(
     () => listings.map((listing) => ({ ...listing, stage: stageOverrides[listing.id] ?? listing.stage })),
@@ -56,8 +65,67 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
     }),
     [rows]
   );
+  const activeSources = useMemo(() => sources.filter((source) => source.enabled), [sources]);
 
-  function openListing(listing: JobListing) {
+  async function startScraper() {
+    if (!activeSources.length) {
+      setStatus("Choose and save job sources first, then come back here to start scraping.");
+      return;
+    }
+
+    setIsScraping(true);
+    setStatus(null);
+    setScrapeProgress({ total: activeSources.length, completed: 0, discovered: 0 });
+    let discovered = 0;
+    let failed = 0;
+
+    try {
+      await Promise.all(
+        activeSources.map(async (source) => {
+          try {
+            const run = await createScrapeRun({ source_id: source.id, limit: 25 });
+            if (run.status === "succeeded") {
+              discovered += run.jobs_discovered;
+            } else {
+              failed += 1;
+              void reportSupportEvent({
+                type: "error",
+                title: "Listing page scrape failed",
+                message: run.error ?? "Scrape failed.",
+                severity: "medium",
+                context: { sourceId: source.id, sourceName: source.name }
+              });
+            }
+          } catch (error) {
+            failed += 1;
+            void reportSupportEvent({
+              type: "error",
+              title: "Listing page scrape request failed",
+              message: errorDetail(error),
+              severity: "medium",
+              context: { sourceId: source.id, sourceName: source.name }
+            });
+          } finally {
+            setScrapeProgress((current) => ({
+              ...current,
+              completed: current.completed + 1,
+              discovered
+            }));
+          }
+        })
+      );
+      await onChanged?.();
+      setStatus(
+        failed
+          ? `Scraping finished with ${failed} source(s) needing attention. ${discovered} new listing(s) were added.`
+          : `Scraping finished. ${discovered} new listing(s) were added.`
+      );
+    } finally {
+      setIsScraping(false);
+    }
+  }
+
+  function openOriginalListing(listing: JobListing) {
     setOpenedListing(listing);
     setDetailsListing(listing);
     setStatus(null);
@@ -135,10 +203,19 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Listings</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Qualified listing inbox</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Showing {filteredListings.length} of {rows.length} listings.
+            Showing {filteredListings.length} of {rows.length} listings from {activeSources.length} saved source(s).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={startScraper}
+            disabled={isScraping || activeSources.length === 0}
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition disabled:opacity-60"
+          >
+            {isScraping ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+            {isScraping ? "Scraping..." : "Start scraper"}
+          </button>
           {filters.map((filter) => (
             <button
               key={filter.value}
@@ -155,6 +232,8 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
           ))}
         </div>
       </div>
+
+      {isScraping ? <ScrapeLoader progress={scrapeProgress} sources={activeSources.map((source) => source.name)} /> : null}
 
       {openedListing ? (
         <div className="border-b border-border bg-primary/5 p-4">
@@ -192,8 +271,34 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
             <div className="min-w-0">
               <p className="text-sm font-semibold">{detailsListing.title}</p>
               <p className="mt-1 text-sm text-muted-foreground">{detailsListing.company} / {detailsListing.location}</p>
-              <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">{detailsListing.description || "No description extracted yet."}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 grid gap-3 md:grid-cols-[120px_1fr]">
+                <div className="rounded-lg border border-border bg-card p-3">
+                  <p className="text-xs text-muted-foreground">CV compatibility</p>
+                  <p className="mt-1 text-2xl font-semibold text-primary">{detailsListing.matchScore}%</p>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${detailsListing.matchScore}%` }} />
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-3">
+                  <p className="text-xs text-muted-foreground">Scraped job summary</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{detailsListing.description || "No description extracted yet."}</p>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+                <DetailPill label="Source" value={detailsListing.source} />
+                <DetailPill label="Salary" value={detailsListing.salary} />
+                <DetailPill label="Posted" value={detailsListing.postedAt} />
+                <DetailPill label="Work mode" value={detailsListing.remote ? "Remote eligible" : "On-site or hybrid"} />
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => openOriginalListing(detailsListing)}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  Open job listing
+                </button>
                 <button
                   type="button"
                   onClick={() => saveListing(detailsListing)}
@@ -256,7 +361,13 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
                       <Bookmark className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <div className="min-w-0">
-                      <p className="font-semibold text-card-foreground">{listing.title}</p>
+                      <button
+                        type="button"
+                        onClick={() => setDetailsListing(listing)}
+                        className="text-left font-semibold text-card-foreground transition hover:text-primary"
+                      >
+                        {listing.title}
+                      </button>
                       <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
                       <p className="mt-2 max-w-xl text-xs text-muted-foreground">{listing.description}</p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -296,7 +407,7 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => openListing(listing)}
+                      onClick={() => openOriginalListing(listing)}
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
                       aria-label={`Open ${listing.title}`}
                     >
@@ -321,6 +432,49 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources: string[] }) {
+  const percent = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
+
+  return (
+    <div className="border-b border-border bg-primary/5 p-5">
+      <div className="grid gap-4 lg:grid-cols-[auto_1fr_auto] lg:items-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold">Scraping saved job sources</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Running {progress.total} source(s) in parallel and filling your listing inbox.
+          </p>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {sources.slice(0, 6).map((source) => (
+              <span key={source} className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                {source}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <p className="font-semibold">{progress.completed}/{progress.total}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{progress.discovered} new found</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetailPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card px-3 py-2">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 font-semibold text-foreground">{value}</p>
+    </div>
   );
 }
 

@@ -25,7 +25,7 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
   return (
     <AppFrame title="Listings" eyebrow="Job inbox">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ListingsTable listings={dashboard.data.listings} onChanged={refresh} />
+      <ListingsTable listings={dashboard.data.listings} sources={dashboard.data.sources} onChanged={refresh} />
     </AppFrame>
   );
 }
