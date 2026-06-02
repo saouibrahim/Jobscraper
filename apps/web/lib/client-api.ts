@@ -1,6 +1,6 @@
 import {
   composeDashboardData,
-  mockDashboardData,
+  emptyDashboardData,
   type ApiAnalytics,
   type ApiJob,
   type ApiKanban,
@@ -183,12 +183,46 @@ export type DeploymentReadiness = {
   }>;
 };
 
+export type TenantPlan = "starter" | "growth" | "scale";
+
+export type TenantStatus = "active" | "trialing" | "suspended";
+
+export type TenantRecord = {
+  id: string;
+  name: string;
+  plan: TenantPlan;
+  status: TenantStatus;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
+  current_period_end?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BillingCheckoutResponse = {
+  provider: "stripe";
+  plan: TenantPlan;
+  checkout_url: string;
+  expires_at: string;
+  message: string;
+};
+
+export type BillingPortalResponse = {
+  provider: "stripe";
+  portal_url: string;
+  message: string;
+};
+
 export async function createDemoSession(payload: { name: string; email: string }) {
   return apiPost<{ access_token: string; user: UserProfile; message: string }>("/v1/auth/session", payload);
 }
 
 export async function getProfile() {
   return apiGet<UserProfile>("/v1/profile");
+}
+
+export async function getTenant(tenantId: string) {
+  return apiGet<TenantRecord>(`/v1/tenants/${tenantId}`);
 }
 
 export async function updateProfile(payload: Partial<UserProfile>) {
@@ -235,7 +269,7 @@ export async function getDashboardClientData(): Promise<DashboardResult> {
     };
   } catch (error) {
     return {
-      data: mockDashboardData,
+      data: emptyDashboardData,
       mode: "mock",
       apiUrl: browserApiUrl,
       error: error instanceof Error ? error.message : "Unable to reach API"
@@ -281,6 +315,19 @@ export async function testAIProviderSettings() {
 
 export async function getDeploymentReadiness() {
   return apiGet<DeploymentReadiness>("/v1/admin/deployment-readiness");
+}
+
+export async function createBillingCheckout(payload: {
+  plan: TenantPlan;
+  seats: number;
+  success_url: string;
+  cancel_url: string;
+}) {
+  return apiPost<BillingCheckoutResponse>("/v1/billing/checkout", payload);
+}
+
+export async function createBillingPortal(payload: { return_url: string }) {
+  return apiPost<BillingPortalResponse>("/v1/billing/portal", payload);
 }
 
 export async function analyzeResume(payload: {

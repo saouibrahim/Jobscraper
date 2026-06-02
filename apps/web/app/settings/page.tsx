@@ -1,5 +1,6 @@
 import { AIProviderSettingsPanel } from "@/components/ai-provider-settings";
 import { AppFrame } from "@/components/app-frame";
+import { BillingSettingsPanel } from "@/components/billing-settings";
 import { DeploymentReadinessPanel } from "@/components/deployment-readiness";
 
 export default function SettingsPage() {
@@ -7,11 +8,25 @@ export default function SettingsPage() {
     <AppFrame title="Settings" eyebrow="Workspace configuration">
       <div className="grid gap-4">
         <DeploymentReadinessPanel />
+        <BillingSettingsPanel />
         <AIProviderSettingsPanel />
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card title="Authentication" body="Clerk OAuth is wired. Add production keys, JWKS URL, and turn on API auth enforcement before launch." />
-          <Card title="Billing" body="Stripe checkout is still the next paid-service integration for subscriptions and plan limits." />
-          <Card title="Persistence" body="API state can now persist to a configured PostgreSQL state store while the normalized schema matures." />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <Card
+            title="Account access"
+            body="Clerk handles signup, login, OAuth, session redirects, and API token verification for real users."
+          />
+          <Card
+            title="Data storage"
+            body="Supabase stores application state and CV files can use Supabase Storage through its S3-compatible endpoint."
+          />
+          <Card
+            title="Scraping schedule"
+            body="Railway Cron calls the scheduled scrape endpoint with your private cron secret so selected sources refresh automatically."
+          />
+          <Card
+            title="Support"
+            body="Public contact, policy pages, refund terms, and support email are linked from the customer-facing website."
+          />
         </div>
       </div>
     </AppFrame>

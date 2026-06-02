@@ -49,7 +49,7 @@ Required JWT claims:
 | `POST` | `/v1/api-keys` | Create API key |
 | `POST` | `/v1/billing/checkout` | Create Stripe checkout session |
 | `POST` | `/v1/billing/portal` | Create Stripe billing portal session |
-| `POST` | `/v1/integrations/stripe/webhook` | Stripe inbound webhook |
+| `POST` | `/v1/billing/stripe/webhook` | Stripe inbound webhook |
 
 ## GraphQL Read Models
 

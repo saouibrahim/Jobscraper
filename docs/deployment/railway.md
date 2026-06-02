@@ -43,6 +43,7 @@ Set these on `jobscraper-web`:
 NODE_ENV=production
 NEXT_PUBLIC_API_URL=https://YOUR_API_DOMAIN.up.railway.app
 NEXT_PUBLIC_SUPPORT_EMAIL=support@your-domain.com
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_or_test_...
 
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_or_test_...
 CLERK_SECRET_KEY=sk_live_or_test_...
@@ -83,11 +84,32 @@ JOBSCRAPER_API_S3_ACCESS_KEY_ID=YOUR_SUPABASE_STORAGE_ACCESS_KEY_ID
 JOBSCRAPER_API_S3_SECRET_ACCESS_KEY=YOUR_SUPABASE_STORAGE_SECRET_ACCESS_KEY
 JOBSCRAPER_API_S3_BUCKET=jobscraper-cvs
 JOBSCRAPER_API_S3_REGION=eu-west-1
+
+JOBSCRAPER_API_STRIPE_SECRET_KEY=sk_live_or_test_...
+JOBSCRAPER_API_STRIPE_PUBLISHABLE_KEY=pk_live_or_test_...
+JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET=whsec_...
+JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID=price_...
+JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID=price_...
+JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID=price_...
 ```
 
 For Supabase, use the pooled connection string and replace `postgresql://` with `postgresql+psycopg://`.
 
 Run `docs/deployment/supabase-mvp-setup.sql` in the Supabase SQL editor before your first production test.
+
+In Stripe, create three recurring subscription prices that match the public plans:
+
+- Starter -> `JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID`
+- Pro -> `JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID`
+- Team -> `JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID`
+
+Add a Stripe webhook endpoint:
+
+```txt
+https://YOUR_API_DOMAIN.up.railway.app/v1/billing/stripe/webhook
+```
+
+Subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`, then paste the `whsec_...` signing secret into `JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET`.
 
 ## AI Service Variables
 
@@ -167,7 +189,6 @@ Week 2:
 
 ## Launch Blockers To Clear
 
-- Stripe billing is still not fully wired.
 - CV file storage still needs Supabase Storage or S3/R2.
 - The current PostgreSQL persistence is a state snapshot store; normalized production tables should replace it before heavy usage.
 - Queue workers and scheduled scraping still need to be added for serious scale.

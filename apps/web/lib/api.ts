@@ -122,6 +122,27 @@ export type ApiAnalytics = {
   applications_by_stage: Record<string, number>;
 };
 
+export const emptyDashboardData: DashboardData = {
+  sources: [],
+  listings: [],
+  applications: [],
+  analytics: {
+    activeListings: 0,
+    newMatches: 0,
+    appliedThisWeek: 0,
+    responseRate: 0,
+    pipelineValue: "$0",
+    activeSources: 0,
+    trend: [
+      { label: "Mon", listings: 0, applications: 0 },
+      { label: "Tue", listings: 0, applications: 0 },
+      { label: "Wed", listings: 0, applications: 0 },
+      { label: "Thu", listings: 0, applications: 0 },
+      { label: "Fri", listings: 0, applications: 0 }
+    ]
+  }
+};
+
 export const mockDashboardData: DashboardData = {
   sources: [
     {

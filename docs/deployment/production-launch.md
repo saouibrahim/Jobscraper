@@ -90,10 +90,28 @@ JOBSCRAPER_API_S3_BUCKET=
 JOBSCRAPER_API_S3_REGION=
 
 STRIPE_SECRET_KEY=
+STRIPE_PUBLISHABLE_KEY=
 STRIPE_WEBHOOK_SECRET=
+STRIPE_STARTER_PRICE_ID=
+STRIPE_GROWTH_PRICE_ID=
+STRIPE_SCALE_PRICE_ID=
+JOBSCRAPER_API_STRIPE_SECRET_KEY=
+JOBSCRAPER_API_STRIPE_PUBLISHABLE_KEY=
+JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET=
+JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID=
+JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID=
+JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID=
 SENTRY_DSN=
 POSTHOG_KEY=
 ```
+
+Stripe Checkout is created by the Railway API at `POST /v1/billing/checkout`. Configure the Stripe webhook endpoint as:
+
+```txt
+https://YOUR_API_DOMAIN/v1/billing/stripe/webhook
+```
+
+Subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`.
 
 ## Scraping Notes
 
@@ -109,4 +127,4 @@ Do not launch unrestricted LinkedIn or Glassdoor scraping. Treat those as restri
 
 ## Current Production Gap
 
-The API now supports user/tenant separation and a PostgreSQL-backed state store. The next hardening step is replacing the state snapshot store with fully normalized PostgreSQL repositories over the schema in `docs/architecture/database-schema.sql`.
+The API now supports user/tenant separation, Stripe Checkout/webhook syncing, and a PostgreSQL-backed state store. The next hardening step is replacing the state snapshot store with fully normalized PostgreSQL repositories over the schema in `docs/architecture/database-schema.sql`.

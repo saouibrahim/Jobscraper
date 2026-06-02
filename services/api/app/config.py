@@ -19,6 +19,34 @@ class Settings(BaseSettings):
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
     cron_secret: str | None = None
+    stripe_secret_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_SECRET_KEY", "STRIPE_SECRET_KEY"),
+    )
+    stripe_publishable_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "JOBSCRAPER_API_STRIPE_PUBLISHABLE_KEY",
+            "STRIPE_PUBLISHABLE_KEY",
+            "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+        ),
+    )
+    stripe_webhook_secret: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"),
+    )
+    stripe_starter_price_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID", "STRIPE_STARTER_PRICE_ID"),
+    )
+    stripe_growth_price_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID", "STRIPE_GROWTH_PRICE_ID"),
+    )
+    stripe_scale_price_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID", "STRIPE_SCALE_PRICE_ID"),
+    )
     s3_endpoint_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices("JOBSCRAPER_API_S3_ENDPOINT_URL", "S3_ENDPOINT_URL"),

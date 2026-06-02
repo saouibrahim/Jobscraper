@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { AnalyticsPanel } from "@/components/analytics-panel";
+import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { DashboardShell } from "@/components/dashboard-shell";
@@ -12,7 +12,7 @@ import { SourceCreateForm } from "@/components/source-create-form";
 import { SourceManagement } from "@/components/source-management";
 import { SourceRecommendations } from "@/components/source-recommendations";
 import { getDashboardClientData } from "@/lib/client-api";
-import type { DashboardResult } from "@/lib/api";
+import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard } = useLiveDashboardData(initialDashboard);
@@ -61,15 +61,13 @@ export function AnalyticsView({ initialDashboard }: { initialDashboard: Dashboar
   return (
     <AppFrame title="Analytics" eyebrow="Sourcing performance">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <div className="max-w-3xl">
-        <AnalyticsPanel analytics={dashboard.data.analytics} />
-      </div>
+      <AnalyticsInsights data={dashboard.data} />
     </AppFrame>
   );
 }
 
 function useLiveDashboardData(initialDashboard: DashboardResult) {
-  const [dashboard, setDashboard] = useState(initialDashboard);
+  const [dashboard, setDashboard] = useState(() => appInitialDashboard(initialDashboard));
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -90,9 +88,21 @@ function useLiveDashboardData(initialDashboard: DashboardResult) {
   return { dashboard, isRefreshing, refresh };
 }
 
+function appInitialDashboard(initialDashboard: DashboardResult): DashboardResult {
+  if (initialDashboard.mode === "api") {
+    return initialDashboard;
+  }
+
+  return {
+    ...initialDashboard,
+    data: emptyDashboardData,
+    error: undefined
+  };
+}
+
 function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; isRefreshing: boolean }) {
   if (isRefreshing) {
-    return <p className="mb-4 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">Refreshing live workspace data...</p>;
+    return <LoadingSpinner />;
   }
 
   if (dashboard.mode === "api") {
@@ -101,7 +111,21 @@ function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; i
 
   return (
     <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-      The app is showing fallback data because the API could not be reached.{dashboard.error ? ` ${dashboard.error}` : ""}
+      Live workspace data could not be reached yet.{dashboard.error ? ` ${dashboard.error}` : ""}
     </p>
+  );
+}
+
+function LoadingSpinner() {
+  return (
+    <div
+      className="fixed right-4 top-20 z-50 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card/95 shadow-soft backdrop-blur"
+      role="status"
+      aria-label="Loading workspace data"
+      title="Loading"
+    >
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-primary" />
+      <span className="sr-only">Loading workspace data</span>
+    </div>
   );
 }

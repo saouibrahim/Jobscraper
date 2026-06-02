@@ -6,6 +6,15 @@ from app.ai_client import (
     test_ai_provider_settings,
     update_ai_provider_settings,
 )
+from app.billing import (
+    BillingConfigurationError,
+    StripeBillingError,
+    construct_stripe_webhook_event,
+    create_stripe_checkout,
+    create_stripe_portal,
+    handle_stripe_webhook_event,
+    stripe_billing_ready,
+)
 from app.config import settings
 from app.dependencies import get_repository
 from app.models import (
@@ -23,6 +32,8 @@ from app.models import (
     AuthSessionRead,
     BillingCheckoutRead,
     BillingCheckoutRequest,
+    BillingPortalRead,
+    BillingPortalRequest,
     BookmarkCreate,
     BookmarkRead,
     JobCreate,
@@ -203,6 +214,12 @@ def get_deployment_readiness(
             "label": "Private CV file storage",
             "ready": resume_storage_configured(),
             "detail": "Configure Supabase Storage or another S3-compatible bucket to keep uploaded PDF/DOCX files.",
+        },
+        {
+            "key": "billing",
+            "label": "Stripe billing",
+            "ready": stripe_billing_ready(),
+            "detail": "Configure Stripe secret key, webhook secret, and Starter/Growth/Scale price IDs.",
         },
     ]
     return {
@@ -708,7 +725,53 @@ def create_billing_checkout(
     payload: BillingCheckoutRequest,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> BillingCheckoutRead:
-    return repo.create_billing_checkout(payload)
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    try:
+        return create_stripe_checkout(payload, tenant=tenant, user=user)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except StripeBillingError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+@router.post(
+    "/billing/portal",
+    response_model=BillingPortalRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["billing"],
+)
+def create_billing_portal(
+    payload: BillingPortalRequest,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> BillingPortalRead:
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    try:
+        return create_stripe_portal(payload, tenant=tenant)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except StripeBillingError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/billing/stripe/webhook", tags=["billing"])
+async def receive_stripe_webhook(
+    request: Request,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> dict:
+    try:
+        event = construct_stripe_webhook_event(
+            await request.body(),
+            request.headers.get("stripe-signature"),
+        )
+        result = handle_stripe_webhook_event(event, repo)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except StripeBillingError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    return {"received": True, **result}
 
 
 def _or_404(callback):

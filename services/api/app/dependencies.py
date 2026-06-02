@@ -26,6 +26,8 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
         token = bearer_token(request)
         if _is_valid_cron_request(request):
             pass
+        elif _is_public_webhook_request(request):
+            pass
         elif token and token.startswith("demo_"):
             user_id = repository.user_id_for_demo_session(token)
             if user_id:
@@ -69,3 +71,7 @@ def _is_valid_cron_request(request: Request) -> bool:
     if not request.url.path.endswith("/scrape-runs/scheduled"):
         return False
     return request.headers.get("x-jobscraper-cron-secret") == settings.cron_secret
+
+
+def _is_public_webhook_request(request: Request) -> bool:
+    return request.url.path.endswith("/billing/stripe/webhook")

@@ -63,6 +63,19 @@ input {
   font: inherit;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a[href]) {
+    transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform-origin: center;
+  }
+
+  :where(button, a[href]):active {
+    transform: scale(0.96);
+  }
+}
+
 ::selection {
   background: hsl(var(--primary) / 0.22);
 }

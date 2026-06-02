@@ -14,8 +14,6 @@ from app.models import (
     ApplicationUpdate,
     AuthSessionCreate,
     AuthSessionRead,
-    BillingCheckoutRead,
-    BillingCheckoutRequest,
     BookmarkCreate,
     BookmarkRead,
     JobCreate,
@@ -294,6 +292,55 @@ class InMemoryRepository:
                 tenant,
                 update={**_model_updates(payload), "updated_at": _now()}
             )
+            self.tenants[tenant_id] = updated
+            return updated
+
+    def find_tenant_by_stripe_customer(self, stripe_customer_id: str) -> TenantRead | None:
+        with self._lock:
+            return next(
+                (
+                    tenant
+                    for tenant in self.tenants.values()
+                    if tenant.stripe_customer_id == stripe_customer_id
+                ),
+                None,
+            )
+
+    def find_tenant_by_stripe_subscription(self, stripe_subscription_id: str) -> TenantRead | None:
+        with self._lock:
+            return next(
+                (
+                    tenant
+                    for tenant in self.tenants.values()
+                    if tenant.stripe_subscription_id == stripe_subscription_id
+                ),
+                None,
+            )
+
+    def update_tenant_billing(
+        self,
+        tenant_id: str,
+        *,
+        plan: TenantPlan | None = None,
+        status: TenantStatus | None = None,
+        stripe_customer_id: str | None = None,
+        stripe_subscription_id: str | None = None,
+        current_period_end: datetime | None = None,
+    ) -> TenantRead:
+        with self._lock:
+            tenant = self.get_tenant(tenant_id)
+            updates = {"updated_at": _now()}
+            if plan is not None:
+                updates["plan"] = plan
+            if status is not None:
+                updates["status"] = status
+            if stripe_customer_id is not None:
+                updates["stripe_customer_id"] = stripe_customer_id
+            if stripe_subscription_id is not None:
+                updates["stripe_subscription_id"] = stripe_subscription_id
+            if current_period_end is not None:
+                updates["current_period_end"] = current_period_end
+            updated = _copy_model(tenant, update=updates)
             self.tenants[tenant_id] = updated
             return updated
 
@@ -985,17 +1032,6 @@ class InMemoryRepository:
             jobs_discovered_7d=sum(1 for job in jobs if job.discovered_at >= week_ago),
             saved_search_alerts=sum(1 for item in saved_searches if item.alert_enabled),
             applications_by_stage=applications_by_stage,
-        )
-
-    def create_billing_checkout(
-        self, payload: BillingCheckoutRequest
-    ) -> BillingCheckoutRead:
-        return BillingCheckoutRead(
-            provider="stub",
-            plan=payload.plan,
-            checkout_url=f"https://billing.jobscraper.local/checkout/{uuid4().hex}",
-            expires_at=_now() + timedelta(minutes=30),
-            message=f"Checkout stub created for {payload.seats} seat(s).",
         )
 
     def _seed(self) -> None:

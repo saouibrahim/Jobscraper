@@ -113,6 +113,9 @@ class TenantRead(BaseModel):
     name: str
     plan: TenantPlan
     status: TenantStatus
+    stripe_customer_id: str | None = None
+    stripe_subscription_id: str | None = None
+    current_period_end: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -450,6 +453,16 @@ class BillingCheckoutRead(BaseModel):
     plan: TenantPlan
     checkout_url: AnyHttpUrl
     expires_at: datetime
+    message: str
+
+
+class BillingPortalRequest(BaseModel):
+    return_url: AnyHttpUrl
+
+
+class BillingPortalRead(BaseModel):
+    provider: str
+    portal_url: AnyHttpUrl
     message: str
 
 
