@@ -27,10 +27,30 @@ def stripe_billing_ready() -> bool:
     return bool(
         settings.stripe_secret_key
         and settings.stripe_webhook_secret
-        and price_ids[TenantPlan.starter]
-        and price_ids[TenantPlan.growth]
-        and price_ids[TenantPlan.scale]
+        and all(_is_valid_price_id(price_id) for price_id in price_ids.values())
     )
+
+
+def stripe_billing_detail() -> str:
+    missing = []
+    invalid = []
+    if not settings.stripe_secret_key:
+        missing.append("Stripe secret key")
+    if not settings.stripe_webhook_secret:
+        missing.append("Stripe webhook secret")
+
+    for plan, price_id in _stripe_price_ids().items():
+        env_name = _stripe_price_env_names()[plan]
+        if not price_id:
+            missing.append(env_name)
+        elif not _is_valid_price_id(price_id):
+            invalid.append(env_name)
+
+    if missing:
+        return f"Missing: {', '.join(missing)}."
+    if invalid:
+        return f"Invalid Stripe price ID: {', '.join(invalid)} must start with price_, not prod_."
+    return "Stripe Checkout, customer portal, and signed webhooks are configured."
 
 
 def create_stripe_checkout(
@@ -204,9 +224,16 @@ def _configured_stripe() -> Any:
 
 
 def _price_id_for_plan(plan: TenantPlan) -> str:
-    price_id = _stripe_price_ids()[plan]
+    price_id = _as_string(_stripe_price_ids()[plan])
+    env_name = _stripe_price_env_names()[plan]
     if not price_id:
-        raise BillingConfigurationError(f"Stripe price ID is not configured for the {plan.value} plan.")
+        raise BillingConfigurationError(f"{env_name} is not configured.")
+    if price_id.startswith("prod_"):
+        raise BillingConfigurationError(
+            f"{env_name} is a Stripe Product ID. Use the recurring Stripe Price ID that starts with price_."
+        )
+    if not _is_valid_price_id(price_id):
+        raise BillingConfigurationError(f"{env_name} must be a Stripe Price ID that starts with price_.")
     return price_id
 
 
@@ -216,6 +243,18 @@ def _stripe_price_ids() -> dict[TenantPlan, str | None]:
         TenantPlan.growth: settings.stripe_growth_price_id,
         TenantPlan.scale: settings.stripe_scale_price_id,
     }
+
+
+def _stripe_price_env_names() -> dict[TenantPlan, str]:
+    return {
+        TenantPlan.starter: "JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID",
+        TenantPlan.growth: "JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID",
+        TenantPlan.scale: "JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID",
+    }
+
+
+def _is_valid_price_id(value: str | None) -> bool:
+    return bool(value and value.strip().startswith("price_"))
 
 
 def _plan_from_metadata(metadata: Any) -> TenantPlan | None:

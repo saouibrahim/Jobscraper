@@ -13,6 +13,7 @@ from app.billing import (
     create_stripe_checkout,
     create_stripe_portal,
     handle_stripe_webhook_event,
+    stripe_billing_detail,
     stripe_billing_ready,
 )
 from app.config import settings
@@ -219,7 +220,7 @@ def get_deployment_readiness(
             "key": "billing",
             "label": "Stripe billing",
             "ready": stripe_billing_ready(),
-            "detail": "Configure Stripe secret key, webhook secret, and Starter/Growth/Scale price IDs.",
+            "detail": stripe_billing_detail(),
         },
     ]
     return {
