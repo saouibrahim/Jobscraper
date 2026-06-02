@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FileText, Sparkles, Trash2, Upload } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
 
 import {
   analyzeResume,
@@ -24,6 +24,7 @@ export function ResumeStudio() {
   const [isMutatingResume, setIsMutatingResume] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
+  const [resumePendingDelete, setResumePendingDelete] = useState<ResumeRecord | null>(null);
   const [text, setText] = useState("");
 
   useEffect(() => {
@@ -153,10 +154,6 @@ export function ResumeStudio() {
   }
 
   async function removeResume(resume: ResumeRecord) {
-    if (!window.confirm(`Delete ${resume.label}? This removes the saved CV record and its analysis.`)) {
-      return;
-    }
-
     setIsMutatingResume(true);
     setStatus(null);
     setStatusKind("info");
@@ -167,6 +164,7 @@ export function ResumeStudio() {
       setResumes(nextResumes);
       setSelectedResumeId(selected?.id ?? null);
       setAnalysis(selected?.analysis ?? null);
+      setResumePendingDelete(null);
       setStatusKind("success");
       setStatus("Saved CV deleted.");
     } catch (error) {
@@ -175,10 +173,11 @@ export function ResumeStudio() {
         title: "CV deletion failed",
         message: errorDetail(error),
         severity: "medium",
-        context: { resumeId: resume.id }
+          context: { resumeId: resume.id }
       });
       setStatusKind("error");
       setStatus(customerSafeErrorMessage);
+      setResumePendingDelete(null);
     } finally {
       setIsMutatingResume(false);
     }
@@ -188,6 +187,14 @@ export function ResumeStudio() {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_0.85fr]">
+      {resumePendingDelete ? (
+        <ConfirmDeleteResumeDialog
+          resume={resumePendingDelete}
+          isDeleting={isMutatingResume}
+          onCancel={() => setResumePendingDelete(null)}
+          onConfirm={() => removeResume(resumePendingDelete)}
+        />
+      ) : null}
       <form onSubmit={submit} className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -246,7 +253,9 @@ export function ResumeStudio() {
           <h2 className="text-lg font-semibold">Analysis</h2>
         </div>
 
-        {analysis ? (
+        {isSubmitting ? (
+          <AnalysisLoading />
+        ) : analysis ? (
           <div className="mt-4 grid gap-4">
             {selectedResume ? (
               <div className="rounded-lg border border-border bg-background/70 p-3 text-sm">
@@ -347,7 +356,7 @@ export function ResumeStudio() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => removeResume(resume)}
+                      onClick={() => setResumePendingDelete(resume)}
                       disabled={isMutatingResume}
                       className="inline-flex h-9 items-center gap-2 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/10 disabled:opacity-55 dark:text-rose-300"
                     >
@@ -364,6 +373,77 @@ export function ResumeStudio() {
               </p>
             ) : null}
           </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function AnalysisLoading() {
+  return (
+    <div className="mt-4 rounded-lg border border-border bg-background/70 p-5 text-center">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" />
+      </div>
+      <p className="mt-4 text-sm font-semibold">Analyzing your CV</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Extracting skills, checking ATS readiness, scoring the CV, and preparing recommendations.
+      </p>
+      <div className="mt-5 grid gap-2 text-left text-xs text-muted-foreground">
+        {["Reading document text", "Finding role keywords", "Scoring strengths and gaps"].map((item) => (
+          <div key={item} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            {item}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDeleteResumeDialog({
+  resume,
+  isDeleting,
+  onCancel,
+  onConfirm
+}: {
+  resume: ResumeRecord;
+  isDeleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm">
+      <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-300">
+            <Trash2 className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold">Delete saved CV?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This removes <span className="font-semibold text-foreground">{resume.label}</span> and its saved analysis from your workspace.
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            className="h-10 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
+          >
+            Keep CV
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isDeleting}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition disabled:opacity-60"
+          >
+            {isDeleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+            {isDeleting ? "Deleting..." : "Delete CV"}
+          </button>
         </div>
       </section>
     </div>

@@ -1,4 +1,5 @@
-import { BarChart3, Gauge, TrendingUp } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, Send } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import type { DashboardAnalytics } from "@/lib/api";
 
@@ -14,8 +15,8 @@ export function AnalyticsPanel({ analytics }: AnalyticsPanelProps) {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Analytics</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Sourcing performance</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Progress</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">Job search snapshot</h2>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground">
           <BarChart3 className="h-5 w-5" aria-hidden="true" />
@@ -23,13 +24,13 @@ export function AnalyticsPanel({ analytics }: AnalyticsPanelProps) {
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-        <Metric label="Pipeline value" value={analytics.pipelineValue} icon={TrendingUp} />
-        <Metric label="Active sources" value={analytics.activeSources.toLocaleString()} icon={Gauge} />
+        <Metric label="Jobs found" value={analytics.activeListings.toLocaleString()} icon={BriefcaseBusiness} />
+        <Metric label="Applied" value={analytics.appliedThisWeek.toLocaleString()} icon={Send} />
       </div>
 
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>Listings</span>
+          <span>Jobs found</span>
           <span>Applications</span>
         </div>
         <div className="flex h-44 items-end gap-3 rounded-lg border border-border bg-background/60 p-4">
@@ -63,7 +64,7 @@ function Metric({
 }: {
   label: string;
   value: string;
-  icon: typeof TrendingUp;
+  icon: LucideIcon;
 }) {
   return (
     <article className="rounded-lg border border-border bg-background/60 p-3">

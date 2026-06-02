@@ -4,10 +4,16 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { createScrapeRun, createSource, getProfile, getTenant, type SourceCreatePayload } from "@/lib/client-api";
-import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
+import { canCreateIncludedStarterSource, canManageSources, sourceManagementRequirement } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
-export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
+export function SourceCreateForm({
+  existingSourceCount,
+  onComplete
+}: {
+  existingSourceCount: number;
+  onComplete?: () => void;
+}) {
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingAccess, setIsCheckingAccess] = useState(true);
@@ -21,7 +27,7 @@ export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
           ? null
           : await getTenant(profile.tenant_id).catch(() => null);
         if (mounted) {
-          setCanAddSources(canManageSources(profile, tenant));
+          setCanAddSources(canManageSources(profile, tenant) || canCreateIncludedStarterSource(profile, existingSourceCount));
         }
       })
       .catch((error) => {
@@ -44,7 +50,7 @@ export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [existingSourceCount]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

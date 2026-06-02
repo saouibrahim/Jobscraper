@@ -70,6 +70,7 @@ from app.storage import ResumeStorageError, resume_storage_configured, store_res
 from app.support import report_internal_error
 
 router = APIRouter(prefix="/v1")
+STARTER_SOURCE_LIMIT = 4
 
 
 def _platform_admin_emails() -> set[str]:
@@ -102,10 +103,12 @@ def _require_source_management(
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     if "sources:write" in user.permissions and str(tenant.plan) in {"growth", "scale"}:
         return user
+    if "sources:write" in user.permissions and len(repo.list_sources(tenant_id=user.tenant_id)) < STARTER_SOURCE_LIMIT:
+        return user
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Adding job sources is available on Pro plans or for platform admins.",
+        detail=f"Starter workspaces can use up to {STARTER_SOURCE_LIMIT} sources. Adding more sources is available on Pro plans or for platform admins.",
     )
 
 
@@ -314,10 +317,16 @@ def list_sources(
 def create_source(
     payload: SourceCreate,
     tenant_id: str | None = None,
-    _: UserProfile = Depends(_require_source_management),
+    user: UserProfile = Depends(_require_source_management),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
-    return repo.create_source(payload, tenant_id=tenant_id)
+    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
+    if tenant_id and tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot create sources in another workspace.",
+        )
+    return repo.create_source(payload, tenant_id=tenant_id if is_platform_admin else None)
 
 
 @router.get(

@@ -37,9 +37,9 @@ export function SourcesView({ initialDashboard }: { initialDashboard: DashboardR
     <AppFrame title="Sources" eyebrow="Scraping operations">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <ScrapingExplainer />
-      <SourceRecommendations onComplete={refresh} />
-      <SourceCreateForm onComplete={refresh} />
-      <SourceManagement sources={dashboard.data.sources} />
+      <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+      <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+      <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
     </AppFrame>
   );
 }
@@ -59,7 +59,7 @@ export function AnalyticsView({ initialDashboard }: { initialDashboard: Dashboar
   const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
 
   return (
-    <AppFrame title="Analytics" eyebrow="Sourcing performance">
+    <AppFrame title="Analytics" eyebrow="Job search progress">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <AnalyticsInsights data={dashboard.data} />
     </AppFrame>

@@ -11,17 +11,27 @@ import {
   getTenant,
   type SourceRecommendation
 } from "@/lib/client-api";
-import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
+import {
+  STARTER_SOURCE_LIMIT,
+  canCreateIncludedStarterSource,
+  canManageSources,
+  sourceManagementRequirement
+} from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
-const FREE_SOURCE_LIMIT = 4;
-
-export function SourceRecommendations({ onComplete }: { onComplete?: () => void }) {
+export function SourceRecommendations({
+  existingSourceCount,
+  onComplete
+}: {
+  existingSourceCount: number;
+  onComplete?: () => void;
+}) {
   const [recommendations, setRecommendations] = useState<SourceRecommendation[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingAccess, setIsCheckingAccess] = useState(true);
   const [canAddSources, setCanAddSources] = useState(false);
+  const [sourceSelectionLimit, setSourceSelectionLimit] = useState(0);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
 
   useEffect(() => {
@@ -56,7 +66,12 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
           ? null
           : await getTenant(profile.tenant_id).catch(() => null);
         if (mounted) {
-          setCanAddSources(canManageSources(profile, tenant));
+          const canAddBeyondStarter = canManageSources(profile, tenant);
+          const includedSlotsLeft = Math.max(STARTER_SOURCE_LIMIT - existingSourceCount, 0);
+          const limit = canAddBeyondStarter ? STARTER_SOURCE_LIMIT : includedSlotsLeft;
+          setCanAddSources(canAddBeyondStarter || canCreateIncludedStarterSource(profile, existingSourceCount));
+          setSourceSelectionLimit(limit);
+          setSelected((current) => current.slice(0, limit));
         }
       })
       .catch((error) => {
@@ -68,6 +83,7 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
         });
         if (mounted) {
           setCanAddSources(false);
+          setSourceSelectionLimit(0);
         }
       })
       .finally(() => {
@@ -79,20 +95,27 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [existingSourceCount]);
 
   const selectedItems = useMemo(
     () => recommendations.filter((item) => selected.includes(item.id)),
     [recommendations, selected]
   );
+  const includedSlotsLeft = Math.max(STARTER_SOURCE_LIMIT - existingSourceCount, 0);
+  const selectionLimit = Math.max(sourceSelectionLimit, 0);
 
   function toggle(id: string) {
     setSelected((current) => {
       if (current.includes(id)) {
         return current.filter((item) => item !== id);
       }
-      if (current.length >= FREE_SOURCE_LIMIT) {
-        setStatus({ type: "info", message: `Starter limit: choose up to ${FREE_SOURCE_LIMIT} job sites for now.` });
+      if (current.length >= selectionLimit) {
+        setStatus({
+          type: "info",
+          message: canAddSources
+            ? `Choose up to ${selectionLimit} job site(s) at once.`
+            : `Starter has ${includedSlotsLeft} source slot(s) left.`
+        });
         return current;
       }
       setStatus(null);
@@ -191,13 +214,13 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
           className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
           <Play className="h-4 w-4" aria-hidden="true" />
-          {isSubmitting ? "Starting..." : canAddSources ? "Start scraping" : "Pro required"}
+          {isSubmitting ? "Starting..." : canAddSources ? "Start scraping" : "Add sources to scrape"}
         </button>
       </div>
 
       {!isCheckingAccess && !canAddSources ? (
         <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-          {sourceManagementRequirement()}
+          {sourceManagementRequirement()} You can still run scraping from any connected sources below.
         </p>
       ) : null}
 

@@ -1,5 +1,7 @@
 import type { TenantRecord, UserProfile } from "@/lib/client-api";
 
+export const STARTER_SOURCE_LIMIT = 4;
+
 export function canManageSources(profile: UserProfile | null, tenant: TenantRecord | null) {
   if (!profile) {
     return false;
@@ -14,6 +16,16 @@ export function canManageSources(profile: UserProfile | null, tenant: TenantReco
   );
 }
 
+export function canCreateIncludedStarterSource(
+  profile: UserProfile | null,
+  existingSourceCount: number
+) {
+  return Boolean(
+    profile?.permissions.includes("sources:write") &&
+      existingSourceCount < STARTER_SOURCE_LIMIT
+  );
+}
+
 export function sourceManagementRequirement() {
-  return "Adding job sources is available to platform admins and Pro/Team workspaces.";
+  return `Starter includes ${STARTER_SOURCE_LIMIT} sources. Adding more sources is available to platform admins and Pro/Team workspaces.`;
 }
