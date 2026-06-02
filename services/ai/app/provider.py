@@ -111,7 +111,7 @@ async def _analyze_with_openai(
                 },
                 json={
                     **_chat_completion_payload(active.model, text),
-                    "response_format": {"type": "json_object"},
+                    "response_format": _openai_resume_response_format(),
                 },
             )
             response.raise_for_status()
@@ -289,6 +289,78 @@ def _chat_completion_payload(model: str, text: str) -> dict[str, Any]:
         ],
         "temperature": 0.2,
         "max_tokens": settings.ai_resume_max_output_tokens,
+    }
+
+
+def _openai_resume_response_format() -> dict[str, Any]:
+    string_array = {
+        "type": "array",
+        "items": {"type": "string"},
+    }
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "resume_analysis",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "summary",
+                    "overall_score",
+                    "scorecard",
+                    "suggestions",
+                    "skills",
+                    "seniority",
+                    "years_experience",
+                    "target_titles",
+                    "strengths",
+                    "gaps",
+                    "recommended_searches",
+                ],
+                "properties": {
+                    "summary": {"type": "string"},
+                    "overall_score": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "scorecard": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["dimension", "score", "rationale"],
+                            "properties": {
+                                "dimension": {"type": "string"},
+                                "score": {"type": "integer", "minimum": 0, "maximum": 100},
+                                "rationale": {"type": "string"},
+                            },
+                        },
+                    },
+                    "suggestions": {
+                        "type": "array",
+                        "maxItems": 6,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["title", "impact", "why", "example_rewrite", "copy_prompt"],
+                            "properties": {
+                                "title": {"type": "string"},
+                                "impact": {"type": "string", "enum": ["high", "medium", "low"]},
+                                "why": {"type": "string"},
+                                "example_rewrite": {"type": ["string", "null"]},
+                                "copy_prompt": {"type": "string"},
+                            },
+                        },
+                    },
+                    "skills": {**string_array, "maxItems": 20},
+                    "seniority": {"type": ["string", "null"]},
+                    "years_experience": {"type": ["integer", "null"], "minimum": 0},
+                    "target_titles": {**string_array, "maxItems": 6},
+                    "strengths": {**string_array, "maxItems": 5},
+                    "gaps": {**string_array, "maxItems": 5},
+                    "recommended_searches": {**string_array, "maxItems": 6},
+                },
+            },
+        },
     }
 
 

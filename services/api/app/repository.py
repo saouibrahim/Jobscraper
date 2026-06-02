@@ -970,7 +970,10 @@ class InMemoryRepository:
                 )
             )
 
-        final_analysis = analysis or _analyze_resume_text(payload.text)
+        if analysis is None:
+            raise RuntimeError("AI resume analysis is required before saving a CV analysis.")
+
+        final_analysis = analysis
         resume = _copy_model(
             resume,
             update={"analysis": final_analysis, "updated_at": _now()}
