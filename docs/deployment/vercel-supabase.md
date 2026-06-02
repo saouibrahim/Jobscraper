@@ -54,14 +54,16 @@ JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://postgres.PROJECT:PASSWORD
 5. Create a storage bucket for CVs when file storage is wired:
 
 ```env
-S3_ENDPOINT_URL=https://PROJECT.supabase.co/storage/v1/s3
-S3_ACCESS_KEY_ID=
-S3_SECRET_ACCESS_KEY=
-S3_BUCKET=jobscraper-cvs
-S3_REGION=auto
+JOBSCRAPER_API_S3_ENDPOINT_URL=https://PROJECT_REF.storage.supabase.co/storage/v1/s3
+JOBSCRAPER_API_S3_ACCESS_KEY_ID=
+JOBSCRAPER_API_S3_SECRET_ACCESS_KEY=
+JOBSCRAPER_API_S3_BUCKET=jobscraper-cvs
+JOBSCRAPER_API_S3_REGION=YOUR_SUPABASE_STORAGE_REGION
 ```
 
 Supabase S3-compatible storage access keys are created from the Supabase dashboard.
+
+Run `docs/deployment/supabase-mvp-setup.sql` in the Supabase SQL editor to create the MVP state table and private CV bucket.
 
 ## Vercel Setup
 

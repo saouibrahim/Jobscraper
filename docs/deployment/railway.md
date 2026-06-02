@@ -73,9 +73,17 @@ JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/p
 
 JOBSCRAPER_API_AI_URL=https://YOUR_AI_DOMAIN.up.railway.app
 JOBSCRAPER_API_SCRAPER_URL=https://YOUR_SCRAPER_DOMAIN.up.railway.app
+
+JOBSCRAPER_API_S3_ENDPOINT_URL=https://YOUR_SUPABASE_PROJECT_REF.storage.supabase.co/storage/v1/s3
+JOBSCRAPER_API_S3_ACCESS_KEY_ID=YOUR_SUPABASE_STORAGE_ACCESS_KEY_ID
+JOBSCRAPER_API_S3_SECRET_ACCESS_KEY=YOUR_SUPABASE_STORAGE_SECRET_ACCESS_KEY
+JOBSCRAPER_API_S3_BUCKET=jobscraper-cvs
+JOBSCRAPER_API_S3_REGION=eu-west-1
 ```
 
 For Supabase, use the pooled connection string and replace `postgresql://` with `postgresql+psycopg://`.
+
+Run `docs/deployment/supabase-mvp-setup.sql` in the Supabase SQL editor before your first production test.
 
 ## AI Service Variables
 

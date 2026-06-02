@@ -821,6 +821,7 @@ class InMemoryRepository:
             content_type=payload.content_type,
             size_bytes=payload.size_bytes,
             is_default=payload.is_default,
+            object_key=payload.object_key,
             extracted_text=payload.extracted_text,
             created_at=now,
             updated_at=now,
@@ -853,18 +854,18 @@ class InMemoryRepository:
     ) -> ResumeAnalyzeResponse:
         if payload.resume_id:
             resume = self.get_resume(payload.resume_id)
-            resume = _copy_model(
-                resume,
-                update={
-                    "label": payload.label,
-                    "file_name": payload.file_name,
-                    "content_type": payload.content_type,
-                    "size_bytes": payload.size_bytes,
-                    "is_default": payload.is_default,
-                    "extracted_text": payload.text,
-                    "updated_at": _now(),
-                }
-            )
+            updates = {
+                "label": payload.label,
+                "file_name": payload.file_name,
+                "content_type": payload.content_type,
+                "size_bytes": payload.size_bytes,
+                "is_default": payload.is_default,
+                "extracted_text": payload.text,
+                "updated_at": _now(),
+            }
+            if payload.object_key is not None:
+                updates["object_key"] = payload.object_key
+            resume = _copy_model(resume, update=updates)
             if payload.is_default:
                 self._clear_default_resumes(resume.tenant_id)
             self.resumes[resume.id] = resume
@@ -876,6 +877,7 @@ class InMemoryRepository:
                     content_type=payload.content_type,
                     size_bytes=payload.size_bytes,
                     is_default=payload.is_default,
+                    object_key=payload.object_key,
                     extracted_text=payload.text,
                 )
             )

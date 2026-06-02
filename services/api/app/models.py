@@ -331,6 +331,7 @@ class ResumeMetadataCreate(BaseModel):
     content_type: str = Field(default="application/pdf", max_length=120)
     size_bytes: int = Field(default=0, ge=0)
     is_default: bool = False
+    object_key: str | None = Field(default=None, max_length=1024)
     extracted_text: str | None = Field(default=None, max_length=120000)
 
 
@@ -340,6 +341,7 @@ class ResumeMetadataUpdate(BaseModel):
     content_type: str | None = Field(default=None, max_length=120)
     size_bytes: int | None = Field(default=None, ge=0)
     is_default: bool | None = None
+    object_key: str | None = Field(default=None, max_length=1024)
 
 
 class ResumeMetadataRead(BaseModel):
@@ -350,6 +352,7 @@ class ResumeMetadataRead(BaseModel):
     content_type: str
     size_bytes: int
     is_default: bool
+    object_key: str | None = None
     extracted_text: str | None = None
     analysis: "ResumeAnalysisRead | None" = None
     created_at: datetime
@@ -395,6 +398,7 @@ class ResumeAnalyzeRequest(BaseModel):
     content_type: str = Field(default="text/plain", max_length=120)
     size_bytes: int = Field(default=0, ge=0)
     is_default: bool = True
+    object_key: str | None = Field(default=None, max_length=1024)
     text: str = Field(min_length=1, max_length=120000)
 
 

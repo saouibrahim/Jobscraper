@@ -79,6 +79,7 @@ export type ResumeRecord = {
   content_type: string;
   size_bytes: number;
   is_default: boolean;
+  object_key?: string | null;
   extracted_text?: string | null;
   analysis?: ResumeAnalysis | null;
   created_at: string;

@@ -1,6 +1,6 @@
 import json
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,26 @@ class Settings(BaseSettings):
     state_database_url: str | None = None
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
+    s3_endpoint_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_S3_ENDPOINT_URL", "S3_ENDPOINT_URL"),
+    )
+    s3_access_key_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_S3_ACCESS_KEY_ID", "S3_ACCESS_KEY_ID"),
+    )
+    s3_secret_access_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_S3_SECRET_ACCESS_KEY", "S3_SECRET_ACCESS_KEY"),
+    )
+    s3_bucket: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("JOBSCRAPER_API_S3_BUCKET", "S3_BUCKET"),
+    )
+    s3_region: str = Field(
+        default="auto",
+        validation_alias=AliasChoices("JOBSCRAPER_API_S3_REGION", "S3_REGION"),
+    )
     cors_origins: str | list[str] = [
         "http://localhost:3000",
         "http://localhost:3001",

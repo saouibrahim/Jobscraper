@@ -54,6 +54,7 @@ from app.models import (
 from app.repository import InMemoryRepository, NotFoundError
 from app.resume_extractor import ResumeExtractionError, extract_resume_text
 from app.scraper_client import run_scrape_source
+from app.storage import ResumeStorageError, resume_storage_configured, store_resume_file
 
 router = APIRouter(prefix="/v1")
 
@@ -196,6 +197,12 @@ def get_deployment_readiness(
             "ready": bool(settings.platform_admin_emails)
             and "demo@jobscraper.local" not in settings.platform_admin_emails.lower(),
             "detail": "Replace the demo admin email with your real owner email.",
+        },
+        {
+            "key": "resume_storage",
+            "label": "Private CV file storage",
+            "ready": resume_storage_configured(),
+            "detail": "Configure Supabase Storage or another S3-compatible bucket to keep uploaded PDF/DOCX files.",
         },
     ]
     return {
@@ -584,6 +591,19 @@ async def upload_and_analyze_resume(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeAnalyzeResponse:
     content = await file.read()
+    user = repo.get_me()
+    object_key = None
+    try:
+        object_key = store_resume_file(
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+            file_name=file.filename or "resume",
+            content_type=file.content_type or "application/octet-stream",
+            content=content,
+        )
+    except ResumeStorageError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
     try:
         text = extract_resume_text(file.filename or "resume", file.content_type, content)
     except ResumeExtractionError as exc:
@@ -595,6 +615,7 @@ async def upload_and_analyze_resume(
         content_type=file.content_type or "application/octet-stream",
         size_bytes=len(content),
         is_default=is_default,
+        object_key=object_key,
         text=text,
     )
     ai_analysis = await analyze_resume_with_ai_service(payload)
