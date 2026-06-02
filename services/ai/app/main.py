@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 
 from .ai_settings import get_public_ai_settings, update_ai_settings
 from .models import (
@@ -53,7 +53,13 @@ async def parse_resume(request: ResumeParseRequest) -> ResumeParseResponse:
 
 @app.post("/ai/resumes/analyze", response_model=ResumeAnalyzeResponse, tags=["ai"])
 async def analyze_resume_endpoint(request: ResumeAnalyzeRequest) -> ResumeAnalyzeResponse:
-    return await analyze_resume(request.text)
+    try:
+        return await analyze_resume(request.text)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
 
 
 @app.post("/ai/jobs/score", response_model=JobScoreResponse, tags=["ai"])

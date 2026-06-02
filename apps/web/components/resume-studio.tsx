@@ -11,11 +11,13 @@ import {
   type ResumeAnalysis,
   type ResumeRecord
 } from "@/lib/client-api";
+import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function ResumeStudio() {
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [statusKind, setStatusKind] = useState<"info" | "success" | "error">("info");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [text, setText] = useState("");
@@ -23,7 +25,16 @@ export function ResumeStudio() {
   useEffect(() => {
     listResumes()
       .then(setResumes)
-      .catch(() => setResumes([]));
+      .catch((error) => {
+        void reportSupportEvent({
+          type: "error",
+          title: "CV list failed",
+          message: errorDetail(error),
+          severity: "medium"
+        });
+        setStatusKind("error");
+        setStatus(customerSafeErrorMessage);
+      });
   }, []);
 
   async function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -34,8 +45,10 @@ export function ResumeStudio() {
     setSelectedFile(file);
     if (isPlainTextFile(file)) {
       setText(await file.text());
+      setStatusKind("info");
       setStatus("Text file loaded. PDF and DOCX files will be extracted by the backend when you analyze.");
     } else {
+      setStatusKind("info");
       setStatus(`${file.name} selected. PDF and DOCX text extraction happens on the backend.`);
     }
   }
@@ -44,9 +57,11 @@ export function ResumeStudio() {
     event.preventDefault();
     setIsSubmitting(true);
     setStatus(null);
+    setStatusKind("info");
     try {
       const label = String(new FormData(event.currentTarget).get("label") ?? "Primary CV");
       if (!selectedFile && !text.trim()) {
+        setStatusKind("error");
         setStatus("Upload a PDF/DOCX CV or paste your CV text before analyzing.");
         setIsSubmitting(false);
         return;
@@ -63,9 +78,23 @@ export function ResumeStudio() {
           });
       setAnalysis(response.analysis);
       setResumes((current) => [response.resume, ...current.filter((resume) => resume.id !== response.resume.id)]);
+      setStatusKind("success");
       setStatus(providerMessage(response.analysis));
     } catch (error) {
-      setStatus(friendlyError(error));
+      void reportSupportEvent({
+        type: "error",
+        title: "CV analysis failed",
+        message: errorDetail(error),
+        severity: "high",
+        context: {
+          fileName: selectedFile?.name,
+          fileType: selectedFile?.type,
+          fileSize: selectedFile?.size,
+          usedPastedText: !selectedFile && Boolean(text.trim())
+        }
+      });
+      setStatusKind("error");
+      setStatus(customerSafeErrorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -104,7 +133,7 @@ export function ResumeStudio() {
             <span className="text-xs text-muted-foreground">Supported now: PDF, DOCX, TXT, MD. Legacy `.doc` will be added later if needed.</span>
           </label>
           <label className="grid gap-2 text-sm font-medium">
-            CV text fallback
+            Paste CV text
             <textarea
               value={text}
               onChange={(event) => setText(event.target.value)}
@@ -122,7 +151,7 @@ export function ResumeStudio() {
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {isSubmitting ? "Analyzing..." : "Analyze CV"}
         </button>
-        {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
+        {status ? <StatusMessage kind={statusKind} message={status} /> : null}
       </form>
 
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
@@ -186,28 +215,20 @@ function providerMessage(analysis: ResumeAnalysis) {
 
 function providerLabel(analysis: ResumeAnalysis) {
   if (analysis.provider === "local") {
-    return `Local fallback${analysis.provider_error ? `. ${analysis.provider_error}` : ""}`;
+    return "Local analyzer";
   }
   return `${analysis.provider}${analysis.model ? ` / ${analysis.model}` : ""}`;
 }
 
-function friendlyError(error: unknown) {
-  if (!(error instanceof Error)) {
-    return "Unable to analyze CV.";
-  }
-  try {
-    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
-    if (typeof parsed.detail === "string") {
-      return parsed.detail;
-    }
-    const first = parsed.detail?.[0]?.msg;
-    if (first) {
-      return first;
-    }
-  } catch {
-    // Keep original message below.
-  }
-  return error.message;
+function StatusMessage({ kind, message }: { kind: "info" | "success" | "error"; message: string }) {
+  const className =
+    kind === "error"
+      ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+      : kind === "success"
+        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        : "border-border bg-background text-muted-foreground";
+
+  return <p className={`mt-3 rounded-lg border p-3 text-sm ${className}`}>{message}</p>;
 }
 
 function Block({ title, text }: { title: string; text: string }) {

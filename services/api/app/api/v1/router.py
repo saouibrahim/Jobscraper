@@ -67,6 +67,7 @@ from app.repository import InMemoryRepository, NotFoundError
 from app.resume_extractor import ResumeExtractionError, extract_resume_text
 from app.scraper_client import run_scrape_source
 from app.storage import ResumeStorageError, resume_storage_configured, store_resume_file
+from app.support import report_internal_error
 
 router = APIRouter(prefix="/v1")
 
@@ -221,6 +222,12 @@ def get_deployment_readiness(
             "label": "Stripe billing",
             "ready": stripe_billing_ready(),
             "detail": stripe_billing_detail(),
+        },
+        {
+            "key": "error_reporting",
+            "label": "Error reporting",
+            "ready": bool(settings.discord_error_webhook_url),
+            "detail": "Configure JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL so server-side billing and AI errors create Discord tickets.",
         },
     ]
     return {
@@ -634,7 +641,7 @@ async def analyze_resume(
     payload: ResumeAnalyzeRequest,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeAnalyzeResponse:
-    ai_analysis = await analyze_resume_with_ai_service(payload)
+    ai_analysis = await _resume_ai_or_502(payload)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
 
@@ -678,7 +685,7 @@ async def upload_and_analyze_resume(
         object_key=object_key,
         text=text,
     )
-    ai_analysis = await analyze_resume_with_ai_service(payload)
+    ai_analysis = await _resume_ai_or_502(payload)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
 
@@ -693,7 +700,7 @@ async def reanalyze_resume(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeAnalyzeResponse:
     payload = _copy_payload(payload, {"resume_id": resume_id})
-    ai_analysis = await analyze_resume_with_ai_service(payload)
+    ai_analysis = await _resume_ai_or_502(payload)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
 
@@ -722,7 +729,7 @@ def get_analytics_overview(
     status_code=status.HTTP_201_CREATED,
     tags=["billing"],
 )
-def create_billing_checkout(
+async def create_billing_checkout(
     payload: BillingCheckoutRequest,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> BillingCheckoutRead:
@@ -731,8 +738,20 @@ def create_billing_checkout(
     try:
         return create_stripe_checkout(payload, tenant=tenant, user=user)
     except BillingConfigurationError as exc:
+        await report_internal_error(
+            title="Stripe checkout configuration failed",
+            message=str(exc),
+            severity="high",
+            context={"tenant_id": user.tenant_id, "user_id": user.id, "plan": payload.plan.value},
+        )
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except StripeBillingError as exc:
+        await report_internal_error(
+            title="Stripe checkout failed",
+            message=str(exc),
+            severity="high",
+            context={"tenant_id": user.tenant_id, "user_id": user.id, "plan": payload.plan.value},
+        )
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
 
@@ -742,7 +761,7 @@ def create_billing_checkout(
     status_code=status.HTTP_201_CREATED,
     tags=["billing"],
 )
-def create_billing_portal(
+async def create_billing_portal(
     payload: BillingPortalRequest,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> BillingPortalRead:
@@ -751,8 +770,20 @@ def create_billing_portal(
     try:
         return create_stripe_portal(payload, tenant=tenant)
     except BillingConfigurationError as exc:
+        await report_internal_error(
+            title="Stripe portal configuration failed",
+            message=str(exc),
+            severity="medium",
+            context={"tenant_id": user.tenant_id, "user_id": user.id},
+        )
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except StripeBillingError as exc:
+        await report_internal_error(
+            title="Stripe portal failed",
+            message=str(exc),
+            severity="medium",
+            context={"tenant_id": user.tenant_id, "user_id": user.id},
+        )
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
@@ -786,6 +817,19 @@ async def _ai_or_502(callback):
     try:
         return await callback()
     except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+async def _resume_ai_or_502(payload: ResumeAnalyzeRequest):
+    try:
+        return await analyze_resume_with_ai_service(payload)
+    except RuntimeError as exc:
+        await report_internal_error(
+            title="CV analysis failed",
+            message=str(exc),
+            severity="high",
+            context={"file_name": payload.file_name, "content_type": payload.content_type, "size_bytes": payload.size_bytes},
+        )
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
 

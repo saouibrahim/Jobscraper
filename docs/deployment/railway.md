@@ -44,6 +44,8 @@ NODE_ENV=production
 NEXT_PUBLIC_API_URL=https://YOUR_API_DOMAIN.up.railway.app
 NEXT_PUBLIC_SUPPORT_EMAIL=support@your-domain.com
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_or_test_...
+DISCORD_SUPPORT_WEBHOOK_URL=https://discord.com/api/webhooks/...
+DISCORD_ERROR_WEBHOOK_URL=https://discord.com/api/webhooks/...
 
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_or_test_...
 CLERK_SECRET_KEY=sk_live_or_test_...
@@ -72,6 +74,7 @@ JOBSCRAPER_API_CLERK_AUDIENCE=
 JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS=you@your-domain.com
 
 JOBSCRAPER_API_CORS_ORIGINS=https://YOUR_WEB_DOMAIN.up.railway.app,https://your-domain.com,http://localhost:3000,http://localhost:3001
+JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL=https://discord.com/api/webhooks/...
 
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres?sslmode=require
 JOBSCRAPER_API_STATE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres?sslmode=require
@@ -111,6 +114,8 @@ https://YOUR_API_DOMAIN.up.railway.app/v1/billing/stripe/webhook
 
 Subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`, then paste the `whsec_...` signing secret into `JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET`.
 
+For Discord support tickets, create a private Discord channel, create an incoming webhook for that channel, and paste the webhook URL into `DISCORD_SUPPORT_WEBHOOK_URL` and `DISCORD_ERROR_WEBHOOK_URL` on the web service. Put the same or a separate webhook URL in `JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL` on the API service for server-side billing and AI error reports.
+
 ## AI Service Variables
 
 Set these on `jobscraper-ai`:
@@ -128,7 +133,7 @@ CUSTOM_AI_API_KEY=
 AI_CUSTOM_BASE_URL=
 ANTHROPIC_API_VERSION=2023-06-01
 AI_RESUME_INPUT_CHAR_LIMIT=12000
-AI_RESUME_MAX_OUTPUT_TOKENS=700
+AI_RESUME_MAX_OUTPUT_TOKENS=1200
 ```
 
 For lower AI costs during launch, start with `gpt-4o-mini` or DeepSeek. Keep the provider switch owner-only in the app settings.

@@ -1,6 +1,6 @@
 # JobScraper Web App
 
-Next.js App Router MVP for the JobScraper SaaS frontend.
+Next.js App Router frontend for the JobScraper SaaS platform.
 
 ## Stack
 
@@ -16,11 +16,11 @@ npm install
 npm --workspace apps/web run dev
 ```
 
-Set `NEXT_PUBLIC_API_URL` to point at the FastAPI service when backend dashboard endpoints are available:
+Set `NEXT_PUBLIC_API_URL` to point at the FastAPI service:
 
 ```powershell
 $env:NEXT_PUBLIC_API_URL="http://localhost:8000"
 npm --workspace apps/web run dev
 ```
 
-Without a reachable `GET /dashboard` endpoint, the app renders the built-in mock dataset and shows a mock fallback status in the header.
+Without a reachable API, app screens render empty live-state views and show a connection issue notice.

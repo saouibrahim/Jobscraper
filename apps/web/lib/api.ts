@@ -66,7 +66,7 @@ export type DashboardData = {
 
 export type DashboardResult = {
   data: DashboardData;
-  mode: "api" | "mock";
+  mode: "api" | "error";
   apiUrl?: string;
   error?: string;
 };
@@ -143,189 +143,6 @@ export const emptyDashboardData: DashboardData = {
   }
 };
 
-export const mockDashboardData: DashboardData = {
-  sources: [
-    {
-      id: "src_greenhouse",
-      name: "Greenhouse priority roles",
-      sourceType: "ats",
-      status: "healthy",
-      enabled: true,
-      lastRun: "9 min ago",
-      listingCount: 418,
-      successRate: 98
-    },
-    {
-      id: "src_remoteok",
-      name: "Remote engineering boards",
-      sourceType: "job_board",
-      status: "healthy",
-      enabled: true,
-      lastRun: "24 min ago",
-      listingCount: 286,
-      successRate: 94
-    },
-    {
-      id: "src_seriesb",
-      name: "Series B company watchlist",
-      sourceType: "company_site",
-      status: "degraded",
-      enabled: true,
-      lastRun: "1 hr ago",
-      listingCount: 151,
-      successRate: 82
-    },
-    {
-      id: "src_public",
-      name: "Public sector RSS feeds",
-      sourceType: "rss",
-      status: "paused",
-      enabled: false,
-      lastRun: "Yesterday",
-      listingCount: 43,
-      successRate: 76
-    }
-  ],
-  listings: [
-    {
-      id: "job_001",
-      title: "Senior Frontend Platform Engineer",
-      company: "Northstar AI",
-      location: "New York, NY",
-      source: "Greenhouse",
-      url: "https://example.com/jobs/senior-frontend-platform-engineer",
-      description: "Own frontend platform systems, design-system architecture, and developer experience for B2B AI workflows.",
-      salary: "$175k-$215k",
-      postedAt: "Today",
-      matchScore: 96,
-      stage: "saved",
-      remote: true,
-      tags: ["React", "Design systems", "B2B SaaS"]
-    },
-    {
-      id: "job_002",
-      title: "Founding Product Engineer",
-      company: "LedgerGrid",
-      location: "Austin, TX",
-      source: "Company site",
-      url: "https://example.com/jobs/founding-product-engineer",
-      description: "Build full-stack product features across fintech workflows, integrations, and early customer feedback loops.",
-      salary: "$150k-$190k",
-      postedAt: "Today",
-      matchScore: 91,
-      stage: "applied",
-      remote: false,
-      tags: ["Full stack", "Fintech", "Series A"]
-    },
-    {
-      id: "job_003",
-      title: "Revenue Systems Analyst",
-      company: "Mercury Lane",
-      location: "Remote US",
-      source: "Lever",
-      url: "https://example.com/jobs/revenue-systems-analyst",
-      description: "Improve CRM reporting, revenue workflows, dashboards, and sales analytics automation.",
-      salary: "$110k-$140k",
-      postedAt: "Yesterday",
-      matchScore: 88,
-      stage: "interview",
-      remote: true,
-      tags: ["CRM", "RevOps", "SQL"]
-    },
-    {
-      id: "job_004",
-      title: "Staff Data Infrastructure Engineer",
-      company: "CivicSignal",
-      location: "Washington, DC",
-      source: "RSS feed",
-      url: "https://example.com/jobs/staff-data-infrastructure-engineer",
-      description: "Lead Python data infrastructure, pipelines, and analytics systems for public-sector product teams.",
-      salary: "$185k-$230k",
-      postedAt: "2 days ago",
-      matchScore: 84,
-      stage: "saved",
-      remote: true,
-      tags: ["Python", "Pipelines", "Govtech"]
-    },
-    {
-      id: "job_005",
-      title: "Enterprise Customer Engineer",
-      company: "Orbit CRM",
-      location: "Chicago, IL",
-      source: "Job board",
-      url: "https://example.com/jobs/enterprise-customer-engineer",
-      description: "Support enterprise customers with technical solution design, SaaS onboarding, and integrations.",
-      salary: "$135k-$165k",
-      postedAt: "3 days ago",
-      matchScore: 81,
-      stage: "offer",
-      remote: false,
-      tags: ["SaaS", "Solutions", "Enterprise"]
-    }
-  ],
-  applications: [
-    {
-      id: "app_001",
-      jobId: "job_001",
-      role: "Senior Frontend Platform Engineer",
-      company: "Northstar AI",
-      stage: "saved",
-      owner: "Ibrahim",
-      updatedAt: "12 min ago",
-      nextStep: "Tailor resume",
-      value: "$195k"
-    },
-    {
-      id: "app_002",
-      jobId: "job_002",
-      role: "Founding Product Engineer",
-      company: "LedgerGrid",
-      stage: "applied",
-      owner: "Ibrahim",
-      updatedAt: "Today",
-      nextStep: "Follow up Friday",
-      value: "$170k"
-    },
-    {
-      id: "app_003",
-      jobId: "job_003",
-      role: "Revenue Systems Analyst",
-      company: "Mercury Lane",
-      stage: "interview",
-      owner: "Ibrahim",
-      updatedAt: "Yesterday",
-      nextStep: "Panel prep",
-      value: "$125k"
-    },
-    {
-      id: "app_004",
-      jobId: "job_005",
-      role: "Enterprise Customer Engineer",
-      company: "Orbit CRM",
-      stage: "offer",
-      owner: "Ibrahim",
-      updatedAt: "2 days ago",
-      nextStep: "Review comp",
-      value: "$155k"
-    }
-  ],
-  analytics: {
-    activeListings: 898,
-    newMatches: 74,
-    appliedThisWeek: 12,
-    responseRate: 34,
-    pipelineValue: "$645k",
-    activeSources: 12,
-    trend: [
-      { label: "Mon", listings: 88, applications: 3 },
-      { label: "Tue", listings: 132, applications: 5 },
-      { label: "Wed", listings: 119, applications: 4 },
-      { label: "Thu", listings: 164, applications: 7 },
-      { label: "Fri", listings: 147, applications: 6 }
-    ]
-  }
-};
-
 const serverApiUrl = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL)?.replace(/\/+$/, "");
 const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
 
@@ -364,8 +181,8 @@ export async function getDashboardData(): Promise<DashboardResult> {
     };
   } catch (error) {
     return {
-      data: mockDashboardData,
-      mode: "mock",
+      data: emptyDashboardData,
+      mode: "error",
       apiUrl: publicApiUrl ?? serverApiUrl,
       error: error instanceof Error ? error.message : "Unable to reach API"
     };
@@ -392,7 +209,7 @@ export function composeDashboardData(
         role: job?.title ?? "Tracked opportunity",
         company: job?.company ?? "Unknown company",
         stage: mappedStage,
-        owner: "Demo owner",
+        owner: "You",
         updatedAt: relativeDate(application.updated_at),
         nextStep: nextStepForStage(application.stage),
         value: formatSalary(job)

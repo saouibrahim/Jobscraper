@@ -153,7 +153,7 @@ function ApiStatus({ dashboard }: { dashboard: DashboardResult }) {
       title={dashboard.error}
     >
       <span className={`h-2 w-2 rounded-full ${isApi ? "bg-emerald-500" : "bg-amber-500"}`} />
-      {isApi ? "Live API" : "Mock fallback"}
+      {isApi ? "Live API" : "Connection issue"}
     </div>
   );
 }

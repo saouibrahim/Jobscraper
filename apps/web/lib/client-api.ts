@@ -270,7 +270,7 @@ export async function getDashboardClientData(): Promise<DashboardResult> {
   } catch (error) {
     return {
       data: emptyDashboardData,
-      mode: "mock",
+      mode: "error",
       apiUrl: browserApiUrl,
       error: error instanceof Error ? error.message : "Unable to reach API"
     };
@@ -446,5 +446,5 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 }
 
 export function dashboardModeLabel(dashboard: DashboardResult) {
-  return dashboard.mode === "api" ? "Live API" : "Mock fallback";
+  return dashboard.mode === "api" ? "Live API" : "Connection issue";
 }

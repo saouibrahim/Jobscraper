@@ -53,8 +53,7 @@ async def analyze_resume(text: str) -> ResumeAnalyzeResponse:
     if response is not None:
         return response
 
-    fallback = analyze_resume_locally(text)
-    return _copy_response(fallback, {"provider_error": provider_error})
+    raise RuntimeError(provider_error or f"{active.provider.value.title()} resume analysis failed.")
 
 
 async def test_active_provider() -> AIProviderTestResponse:
@@ -105,17 +104,14 @@ async def _analyze_with_openai(
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.post(
-                "https://api.openai.com/v1/responses",
+                "https://api.openai.com/v1/chat/completions",
                 headers={
                     "Authorization": f"Bearer {active.api_key}",
                     "Content-Type": "application/json",
                 },
                 json={
-                    "model": active.model,
-                    "instructions": RESUME_ANALYSIS_INSTRUCTIONS,
-                    "input": _compact_json(_resume_prompt(text)),
-                    "max_output_tokens": settings.ai_resume_max_output_tokens,
-                    "temperature": 0.2,
+                    **_chat_completion_payload(active.model, text),
+                    "response_format": {"type": "json_object"},
                 },
             )
             response.raise_for_status()
@@ -128,7 +124,7 @@ async def _analyze_with_openai(
         logger.warning("OpenAI resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_openai_response_text(response.json())
+    output_text = _extract_chat_completion_text(response.json())
     return _response_from_output_text(output_text, active, text, "OpenAI")
 
 
@@ -365,21 +361,21 @@ def _dedupe_keep_order(values: list[str]) -> list[str]:
 def _response_from_output_text(
     output_text: str | None,
     active: ActiveAISettings,
-    fallback_text: str,
+    source_text: str,
     provider_label: str,
 ) -> tuple[ResumeAnalyzeResponse | None, str | None]:
     if not output_text:
         return None, f"{provider_label} returned a response without readable output text."
 
     try:
-        parsed = json.loads(_strip_json_fence(output_text))
+        parsed = _parse_json_output(output_text)
     except json.JSONDecodeError:
         logger.warning("%s resume analysis returned non-JSON output.", provider_label)
         return None, f"{provider_label} returned output that could not be parsed as JSON."
 
-    safe_fallback = _prepare_resume_text(fallback_text)
+    safe_source_text = _prepare_resume_text(source_text)
     return ResumeAnalyzeResponse(
-        summary=_short_text(parsed.get("summary"), safe_fallback[:320], 320),
+        summary=_short_text(parsed.get("summary"), safe_source_text[:320], 320),
         overall_score=_int_score(parsed.get("overall_score") or parsed.get("overallScore")),
         scorecard=_scorecard_items(parsed.get("scorecard")),
         suggestions=_suggestions(parsed.get("suggestions")),
@@ -422,21 +418,6 @@ def _provider_error_message(provider_name: str, response: httpx.Response) -> str
     if "message" in payload:
         return f"{status_text}: {payload['message']}"
     return status_text
-
-
-def _extract_openai_response_text(data: dict[str, Any]) -> str | None:
-    output_text = data.get("output_text")
-    if isinstance(output_text, str):
-        return output_text
-
-    chunks: list[str] = []
-    for item in data.get("output", []):
-        if not isinstance(item, dict):
-            continue
-        for content in item.get("content", []):
-            if isinstance(content, dict) and isinstance(content.get("text"), str):
-                chunks.append(content["text"])
-    return "".join(chunks) or None
 
 
 def _extract_anthropic_text(data: dict[str, Any]) -> str | None:
@@ -487,6 +468,21 @@ def _strip_json_fence(value: str) -> str:
     return stripped
 
 
+def _parse_json_output(value: str) -> dict[str, Any]:
+    stripped = _strip_json_fence(value)
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError:
+        start = stripped.find("{")
+        end = stripped.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            raise
+        parsed = json.loads(stripped[start : end + 1])
+    if not isinstance(parsed, dict):
+        raise json.JSONDecodeError("Root JSON value must be an object.", stripped, 0)
+    return parsed
+
+
 def _copy_response(response: ResumeAnalyzeResponse, update: dict[str, Any]) -> ResumeAnalyzeResponse:
     if hasattr(response, "model_copy"):
         return response.model_copy(update=update)
@@ -497,8 +493,8 @@ def _compact_json(value: dict[str, Any]) -> str:
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
-def _short_text(value: Any, fallback: str, max_chars: int) -> str:
-    text = str(value if value is not None else fallback)
+def _short_text(value: Any, default: str, max_chars: int) -> str:
+    text = str(value if value is not None else default)
     text = " ".join(text.split())
     if len(text) <= max_chars:
         return text

@@ -1,15 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Send } from "lucide-react";
+import { CheckCircle2, CircleAlert, Send } from "lucide-react";
+
+import { customerSafeErrorMessage, reportSupportEvent } from "@/lib/support";
 
 export function ContactForm() {
   const [status, setStatus] = useState<string | null>(null);
+  const [statusKind, setStatusKind] = useState<"success" | "error">("success");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setStatus("Thanks, we received your message. The production email provider can be connected next.");
-    event.currentTarget.reset();
+    setIsSubmitting(true);
+    setStatus(null);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = String(formData.get("name") ?? "");
+    const email = String(formData.get("email") ?? "");
+    const message = String(formData.get("message") ?? "");
+
+    try {
+      const delivered = await reportSupportEvent({
+        type: "help",
+        title: "Customer support message",
+        message,
+        severity: "medium",
+        userEmail: email,
+        context: { name }
+      });
+      if (!delivered) {
+        throw new Error("Support webhook delivery failed.");
+      }
+      setStatusKind("success");
+      setStatus("Thanks, we received your message. We will reply as soon as possible.");
+      form.reset();
+    } catch {
+      setStatusKind("error");
+      setStatus(customerSafeErrorMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -44,14 +75,25 @@ export function ContactForm() {
       </div>
       <button
         type="submit"
+        disabled={isSubmitting}
         className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
-        Send message
+        {isSubmitting ? "Sending..." : "Send message"}
       </button>
       {status ? (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div
+          className={`mt-4 flex items-start gap-2 rounded-lg border p-3 text-sm ${
+            statusKind === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+          }`}
+        >
+          {statusKind === "success" ? (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
           <span>{status}</span>
         </div>
       ) : null}

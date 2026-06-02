@@ -9,6 +9,7 @@ import {
   getSourceRecommendations,
   type SourceRecommendation
 } from "@/lib/client-api";
+import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 const FREE_SOURCE_LIMIT = 4;
 
@@ -29,9 +30,15 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
             .map((item) => item.id)
         );
       })
-      .catch(() => {
+      .catch((error) => {
+        void reportSupportEvent({
+          type: "error",
+          title: "Source recommendations failed",
+          message: errorDetail(error),
+          severity: "medium"
+        });
         setRecommendations([]);
-        setStatus({ type: "error", message: "Could not load recommended job sites." });
+        setStatus({ type: "error", message: customerSafeErrorMessage });
       });
   }, []);
 
@@ -81,14 +88,21 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
         if (run.status === "succeeded") {
           jobsDiscovered += run.jobs_discovered;
         } else {
-          failed.push(`${source.name}: ${run.error ?? "scrape failed"}`);
+          failed.push(source.name);
+          void reportSupportEvent({
+            type: "error",
+            title: "Recommended source scrape failed",
+            message: run.error ?? "Scrape failed.",
+            severity: "medium",
+            context: { sourceId: source.id, sourceName: source.name }
+          });
         }
         created.push(source.name);
       }
       if (failed.length) {
         setStatus({
           type: "error",
-          message: `Added ${created.length} source(s). ${failed.length} source(s) need attention: ${failed.join(" ")}`
+          message: `Added ${created.length} source(s). ${failed.length} source(s) need attention. We created an internal ticket for review.`
         });
       } else if (skipped.length) {
         setStatus({
@@ -103,7 +117,14 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
       }
       onComplete?.();
     } catch (error) {
-      setStatus({ type: "error", message: friendlyError(error, "Could not activate selected sources.") });
+      void reportSupportEvent({
+        type: "error",
+        title: "Recommended source activation failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { selected: selectedItems.map((item) => item.name) }
+      });
+      setStatus({ type: "error", message: customerSafeErrorMessage });
     } finally {
       setIsSubmitting(false);
     }
@@ -200,23 +221,4 @@ function isRestrictedSource(item: SourceRecommendation) {
   const id = item.id.toLowerCase();
   const name = item.name.toLowerCase();
   return id.includes("linkedin") || id.includes("glassdoor") || name.includes("linkedin") || name.includes("glassdoor");
-}
-
-function friendlyError(error: unknown, fallback: string) {
-  if (!(error instanceof Error)) {
-    return fallback;
-  }
-  try {
-    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
-    if (typeof parsed.detail === "string") {
-      return parsed.detail;
-    }
-    const first = parsed.detail?.[0]?.msg;
-    if (first) {
-      return first;
-    }
-  } catch {
-    // Keep original message below.
-  }
-  return error.message || fallback;
 }

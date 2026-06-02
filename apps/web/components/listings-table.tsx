@@ -5,6 +5,7 @@ import { ArrowUpRight, Bookmark, CheckCircle2, MapPin, MoreHorizontal, X } from 
 
 import { createApplication, createBookmark } from "@/lib/client-api";
 import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
+import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 type ListingsTableProps = {
   listings: JobListing[];
@@ -79,7 +80,14 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
       setStatus(`${listing.title} saved. It is now in your pipeline.`);
       onChanged?.();
     } catch (error) {
-      setStatus(friendlyError(error, "Could not save this job."));
+      void reportSupportEvent({
+        type: "error",
+        title: "Save listing failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { jobId: listing.id, title: listing.title }
+      });
+      setStatus(customerSafeErrorMessage);
     } finally {
       setBusyJobId(null);
     }
@@ -102,7 +110,14 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
       setOpenedListing(null);
       onChanged?.();
     } catch (error) {
-      setStatus(friendlyError(error, "Could not mark this job as applied."));
+      void reportSupportEvent({
+        type: "error",
+        title: "Mark listing applied failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { jobId: listing.id, title: listing.title }
+      });
+      setStatus(customerSafeErrorMessage);
     } finally {
       setBusyJobId(null);
     }
@@ -318,16 +333,4 @@ function stageClass(stage: JobListingStage) {
     offer: "bg-rose-500/10 text-rose-700 dark:text-rose-300"
   };
   return classes[stage];
-}
-
-function friendlyError(error: unknown, fallback: string) {
-  if (!(error instanceof Error)) {
-    return fallback;
-  }
-  try {
-    const parsed = JSON.parse(error.message) as { detail?: string };
-    return parsed.detail ?? fallback;
-  } catch {
-    return error.message || fallback;
-  }
 }

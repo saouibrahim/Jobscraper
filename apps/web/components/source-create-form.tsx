@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import { createScrapeRun, createSource, type SourceCreatePayload } from "@/lib/client-api";
+import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
@@ -26,18 +27,31 @@ export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
       });
       if (form.get("run_now") === "on") {
         const run = await createScrapeRun({ source_id: source.id, limit: 25 });
-        setStatus(
-          run.status === "succeeded"
-            ? `Source created and ${run.jobs_discovered} new listing(s) were added.`
-            : `Source created, but the first scrape needs attention: ${run.error ?? "scrape failed"}`
-        );
+        if (run.status === "succeeded") {
+          setStatus(`Source created and ${run.jobs_discovered} new listing(s) were added.`);
+        } else {
+          void reportSupportEvent({
+            type: "error",
+            title: "First scrape failed after source creation",
+            message: run.error ?? "Scrape failed.",
+            severity: "medium",
+            context: { sourceId: source.id, sourceName: source.name }
+          });
+          setStatus(customerSafeErrorMessage);
+        }
       } else {
         setStatus("Source created. Open it from Sources or start a scrape when you are ready.");
       }
       event.currentTarget.reset();
       onComplete?.();
     } catch (error) {
-      setStatus(friendlyError(error, "Unable to create source."));
+      void reportSupportEvent({
+        type: "error",
+        title: "Source creation failed",
+        message: errorDetail(error),
+        severity: "medium"
+      });
+      setStatus(customerSafeErrorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -86,25 +100,6 @@ export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
       {status ? <p className="text-sm text-muted-foreground lg:col-span-5">{status}</p> : null}
     </form>
   );
-}
-
-function friendlyError(error: unknown, fallback: string) {
-  if (!(error instanceof Error)) {
-    return fallback;
-  }
-  try {
-    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
-    if (typeof parsed.detail === "string") {
-      return parsed.detail;
-    }
-    const first = parsed.detail?.[0]?.msg;
-    if (first) {
-      return first;
-    }
-  } catch {
-    // Keep original message below.
-  }
-  return error.message || fallback;
 }
 
 function splitList(value: string) {

@@ -573,8 +573,8 @@ class InMemoryRepository:
                     "Monster",
                     "https://www.monster.com/jobs/",
                     "global",
-                    "Fallback broad-market board for locations without a local catalogue yet.",
-                    ["global", "fallback"],
+                    "Broad-market board for locations without a local catalogue yet.",
+                    ["global", "broad-market"],
                 )
             )
         return recommendations
@@ -1343,7 +1343,7 @@ def _analyze_resume_text(text: str) -> ResumeAnalysisRead:
             {
                 "dimension": "Impact and metrics",
                 "score": 58,
-                "rationale": "Local fallback found limited evidence of quantified achievements.",
+                "rationale": "Local analyzer found limited evidence of quantified achievements.",
             },
             {
                 "dimension": "ATS keyword coverage",

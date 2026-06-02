@@ -14,7 +14,7 @@ from app.models import (
 
 async def analyze_resume_with_ai_service(
     payload: ResumeAnalyzeRequest,
-) -> ResumeAnalysisRead | None:
+) -> ResumeAnalysisRead:
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(
@@ -22,10 +22,15 @@ async def analyze_resume_with_ai_service(
                 json={"text": payload.text},
             )
             response.raise_for_status()
-    except httpx.HTTPError:
-        return None
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(_ai_error_detail(exc.response)) from exc
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"AI service request failed: {exc}") from exc
 
-    data = response.json()
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise RuntimeError("AI service returned a non-JSON response.") from exc
     analyzed_at = data.get("analyzed_at")
     return ResumeAnalysisRead(
         summary=data.get("summary", payload.text[:500]),
@@ -83,3 +88,15 @@ def _model_payload(model: object) -> dict:
     if hasattr(model, "model_dump"):
         return model.model_dump(exclude_none=True)  # type: ignore[attr-defined]
     return model.dict(exclude_none=True)  # type: ignore[attr-defined]
+
+
+def _ai_error_detail(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return response.text or f"AI service failed with HTTP {response.status_code}."
+
+    detail = payload.get("detail")
+    if isinstance(detail, str):
+        return detail
+    return f"AI service failed with HTTP {response.status_code}."

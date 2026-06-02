@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
     cron_secret: str | None = None
+    discord_error_webhook_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL",
+            "DISCORD_ERROR_WEBHOOK_URL",
+            "DISCORD_SUPPORT_WEBHOOK_URL",
+        ),
+    )
     stripe_secret_key: str | None = Field(
         default=None,
         validation_alias=AliasChoices("JOBSCRAPER_API_STRIPE_SECRET_KEY", "STRIPE_SECRET_KEY"),

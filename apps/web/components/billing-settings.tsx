@@ -11,6 +11,7 @@ import {
   type TenantPlan,
   type TenantRecord
 } from "@/lib/client-api";
+import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 const plans: Array<{
   id: TenantPlan;
@@ -52,6 +53,7 @@ const statusLabels: Record<string, string> = {
 
 export function BillingSettingsPanel() {
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
+  const [userEmail, setUserEmail] = useState<string | undefined>();
   const [busyPlan, setBusyPlan] = useState<TenantPlan | null>(null);
   const [isPortalLoading, setIsPortalLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -68,13 +70,20 @@ export function BillingSettingsPanel() {
         if (cancelled) {
           return;
         }
+        setUserEmail(profileResponse.email);
         const tenantResponse = await getTenant(profileResponse.tenant_id);
         if (!cancelled) {
           setTenant(tenantResponse);
         }
       } catch (error) {
         if (!cancelled) {
-          setNotice({ type: "error", message: friendlyError(error) });
+          void reportSupportEvent({
+            type: "error",
+            title: "Billing settings load failed",
+            message: errorDetail(error),
+            severity: "medium"
+          });
+          setNotice({ type: "error", message: customerSafeErrorMessage });
         }
       }
     }
@@ -100,7 +109,15 @@ export function BillingSettingsPanel() {
       });
       window.location.assign(checkout.checkout_url);
     } catch (error) {
-      setNotice({ type: "error", message: friendlyError(error) });
+      void reportSupportEvent({
+        type: "error",
+        title: "Stripe checkout failed",
+        message: errorDetail(error),
+        severity: "high",
+        userEmail,
+        context: { plan, tenantId: tenant?.id }
+      });
+      setNotice({ type: "error", message: customerSafeErrorMessage });
       setBusyPlan(null);
     }
   }
@@ -117,7 +134,15 @@ export function BillingSettingsPanel() {
       });
       window.location.assign(portal.portal_url);
     } catch (error) {
-      setNotice({ type: "error", message: friendlyError(error) });
+      void reportSupportEvent({
+        type: "error",
+        title: "Stripe portal failed",
+        message: errorDetail(error),
+        severity: "medium",
+        userEmail,
+        context: { tenantId: tenant?.id }
+      });
+      setNotice({ type: "error", message: customerSafeErrorMessage });
       setIsPortalLoading(false);
     }
   }
@@ -243,20 +268,4 @@ export function BillingSettingsPanel() {
       </p>
     </section>
   );
-}
-
-function friendlyError(error: unknown) {
-  const message = error instanceof Error ? error.message : "Billing request failed.";
-  try {
-    const parsed = JSON.parse(message) as { detail?: unknown };
-    if (typeof parsed.detail === "string") {
-      return parsed.detail;
-    }
-    if (Array.isArray(parsed.detail) && parsed.detail[0]?.msg) {
-      return String(parsed.detail[0].msg);
-    }
-  } catch {
-    return message;
-  }
-  return message;
 }
