@@ -6,7 +6,6 @@ import { ArrowRight, FileText, Sparkles, Upload } from "lucide-react";
 
 import {
   analyzeResume,
-  apiBaseUrl,
   listResumes,
   uploadAndAnalyzeResume,
   type ResumeAnalysis,
@@ -19,9 +18,7 @@ export function ResumeStudio() {
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [text, setText] = useState(
-    "Python FastAPI React SQL Docker automation analytics CRM. Built dashboards, APIs, and scraping workflows."
-  );
+  const [text, setText] = useState("");
 
   useEffect(() => {
     listResumes()
@@ -49,6 +46,11 @@ export function ResumeStudio() {
     setStatus(null);
     try {
       const label = String(new FormData(event.currentTarget).get("label") ?? "Primary CV");
+      if (!selectedFile && !text.trim()) {
+        setStatus("Upload a PDF/DOCX CV or paste your CV text before analyzing.");
+        setIsSubmitting(false);
+        return;
+      }
       const response = selectedFile
         ? await uploadAndAnalyzeResume({ label, file: selectedFile, is_default: true })
         : await analyzeResume({
@@ -106,6 +108,7 @@ export function ResumeStudio() {
             <textarea
               value={text}
               onChange={(event) => setText(event.target.value)}
+              placeholder="Paste your CV text here if you do not want to upload a file."
               rows={12}
               className="rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
@@ -120,7 +123,6 @@ export function ResumeStudio() {
           {isSubmitting ? "Analyzing..." : "Analyze CV"}
         </button>
         {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
-        <p className="mt-3 text-xs text-muted-foreground">AI service: {apiBaseUrl().replace(":8000", ":8020")}</p>
       </form>
 
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
@@ -194,9 +196,13 @@ function friendlyError(error: unknown) {
     return "Unable to analyze CV.";
   }
   try {
-    const parsed = JSON.parse(error.message) as { detail?: string };
-    if (parsed.detail) {
+    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
+    if (typeof parsed.detail === "string") {
       return parsed.detail;
+    }
+    const first = parsed.detail?.[0]?.msg;
+    if (first) {
+      return first;
     }
   } catch {
     // Keep original message below.

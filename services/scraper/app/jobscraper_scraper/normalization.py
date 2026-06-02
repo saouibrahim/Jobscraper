@@ -1,4 +1,6 @@
 from hashlib import sha256
+from html import unescape
+import re
 
 from .models import NormalizedJobListing, RawJobListing
 
@@ -36,5 +38,7 @@ def normalize_job(raw: RawJobListing) -> NormalizedJobListing:
 def _clean(value: str | None) -> str | None:
     if value is None:
         return None
-    cleaned = " ".join(value.split())
+    cleaned = unescape(value)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = " ".join(cleaned.split())
     return cleaned or None

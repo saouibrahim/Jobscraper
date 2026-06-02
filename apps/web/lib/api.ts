@@ -1,5 +1,6 @@
 export type SourceStatus = "healthy" | "degraded" | "paused";
 export type ApplicationStage = "saved" | "applied" | "interview" | "offer";
+export type JobListingStage = "new" | ApplicationStage;
 
 export type JobSource = {
   id: string;
@@ -23,13 +24,14 @@ export type JobListing = {
   salary: string;
   postedAt: string;
   matchScore: number;
-  stage: ApplicationStage;
+  stage: JobListingStage;
   remote: boolean;
   tags: string[];
 };
 
 export type ApplicationCard = {
   id: string;
+  jobId: string;
   role: string;
   company: string;
   stage: ApplicationStage;
@@ -69,7 +71,7 @@ export type DashboardResult = {
   error?: string;
 };
 
-type ApiSource = {
+export type ApiSource = {
   id: string;
   name: string;
   type: "ats" | "job_board" | "company_site" | "rss" | "api";
@@ -78,7 +80,7 @@ type ApiSource = {
   last_run_at: string | null;
 };
 
-type ApiJob = {
+export type ApiJob = {
   id: string;
   source_id: string | null;
   title: string;
@@ -96,23 +98,23 @@ type ApiJob = {
   ai_score: number | null;
 };
 
-type ApiApplication = {
+export type ApiApplication = {
   id: string;
   job_id: string;
   stage: "wishlist" | "applied" | "screening" | "interview" | "offer" | "rejected";
   updated_at: string;
 };
 
-type ApiKanbanColumn = {
+export type ApiKanbanColumn = {
   stage: ApiApplication["stage"];
   applications: ApiApplication[];
 };
 
-type ApiKanban = {
+export type ApiKanban = {
   columns: ApiKanbanColumn[];
 };
 
-type ApiAnalytics = {
+export type ApiAnalytics = {
   total_jobs: number;
   total_sources: number;
   total_applications: number;
@@ -120,7 +122,7 @@ type ApiAnalytics = {
   applications_by_stage: Record<string, number>;
 };
 
-const mockDashboardData: DashboardData = {
+export const mockDashboardData: DashboardData = {
   sources: [
     {
       id: "src_greenhouse",
@@ -243,6 +245,7 @@ const mockDashboardData: DashboardData = {
   applications: [
     {
       id: "app_001",
+      jobId: "job_001",
       role: "Senior Frontend Platform Engineer",
       company: "Northstar AI",
       stage: "saved",
@@ -253,6 +256,7 @@ const mockDashboardData: DashboardData = {
     },
     {
       id: "app_002",
+      jobId: "job_002",
       role: "Founding Product Engineer",
       company: "LedgerGrid",
       stage: "applied",
@@ -263,6 +267,7 @@ const mockDashboardData: DashboardData = {
     },
     {
       id: "app_003",
+      jobId: "job_003",
       role: "Revenue Systems Analyst",
       company: "Mercury Lane",
       stage: "interview",
@@ -273,6 +278,7 @@ const mockDashboardData: DashboardData = {
     },
     {
       id: "app_004",
+      jobId: "job_005",
       role: "Enterprise Customer Engineer",
       company: "Orbit CRM",
       stage: "offer",
@@ -345,7 +351,7 @@ export async function getDashboardData(): Promise<DashboardResult> {
   }
 }
 
-function composeDashboardData(
+export function composeDashboardData(
   sources: ApiSource[],
   jobs: ApiJob[],
   kanban: ApiKanban,
@@ -353,14 +359,18 @@ function composeDashboardData(
 ): DashboardData {
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
   const jobsById = new Map(jobs.map((job) => [job.id, job]));
+  const stageByJobId = new Map<string, ApplicationStage>();
   const applications = kanban.columns.flatMap((column) =>
     column.applications.map((application) => {
       const job = jobsById.get(application.job_id);
+      const mappedStage = mapApplicationStage(application.stage);
+      stageByJobId.set(application.job_id, mappedStage);
       return {
         id: application.id,
+        jobId: application.job_id,
         role: job?.title ?? "Tracked opportunity",
         company: job?.company ?? "Unknown company",
-        stage: mapApplicationStage(application.stage),
+        stage: mappedStage,
         owner: "Demo owner",
         updatedAt: relativeDate(application.updated_at),
         nextStep: nextStepForStage(application.stage),
@@ -391,7 +401,7 @@ function composeDashboardData(
       salary: formatSalary(job),
       postedAt: relativeDate(job.posted_at ?? job.discovered_at),
       matchScore: Math.round((job.ai_score ?? 0.82) * 100),
-      stage: applications.find((application) => application.role === job.title)?.stage ?? "saved",
+      stage: stageByJobId.get(job.id) ?? "new",
       remote: job.remote,
       tags: job.tags
     })),

@@ -16,10 +16,12 @@ from .scoring import analyze_resume_locally
 logger = logging.getLogger(__name__)
 
 RESUME_ANALYSIS_INSTRUCTIONS = (
-    "JSON only. Keys: summary, overall_score, scorecard, suggestions, skills, seniority, "
-    "years_experience, target_titles, strengths, gaps, recommended_searches. No contact info. "
-    "Score 0-100. Keep summary 1 sentence. Max 5 scorecard items, 6 suggestions, 20 skills, "
-    "6 titles, 5 strengths, 5 gaps, 6 searches."
+    "You are a senior resume reviewer and ATS optimization specialist. JSON only. Keys: summary, "
+    "overall_score, scorecard, suggestions, skills, seniority, years_experience, target_titles, "
+    "strengths, gaps, recommended_searches. Evaluate clarity, quantified impact, ATS coverage, "
+    "structure, completeness, language quality, and relevance. No contact info or personal header "
+    "details in summary. Never invent facts. Score 0-100. Keep summary 1 sentence. Max 5 scorecard "
+    "items, 6 suggestions, 20 skills, 6 titles, 5 strengths, 5 gaps, 6 searches."
 )
 
 CONTACT_PATTERNS = [

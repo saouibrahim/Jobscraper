@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from app.ai_client import (
     analyze_resume_with_ai_service,
@@ -313,8 +313,50 @@ async def create_scrape_run(
 ) -> ScrapeRunRead:
     run = _or_404(lambda: repo.create_scrape_run(payload))
     source = _or_404(lambda: repo.get_source(run.source_id))
+    return await _execute_scrape_run(repo, run, source, payload.limit)
+
+
+@router.post(
+    "/scrape-runs/scheduled",
+    tags=["scrape runs"],
+)
+async def run_scheduled_scrapes(
+    request: Request,
+    limit: int = Query(default=25, ge=1, le=100),
+    max_sources: int = Query(default=10, ge=1, le=50),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> dict:
+    if not settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Scheduled scraping is not configured.",
+        )
+    if request.headers.get("x-jobscraper-cron-secret") != settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid scheduled scraping secret.",
+        )
+
+    sources = repo.list_due_sources(max_sources=max_sources)
+    runs = []
+    for source in sources:
+        run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=limit))
+        runs.append(await _execute_scrape_run(repo, run, source, limit))
+
+    return {
+        "checked": len(sources),
+        "runs": runs,
+    }
+
+
+async def _execute_scrape_run(
+    repo: InMemoryRepository,
+    run: ScrapeRunRead,
+    source: SourceRead,
+    limit: int,
+) -> ScrapeRunRead:
     try:
-        scrape_result = await run_scrape_source(source, limit=payload.limit)
+        scrape_result = await run_scrape_source(source, limit=limit)
     except RuntimeError as exc:
         return repo.complete_scrape_run(
             run.id,

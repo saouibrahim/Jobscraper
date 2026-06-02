@@ -24,7 +24,9 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
     context_tokens = None
     try:
         token = bearer_token(request)
-        if token and token.startswith("demo_"):
+        if _is_valid_cron_request(request):
+            pass
+        elif token and token.startswith("demo_"):
             user_id = repository.user_id_for_demo_session(token)
             if user_id:
                 profile = repository.profiles[user_id]
@@ -59,3 +61,11 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
             state_store.save(repository.snapshot())
         if context_tokens is not None:
             reset_request_context(context_tokens)
+
+
+def _is_valid_cron_request(request: Request) -> bool:
+    if not settings.cron_secret:
+        return False
+    if not request.url.path.endswith("/scrape-runs/scheduled"):
+        return False
+    return request.headers.get("x-jobscraper-cron-secret") == settings.cron_secret

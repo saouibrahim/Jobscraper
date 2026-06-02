@@ -1,8 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from .jobscraper_scraper.models import ScrapePreviewResponse, ScrapeRequest, ScrapeRun, ScrapeRunList
 from .jobscraper_scraper.normalization import normalize_job
-from .jobscraper_scraper.policy import validate_source_policy
+from .jobscraper_scraper.policy import SourcePolicyError, validate_source_policy
 from .jobscraper_scraper.run_store import InMemoryScrapeRunStore
 from .jobscraper_scraper.scrapling_runner import ScraplingJobRunner
 
@@ -21,7 +21,10 @@ async def healthz() -> dict[str, str]:
 
 @app.post("/scrape/preview", response_model=ScrapePreviewResponse, tags=["scraping"])
 async def scrape_preview(request: ScrapeRequest) -> ScrapePreviewResponse:
-    validate_source_policy(request.source.source_type, request.policy)
+    try:
+        validate_source_policy(request.source.source_type, request.policy)
+    except SourcePolicyError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     runner = ScraplingJobRunner()
     raw_jobs = runner.scrape_preview(request)
     normalized_jobs = [normalize_job(job) for job in raw_jobs]

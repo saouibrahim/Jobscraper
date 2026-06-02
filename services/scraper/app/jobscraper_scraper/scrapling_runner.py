@@ -1,4 +1,6 @@
 from collections.abc import Iterable
+from html import unescape
+import re
 from typing import Any
 from urllib.parse import urljoin
 
@@ -39,9 +41,18 @@ class ScraplingJobRunner:
         selectors = [
             source.listing_selector,
             "[data-job-id]",
+            "[data-job]",
             "[data-testid*='job']",
+            "[class*='job-card']",
+            "[class*='job_card']",
+            "[class*='jobCard']",
             ".job",
             ".job-card",
+            ".jobsearch-ResultsList > li",
+            ".ais-Hits-item",
+            "[class*='vacancy']",
+            "[class*='opening']",
+            "[class*='career']",
             "article",
             "li",
         ]
@@ -56,9 +67,28 @@ class ScraplingJobRunner:
 
     def _extract_card(self, card: Any, source: SourceConfig) -> RawJobListing:
         title = self._first_text(card, source.title_selector, "h1", "h2", "h3", "a")
-        company = self._first_text(card, source.company_selector, "[data-company]", ".company")
-        location = self._first_text(card, source.location_selector, "[data-location]", ".location")
-        description = self._first_text(card, source.description_selector, "p", ".description")
+        company = self._first_text(
+            card,
+            source.company_selector,
+            "[data-company]",
+            "[class*='company']",
+            ".company",
+        )
+        location = self._first_text(
+            card,
+            source.location_selector,
+            "[data-location]",
+            "[class*='location']",
+            ".location",
+        )
+        description = self._first_text(
+            card,
+            source.description_selector,
+            "[class*='description']",
+            "[class*='summary']",
+            "p",
+            ".description",
+        )
         href = self._first_text(card, source.link_selector, "a::attr(href)")
         apply_url = urljoin(str(source.url), href) if href else None
 
@@ -82,5 +112,18 @@ class ScraplingJobRunner:
             except Exception:
                 continue
             if value:
-                return str(value)
+                cleaned = _clean_extracted_value(str(value))
+                if cleaned:
+                    return cleaned
         return None
+
+
+TAG_RE = re.compile(r"<[^>]+>")
+SPACE_RE = re.compile(r"\s+")
+
+
+def _clean_extracted_value(value: str) -> str | None:
+    cleaned = unescape(value)
+    cleaned = TAG_RE.sub(" ", cleaned)
+    cleaned = SPACE_RE.sub(" ", cleaned).strip()
+    return cleaned or None

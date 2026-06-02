@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 
 from .models import ResumeAnalyzeResponse
 from .models import JobScoreRequest, JobScoreResponse
@@ -48,6 +49,12 @@ def analyze_resume_locally(text: str) -> ResumeAnalyzeResponse:
         "fastapi",
         "django",
         "flask",
+        "java",
+        "kotlin",
+        "go",
+        "golang",
+        "c++",
+        "c#",
         "sql",
         "postgresql",
         "mysql",
@@ -86,9 +93,17 @@ def analyze_resume_locally(text: str) -> ResumeAnalyzeResponse:
         "tableau",
         "leadership",
         "project management",
+        "figma",
+        "seo",
+        "paid search",
+        "email marketing",
+        "copywriting",
+        "customer support",
+        "account management",
     ]
     normalized_skills = sorted({skill for skill in skill_vocabulary if _contains_skill(skill, lower_text, words)})
     seniority = "senior" if {"senior", "lead", "principal", "architect"} & words else "mid"
+    years_experience = _extract_years_experience(lower_text)
     target_titles = []
     if {"python", "fastapi", "postgresql", "docker", "django", "flask"} & words:
         target_titles.append("Backend Engineer")
@@ -108,13 +123,13 @@ def analyze_resume_locally(text: str) -> ResumeAnalyzeResponse:
     suggestions = _resume_suggestions(text, normalized_skills, target_titles, scorecard)
 
     return ResumeAnalyzeResponse(
-        summary=f"Candidate profile shows experience with {summary_skills}. Best-fit searches should prioritize {summary_roles}.",
+        summary=f"{seniority.title()} candidate profile shows evidence of {summary_skills}; best-fit searches should prioritize {summary_roles}.",
         overall_score=overall_score,
         scorecard=scorecard,
         suggestions=suggestions,
         skills=normalized_skills,
         seniority=seniority,
-        years_experience=None,
+        years_experience=years_experience,
         target_titles=target_titles or ["Job search generalist"],
         strengths=[
             "Resume contains searchable skills and role signals.",
@@ -133,21 +148,35 @@ def analyze_resume_locally(text: str) -> ResumeAnalyzeResponse:
 
 def _contains_skill(skill: str, lower_text: str, words: set[str]) -> bool:
     compact = skill.replace(".", "").replace("/", "").replace(" ", "")
+    if not compact.isalnum():
+        return skill in lower_text
     if " " in skill or "." in skill or "/" in skill:
         return skill in lower_text or compact in words
     return skill in words
 
 
+def _extract_years_experience(lower_text: str) -> int | None:
+    matches = re.findall(r"\b(\d{1,2})\+?\s*(?:years|yrs)\b", lower_text)
+    values = [int(value) for value in matches if 0 < int(value) <= 60]
+    return max(values) if values else None
+
+
 def _resume_scorecard(text: str, skills: list[str], target_titles: list[str]) -> list[dict]:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    bullet_count = sum(1 for line in lines if line.startswith(("-", "*", "•")) or line[:2].isdigit())
+    bullet_count = sum(1 for line in lines if line.startswith(("-", "*", "+")) or line[:2].isdigit())
     metric_count = sum(1 for token in text.split() if any(character.isdigit() for character in token))
     word_count = len(text.split())
+    section_count = sum(
+        1
+        for label in ["experience", "work", "projects", "education", "skills", "certifications", "summary"]
+        if label in text.lower()
+    )
 
     impact_score = min(100, 45 + metric_count * 8 + bullet_count * 2)
     ats_score = min(100, 45 + len(skills) * 5 + len(target_titles) * 5)
     clarity_score = 78 if 250 <= word_count <= 900 else 62 if word_count < 250 else 68
     structure_score = min(100, 55 + min(len(lines), 30))
+    completeness_score = min(100, 45 + section_count * 8 + min(word_count // 80, 10) * 3)
 
     return [
         {
@@ -169,6 +198,11 @@ def _resume_scorecard(text: str, skills: list[str], target_titles: list[str]) ->
             "dimension": "Structure and scannability",
             "score": structure_score,
             "rationale": "Rewards clear sections, bullet-style formatting, and enough distinct content blocks for screening.",
+        },
+        {
+            "dimension": "Completeness",
+            "score": completeness_score,
+            "rationale": f"Detected {section_count} common CV section signal(s), which affects how easy the resume is to review.",
         },
     ]
 

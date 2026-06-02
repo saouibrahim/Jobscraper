@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     state_database_url: str | None = None
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
+    cron_secret: str | None = None
     s3_endpoint_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices("JOBSCRAPER_API_S3_ENDPOINT_URL", "S3_ENDPOINT_URL"),

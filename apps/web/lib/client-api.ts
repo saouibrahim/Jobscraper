@@ -1,4 +1,12 @@
-import type { DashboardResult } from "@/lib/api";
+import {
+  composeDashboardData,
+  mockDashboardData,
+  type ApiAnalytics,
+  type ApiJob,
+  type ApiKanban,
+  type ApiSource,
+  type DashboardResult
+} from "@/lib/api";
 
 const browserApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ?? "http://localhost:8000";
 
@@ -211,12 +219,52 @@ export async function createScrapeRun(payload: { source_id: string; limit?: numb
   return apiPost<ScrapeRun>("/v1/scrape-runs", payload);
 }
 
+export async function getDashboardClientData(): Promise<DashboardResult> {
+  try {
+    const [sources, jobs, kanban, analytics] = await Promise.all([
+      apiGet<ApiSource[]>("/v1/sources"),
+      apiGet<ApiJob[]>("/v1/jobs"),
+      apiGet<ApiKanban>("/v1/applications/kanban"),
+      apiGet<ApiAnalytics>("/v1/analytics/overview")
+    ]);
+
+    return {
+      data: composeDashboardData(sources, jobs, kanban, analytics),
+      mode: "api",
+      apiUrl: browserApiUrl
+    };
+  } catch (error) {
+    return {
+      data: mockDashboardData,
+      mode: "mock",
+      apiUrl: browserApiUrl,
+      error: error instanceof Error ? error.message : "Unable to reach API"
+    };
+  }
+}
+
+export async function createBookmark(payload: { job_id: string; notes?: string | null }) {
+  return apiPost("/v1/bookmarks", payload);
+}
+
 export async function createApplication(payload: {
   job_id: string;
   stage: "wishlist" | "applied" | "screening" | "interview" | "offer" | "rejected";
   notes?: string | null;
 }) {
-  return apiPost("/v1/applications", payload);
+  return apiPost<{ id: string; job_id: string; stage: string }>("/v1/applications", payload);
+}
+
+export async function updateApplication(
+  applicationId: string,
+  payload: {
+    stage?: "wishlist" | "applied" | "screening" | "interview" | "offer" | "rejected";
+    notes?: string | null;
+    resume_id?: string | null;
+    applied_at?: string | null;
+  }
+) {
+  return apiPatch<{ id: string; job_id: string; stage: string }>(`/v1/applications/${applicationId}`, payload);
 }
 
 export async function getAIProviderSettings() {

@@ -300,6 +300,23 @@ class InMemoryRepository:
     def list_sources(self, tenant_id: str | None = None) -> list[SourceRead]:
         return self._list_for_tenant(self.sources, tenant_id)
 
+    def list_due_sources(self, max_sources: int = 25) -> list[SourceRead]:
+        now = _now()
+        with self._lock:
+            due_sources = [
+                source
+                for source in self.sources.values()
+                if source.is_active
+                and (
+                    source.last_run_at is None
+                    or now - source.last_run_at >= timedelta(minutes=source.cadence_minutes)
+                )
+            ]
+        return sorted(
+            due_sources,
+            key=lambda source: source.last_run_at or source.created_at,
+        )[:max_sources]
+
     def create_source(
         self, payload: SourceCreate, tenant_id: str | None = None
     ) -> SourceRead:
@@ -763,18 +780,35 @@ class InMemoryRepository:
         if payload.resume_id:
             self.get_resume(payload.resume_id)
         now = _now()
-        application = ApplicationRead(
-            id=_new_id("application"),
-            tenant_id=job.tenant_id,
-            job_id=job.id,
-            stage=payload.stage,
-            notes=payload.notes,
-            resume_id=payload.resume_id,
-            applied_at=payload.applied_at,
-            created_at=now,
-            updated_at=now,
-        )
         with self._lock:
+            for existing in self.applications.values():
+                if existing.tenant_id == job.tenant_id and existing.job_id == job.id:
+                    updated = _copy_model(
+                        existing,
+                        update={
+                            "stage": payload.stage,
+                            "notes": payload.notes if payload.notes is not None else existing.notes,
+                            "resume_id": payload.resume_id or existing.resume_id,
+                            "applied_at": payload.applied_at
+                            or existing.applied_at
+                            or (now if payload.stage == ApplicationStage.applied else None),
+                            "updated_at": now,
+                        },
+                    )
+                    self.applications[existing.id] = updated
+                    return updated
+
+            application = ApplicationRead(
+                id=_new_id("application"),
+                tenant_id=job.tenant_id,
+                job_id=job.id,
+                stage=payload.stage,
+                notes=payload.notes,
+                resume_id=payload.resume_id,
+                applied_at=payload.applied_at or (now if payload.stage == ApplicationStage.applied else None),
+                created_at=now,
+                updated_at=now,
+            )
             self.applications[application.id] = application
         return application
 
@@ -788,9 +822,16 @@ class InMemoryRepository:
             self.get_resume(payload.resume_id)
         with self._lock:
             application = self.get_application(application_id)
+            updates = _model_updates(payload)
+            if (
+                updates.get("stage") == ApplicationStage.applied
+                and updates.get("applied_at") is None
+                and application.applied_at is None
+            ):
+                updates["applied_at"] = _now()
             updated = _copy_model(
                 application,
-                update={**_model_updates(payload), "updated_at": _now()}
+                update={**updates, "updated_at": _now()}
             )
             self.applications[application_id] = updated
             return updated
@@ -917,7 +958,7 @@ class InMemoryRepository:
             verdict=verdict,
             matched_keywords=matched,
             missing_keywords=missing,
-            explanation="Stubbed deterministic keyword overlap score for MVP demos.",
+            explanation="Keyword overlap score based on the resume text and job description.",
         )
 
     def get_analytics_overview(self, tenant_id: str | None = None) -> AnalyticsOverview:

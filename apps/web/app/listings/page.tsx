@@ -1,13 +1,8 @@
-import { AppFrame } from "@/components/app-frame";
-import { ListingsTable } from "@/components/listings-table";
+import { ListingsView } from "@/components/app-views";
 import { getDashboardData } from "@/lib/api";
 
 export default async function ListingsPage() {
   const dashboard = await getDashboardData();
 
-  return (
-    <AppFrame title="Listings" eyebrow="Job inbox">
-      <ListingsTable listings={dashboard.data.listings} />
-    </AppFrame>
-  );
+  return <ListingsView initialDashboard={dashboard} />;
 }

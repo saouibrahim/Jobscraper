@@ -1,4 +1,5 @@
 import { CheckCircle2, CirclePause, ExternalLink, Globe2, Radio, ServerCog, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 
 import type { JobSource, SourceStatus } from "@/lib/api";
 
@@ -53,10 +54,10 @@ export function SourceManagement({ sources }: SourceManagementProps) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Sources</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Source management</h2>
         </div>
-        <button className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium transition hover:bg-muted">
+        <Link href="/app/sources#add-source" className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium transition hover:bg-muted">
           <ServerCog className="h-4 w-4" aria-hidden="true" />
           Configure
-        </button>
+        </Link>
       </div>
 
       <div className="divide-y divide-border">

@@ -12,7 +12,7 @@ import {
 
 const FREE_SOURCE_LIMIT = 4;
 
-export function SourceRecommendations() {
+export function SourceRecommendations({ onComplete }: { onComplete?: () => void }) {
   const [recommendations, setRecommendations] = useState<SourceRecommendation[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,7 +22,12 @@ export function SourceRecommendations() {
     getSourceRecommendations()
       .then((items) => {
         setRecommendations(items);
-        setSelected(items.slice(0, Math.min(3, items.length)).map((item) => item.id));
+        setSelected(
+          items
+            .filter((item) => !isRestrictedSource(item))
+            .slice(0, Math.min(3, items.length))
+            .map((item) => item.id)
+        );
       })
       .catch(() => {
         setRecommendations([]);
@@ -55,16 +60,23 @@ export function SourceRecommendations() {
     try {
       const created = [];
       const failed = [];
+      const skipped = [];
       let jobsDiscovered = 0;
       for (const item of selectedItems) {
+        const restricted = isRestrictedSource(item);
         const source = await createSource({
           name: item.name,
           type: item.type,
           url: item.url,
           cadence_minutes: item.cadence_minutes,
-          tags: item.tags,
+          tags: restricted ? [...item.tags, "authorization-required"] : item.tags,
           is_active: true
         });
+        if (restricted) {
+          skipped.push(source.name);
+          created.push(source.name);
+          continue;
+        }
         const run = await createScrapeRun({ source_id: source.id, limit: 25 });
         if (run.status === "succeeded") {
           jobsDiscovered += run.jobs_discovered;
@@ -78,14 +90,20 @@ export function SourceRecommendations() {
           type: "error",
           message: `Added ${created.length} source(s). ${failed.length} source(s) need attention: ${failed.join(" ")}`
         });
+      } else if (skipped.length) {
+        setStatus({
+          type: "info",
+          message: `Added ${created.length} source(s) and found ${jobsDiscovered} listing(s). ${skipped.join(", ")} needs official or customer-authorized access before scraping.`
+        });
       } else {
         setStatus({
           type: "success",
           message: `Added ${created.length} source(s) and found ${jobsDiscovered} new listing(s). Current cadence: every 3 hours.`
         });
       }
+      onComplete?.();
     } catch (error) {
-      setStatus({ type: "error", message: error instanceof Error ? error.message : "Could not activate selected sources." });
+      setStatus({ type: "error", message: friendlyError(error, "Could not activate selected sources.") });
     } finally {
       setIsSubmitting(false);
     }
@@ -115,6 +133,7 @@ export function SourceRecommendations() {
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {recommendations.map((item) => {
           const isSelected = selected.includes(item.id);
+          const restricted = isRestrictedSource(item);
           return (
             <button
               key={item.id}
@@ -129,7 +148,10 @@ export function SourceRecommendations() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold">{item.name}</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">{item.region}</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                    {item.region}
+                    {restricted ? " / setup required" : ""}
+                  </p>
                 </div>
                 <span
                   className={`flex h-7 w-7 items-center justify-center rounded-full border ${
@@ -140,6 +162,11 @@ export function SourceRecommendations() {
                 </span>
               </div>
               <p className="mt-3 text-sm text-muted-foreground">{item.reason}</p>
+              {restricted ? (
+                <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                  Restricted source. Add it for setup, then use official, partner, export, or user-authorized access.
+                </p>
+              ) : null}
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {item.tags.map((tag) => (
                   <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-semibold text-muted-foreground">
@@ -167,4 +194,29 @@ export function SourceRecommendations() {
       ) : null}
     </section>
   );
+}
+
+function isRestrictedSource(item: SourceRecommendation) {
+  const id = item.id.toLowerCase();
+  const name = item.name.toLowerCase();
+  return id.includes("linkedin") || id.includes("glassdoor") || name.includes("linkedin") || name.includes("glassdoor");
+}
+
+function friendlyError(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
+    if (typeof parsed.detail === "string") {
+      return parsed.detail;
+    }
+    const first = parsed.detail?.[0]?.msg;
+    if (first) {
+      return first;
+    }
+  } catch {
+    // Keep original message below.
+  }
+  return error.message || fallback;
 }

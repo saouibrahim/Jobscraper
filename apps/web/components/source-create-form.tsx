@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 
 import { createScrapeRun, createSource, type SourceCreatePayload } from "@/lib/client-api";
 
-export function SourceCreateForm() {
+export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -35,15 +35,16 @@ export function SourceCreateForm() {
         setStatus("Source created. Open it from Sources or start a scrape when you are ready.");
       }
       event.currentTarget.reset();
+      onComplete?.();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Unable to create source");
+      setStatus(friendlyError(error, "Unable to create source."));
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="mb-5 grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft lg:grid-cols-[1fr_140px_1fr_120px_auto] lg:items-end">
+    <form id="add-source" onSubmit={submit} className="mb-5 grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft lg:grid-cols-[1fr_140px_1fr_120px_auto] lg:items-end">
       <label className="grid gap-2 text-sm font-medium">
         Name
         <input name="name" required placeholder="Company career page" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
@@ -85,6 +86,25 @@ export function SourceCreateForm() {
       {status ? <p className="text-sm text-muted-foreground lg:col-span-5">{status}</p> : null}
     </form>
   );
+}
+
+function friendlyError(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(error.message) as { detail?: string | Array<{ msg?: string }> };
+    if (typeof parsed.detail === "string") {
+      return parsed.detail;
+    }
+    const first = parsed.detail?.[0]?.msg;
+    if (first) {
+      return first;
+    }
+  } catch {
+    // Keep original message below.
+  }
+  return error.message || fallback;
 }
 
 function splitList(value: string) {

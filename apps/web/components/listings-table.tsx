@@ -1,18 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, MapPin, MoreHorizontal } from "lucide-react";
+import { ArrowUpRight, Bookmark, CheckCircle2, MapPin, MoreHorizontal, X } from "lucide-react";
 
-import { createApplication } from "@/lib/client-api";
-import type { ApplicationStage, JobListing } from "@/lib/api";
+import { createApplication, createBookmark } from "@/lib/client-api";
+import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
 
 type ListingsTableProps = {
   listings: JobListing[];
+  onChanged?: () => void;
 };
 
 type FilterStage = "all" | "saved" | "applied" | "interview";
 
-const stageLabels: Record<ApplicationStage, string> = {
+const stageLabels: Record<JobListingStage, string> = {
+  new: "New",
   saved: "Saved",
   applied: "Applied",
   interview: "Interview",
@@ -26,36 +28,89 @@ const filters: Array<{ label: string; value: FilterStage }> = [
   { label: "Interview", value: "interview" }
 ];
 
-export function ListingsTable({ listings }: ListingsTableProps) {
+export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
+  const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
+  const [detailsListing, setDetailsListing] = useState<JobListing | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [busyJobId, setBusyJobId] = useState<string | null>(null);
+
+  const rows = useMemo(
+    () => listings.map((listing) => ({ ...listing, stage: stageOverrides[listing.id] ?? listing.stage })),
+    [listings, stageOverrides]
+  );
+
   const filteredListings = useMemo(
-    () => listings.filter((listing) => activeFilter === "all" || listing.stage === activeFilter),
-    [activeFilter, listings]
+    () => rows.filter((listing) => activeFilter === "all" || listing.stage === activeFilter),
+    [activeFilter, rows]
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: rows.length,
+      saved: rows.filter((listing) => listing.stage === "saved").length,
+      applied: rows.filter((listing) => listing.stage === "applied").length,
+      interview: rows.filter((listing) => listing.stage === "interview").length
+    }),
+    [rows]
   );
 
   function openListing(listing: JobListing) {
     setOpenedListing(listing);
+    setDetailsListing(listing);
     setStatus(null);
     window.open(listing.url, "_blank", "noopener,noreferrer");
   }
 
-  async function markApplied() {
-    if (!openedListing) {
+  async function saveListing(listing: JobListing) {
+    setBusyJobId(listing.id);
+    setStatus(null);
+    try {
+      await Promise.all([
+        createBookmark({ job_id: listing.id, notes: "Saved from the listing inbox." }),
+        createApplication({
+          job_id: listing.id,
+          stage: "wishlist",
+          notes: "Saved from the listing inbox."
+        })
+      ]);
+      updateListingStage(listing.id, "saved");
+      setStatus(`${listing.title} saved. It is now in your pipeline.`);
+      onChanged?.();
+    } catch (error) {
+      setStatus(friendlyError(error, "Could not save this job."));
+    } finally {
+      setBusyJobId(null);
+    }
+  }
+
+  async function markApplied(listing = openedListing) {
+    if (!listing) {
       return;
     }
+    setBusyJobId(listing.id);
+    setStatus(null);
     try {
       await createApplication({
-        job_id: openedListing.id,
+        job_id: listing.id,
         stage: "applied",
         notes: "Marked applied after opening the original job listing."
       });
-      setStatus(`${openedListing.title} moved to Applied. I will track follow-up status from the pipeline.`);
+      updateListingStage(listing.id, "applied");
+      setStatus(`${listing.title} moved to Applied. I will track follow-up status from the pipeline.`);
       setOpenedListing(null);
+      onChanged?.();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not mark this job as applied.");
+      setStatus(friendlyError(error, "Could not mark this job as applied."));
+    } finally {
+      setBusyJobId(null);
     }
+  }
+
+  function updateListingStage(jobId: string, stage: ApplicationStage) {
+    setStageOverrides((current) => ({ ...current, [jobId]: stage }));
+    setDetailsListing((current) => (current?.id === jobId ? { ...current, stage } : current));
   }
 
   return (
@@ -65,7 +120,7 @@ export function ListingsTable({ listings }: ListingsTableProps) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Listings</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Qualified listing inbox</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Showing {filteredListings.length} of {listings.length} listings.
+            Showing {filteredListings.length} of {rows.length} listings.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +135,7 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                   : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {filter.label}
+              {filter.label} {counts[filter.value]}
             </button>
           ))}
         </div>
@@ -98,8 +153,9 @@ export function ListingsTable({ listings }: ListingsTableProps) {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={markApplied}
-                className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                onClick={() => markApplied()}
+                disabled={busyJobId === openedListing.id}
+                className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
               >
                 Yes, applied
               </button>
@@ -111,6 +167,41 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                 Not yet
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {detailsListing ? (
+        <div className="border-b border-border bg-background/70 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">{detailsListing.title}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{detailsListing.company} / {detailsListing.location}</p>
+              <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">{detailsListing.description || "No description extracted yet."}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => saveListing(detailsListing)}
+                  disabled={busyJobId === detailsListing.id}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
+                >
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => markApplied(detailsListing)}
+                  disabled={busyJobId === detailsListing.id}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Mark applied
+                </button>
+              </div>
+            </div>
+            <button type="button" onClick={() => setDetailsListing(null)} className="h-8 w-8 shrink-0 rounded-lg border border-border" aria-label="Close details">
+              <X className="mx-auto h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       ) : null}
@@ -137,7 +228,14 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                 <td className="px-5 py-4">
                   <div className="flex items-start gap-3">
                     <button
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      type="button"
+                      onClick={() => saveListing(listing)}
+                      disabled={busyJobId === listing.id}
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition disabled:opacity-60 ${
+                        listing.stage === "saved"
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                      }`}
                       aria-label={`Save ${listing.title}`}
                     >
                       <Bookmark className="h-4 w-4" aria-hidden="true" />
@@ -174,7 +272,7 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                   </div>
                 </td>
                 <td className="px-5 py-4">
-                  <span className="rounded-full bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
                     {stageLabels[listing.stage]}
                   </span>
                 </td>
@@ -189,7 +287,12 @@ export function ListingsTable({ listings }: ListingsTableProps) {
                     >
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </button>
-                    <button className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={`More actions for ${listing.title}`}>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsListing(listing)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      aria-label={`More actions for ${listing.title}`}
+                    >
                       <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -204,4 +307,27 @@ export function ListingsTable({ listings }: ListingsTableProps) {
       </div>
     </section>
   );
+}
+
+function stageClass(stage: JobListingStage) {
+  const classes: Record<JobListingStage, string> = {
+    new: "bg-muted text-muted-foreground",
+    saved: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
+    applied: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    interview: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    offer: "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+  };
+  return classes[stage];
+}
+
+function friendlyError(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(error.message) as { detail?: string };
+    return parsed.detail ?? fallback;
+  } catch {
+    return error.message || fallback;
+  }
 }

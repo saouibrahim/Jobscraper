@@ -38,12 +38,14 @@ def _fetch_mode(source: SourceRead) -> str:
 def _policy_for_source(source: SourceRead) -> dict[str, Any]:
     source_type = _scraper_source_type(source)
     restricted = source_type in {"linkedin", "glassdoor"}
+    tags = {tag.lower().replace("_", "-") for tag in source.tags}
+    authorized = bool(tags & {"customer-authorized", "official-api", "partner-feed", "export"})
     return {
         "allowed": True,
         "access_type": "customer_authorized" if restricted else "public",
         "rate_limit_per_hour": max(1, min(60, 60 // max(1, source.cadence_minutes // 60))),
         "requires_admin_ack": restricted,
-        "admin_acknowledged": False,
+        "admin_acknowledged": authorized,
         "notes": (
             "Restricted source. Use official APIs, partner feeds, user-authorized exports, "
             "or explicit customer authorization before production scraping."
