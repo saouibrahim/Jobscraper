@@ -1,14 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { createScrapeRun, createSource, type SourceCreatePayload } from "@/lib/client-api";
+import { createScrapeRun, createSource, getProfile, getTenant, type SourceCreatePayload } from "@/lib/client-api";
+import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCheckingAccess, setIsCheckingAccess] = useState(true);
+  const [canAddSources, setCanAddSources] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    getProfile()
+      .then(async (profile) => {
+        const tenant = profile.permissions.includes("platform:admin")
+          ? null
+          : await getTenant(profile.tenant_id).catch(() => null);
+        if (mounted) {
+          setCanAddSources(canManageSources(profile, tenant));
+        }
+      })
+      .catch((error) => {
+        void reportSupportEvent({
+          type: "error",
+          title: "Source access check failed",
+          message: errorDetail(error),
+          severity: "medium"
+        });
+        if (mounted) {
+          setCanAddSources(false);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setIsCheckingAccess(false);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +91,23 @@ export function SourceCreateForm({ onComplete }: { onComplete?: () => void }) {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (isCheckingAccess) {
+    return (
+      <section className="mb-5 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground shadow-soft">
+        Checking source permissions...
+      </section>
+    );
+  }
+
+  if (!canAddSources) {
+    return (
+      <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
+        <p className="text-sm font-semibold">Source creation is gated</p>
+        <p className="mt-2 text-sm text-muted-foreground">{sourceManagementRequirement()}</p>
+      </section>
+    );
   }
 
   return (

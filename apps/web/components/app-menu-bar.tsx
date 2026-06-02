@@ -16,6 +16,9 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+
+import { LoadingOverlay } from "@/components/loading-overlay";
 
 const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -112,22 +115,37 @@ function LogoutButton() {
 
 function ClerkLogoutButton() {
   const { signOut } = useClerk();
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   async function logout() {
+    setIsSigningOut(true);
     window.localStorage.removeItem("jobscraper.session");
     await signOut({ redirectUrl: "/" });
   }
 
-  return <LogoutControl onClick={logout} />;
+  return (
+    <>
+      {isSigningOut ? <LoadingOverlay message="Signing you out" /> : null}
+      <LogoutControl onClick={logout} />
+    </>
+  );
 }
 
 function LocalLogoutButton() {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
   function logout() {
+    setIsSigningOut(true);
     window.localStorage.removeItem("jobscraper.session");
     window.location.assign("/login");
   }
 
-  return <LogoutControl onClick={logout} />;
+  return (
+    <>
+      {isSigningOut ? <LoadingOverlay message="Signing you out" /> : null}
+      <LogoutControl onClick={logout} />
+    </>
+  );
 }
 
 function LogoutControl({ onClick }: { onClick: () => void | Promise<void> }) {

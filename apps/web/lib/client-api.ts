@@ -4,6 +4,7 @@ import {
   type ApiAnalytics,
   type ApiJob,
   type ApiKanban,
+  type ApiResume,
   type ApiSource,
   type DashboardResult
 } from "@/lib/api";
@@ -229,6 +230,10 @@ export async function updateProfile(payload: Partial<UserProfile>) {
   return apiPatch<UserProfile>("/v1/profile", payload);
 }
 
+export async function deleteAccountData() {
+  return apiDelete("/v1/profile/account");
+}
+
 export async function getPreferences() {
   return apiGet<JobSearchPreferences>("/v1/profile/preferences");
 }
@@ -239,6 +244,14 @@ export async function updatePreferences(payload: Partial<JobSearchPreferences>) 
 
 export async function listResumes() {
   return apiGet<ResumeRecord[]>("/v1/resumes");
+}
+
+export async function updateResume(resumeId: string, payload: Partial<Pick<ResumeRecord, "label" | "is_default">>) {
+  return apiPatch<ResumeRecord>(`/v1/resumes/${resumeId}`, payload);
+}
+
+export async function deleteResume(resumeId: string) {
+  return apiDelete(`/v1/resumes/${resumeId}`);
 }
 
 export async function createSource(payload: SourceCreatePayload) {
@@ -255,15 +268,16 @@ export async function createScrapeRun(payload: { source_id: string; limit?: numb
 
 export async function getDashboardClientData(): Promise<DashboardResult> {
   try {
-    const [sources, jobs, kanban, analytics] = await Promise.all([
+    const [sources, jobs, kanban, analytics, resumes] = await Promise.all([
       apiGet<ApiSource[]>("/v1/sources"),
       apiGet<ApiJob[]>("/v1/jobs"),
       apiGet<ApiKanban>("/v1/applications/kanban"),
-      apiGet<ApiAnalytics>("/v1/analytics/overview")
+      apiGet<ApiAnalytics>("/v1/analytics/overview"),
+      apiGet<ApiResume[]>("/v1/resumes")
     ]);
 
     return {
-      data: composeDashboardData(sources, jobs, kanban, analytics),
+      data: composeDashboardData(sources, jobs, kanban, analytics, resumes),
       mode: "api",
       apiUrl: browserApiUrl
     };
@@ -384,6 +398,22 @@ async function apiPut<T>(path: string, body: unknown): Promise<T> {
     method: "PUT",
     body: JSON.stringify(body)
   });
+}
+
+async function apiDelete(path: string): Promise<void> {
+  const authHeaders = await getAuthHeaders();
+  const response = await fetch(`${browserApiUrl}${path}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      ...authHeaders
+    }
+  });
+
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(body || `API request failed with ${response.status}`);
+  }
 }
 
 async function apiFormPost<T>(path: string, body: FormData): Promise<T> {

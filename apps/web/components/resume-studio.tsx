@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FileText, Sparkles, Upload } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, Sparkles, Trash2, Upload } from "lucide-react";
 
 import {
   analyzeResume,
+  deleteResume,
   listResumes,
+  updateResume,
   uploadAndAnalyzeResume,
   type ResumeAnalysis,
   type ResumeRecord
@@ -19,12 +21,19 @@ export function ResumeStudio() {
   const [status, setStatus] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<"info" | "success" | "error">("info");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMutatingResume, setIsMutatingResume] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [text, setText] = useState("");
 
   useEffect(() => {
     listResumes()
-      .then(setResumes)
+      .then((items) => {
+        setResumes(items);
+        const selected = chooseInitialResume(items);
+        setSelectedResumeId(selected?.id ?? null);
+        setAnalysis(selected?.analysis ?? null);
+      })
       .catch((error) => {
         void reportSupportEvent({
           type: "error",
@@ -77,7 +86,13 @@ export function ResumeStudio() {
             is_default: true
           });
       setAnalysis(response.analysis);
-      setResumes((current) => [response.resume, ...current.filter((resume) => resume.id !== response.resume.id)]);
+      setSelectedResumeId(response.resume.id);
+      setResumes((current) => [
+        response.resume,
+        ...current
+          .filter((resume) => resume.id !== response.resume.id)
+          .map((resume) => ({ ...resume, is_default: false }))
+      ]);
       setStatusKind("success");
       setStatus(providerMessage(response.analysis));
     } catch (error) {
@@ -99,6 +114,77 @@ export function ResumeStudio() {
       setIsSubmitting(false);
     }
   }
+
+  function selectResume(resume: ResumeRecord) {
+    setSelectedResumeId(resume.id);
+    setAnalysis(resume.analysis ?? null);
+    setStatusKind("info");
+    setStatus(resume.analysis ? `Showing saved analysis for ${resume.label}.` : `${resume.label} is saved but has no analysis yet.`);
+  }
+
+  async function setResumeForScraping(resume: ResumeRecord) {
+    setIsMutatingResume(true);
+    setStatus(null);
+    setStatusKind("info");
+    try {
+      const updated = await updateResume(resume.id, { is_default: true });
+      setResumes((current) =>
+        current.map((item) =>
+          item.id === updated.id ? updated : { ...item, is_default: false }
+        )
+      );
+      setSelectedResumeId(updated.id);
+      setAnalysis(updated.analysis ?? null);
+      setStatusKind("success");
+      setStatus(`${updated.label} will now be used for scraping recommendations and listing compatibility.`);
+    } catch (error) {
+      void reportSupportEvent({
+        type: "error",
+        title: "Default CV update failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { resumeId: resume.id }
+      });
+      setStatusKind("error");
+      setStatus(customerSafeErrorMessage);
+    } finally {
+      setIsMutatingResume(false);
+    }
+  }
+
+  async function removeResume(resume: ResumeRecord) {
+    if (!window.confirm(`Delete ${resume.label}? This removes the saved CV record and its analysis.`)) {
+      return;
+    }
+
+    setIsMutatingResume(true);
+    setStatus(null);
+    setStatusKind("info");
+    try {
+      await deleteResume(resume.id);
+      const nextResumes = await listResumes();
+      const selected = selectedResumeId === resume.id ? chooseInitialResume(nextResumes) : nextResumes.find((item) => item.id === selectedResumeId);
+      setResumes(nextResumes);
+      setSelectedResumeId(selected?.id ?? null);
+      setAnalysis(selected?.analysis ?? null);
+      setStatusKind("success");
+      setStatus("Saved CV deleted.");
+    } catch (error) {
+      void reportSupportEvent({
+        type: "error",
+        title: "CV deletion failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { resumeId: resume.id }
+      });
+      setStatusKind("error");
+      setStatus(customerSafeErrorMessage);
+    } finally {
+      setIsMutatingResume(false);
+    }
+  }
+
+  const selectedResume = resumes.find((resume) => resume.id === selectedResumeId) ?? null;
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_0.85fr]">
@@ -162,6 +248,29 @@ export function ResumeStudio() {
 
         {analysis ? (
           <div className="mt-4 grid gap-4">
+            {selectedResume ? (
+              <div className="rounded-lg border border-border bg-background/70 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{selectedResume.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {selectedResume.is_default ? "Used for scraping and listing compatibility" : "Saved CV analysis"}
+                    </p>
+                  </div>
+                  {!selectedResume.is_default ? (
+                    <button
+                      type="button"
+                      onClick={() => setResumeForScraping(selectedResume)}
+                      disabled={isMutatingResume}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Use for scraping
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             <div className="rounded-lg border border-border bg-background/70 p-3 text-sm">
               <p className="font-semibold">AI provider</p>
               <p className="mt-1 text-muted-foreground">
@@ -186,18 +295,74 @@ export function ResumeStudio() {
             </Link>
           </div>
         ) : (
-          <p className="mt-4 text-sm text-muted-foreground">Upload or paste your CV text to generate an analysis.</p>
+          <p className="mt-4 text-sm text-muted-foreground">
+            {selectedResume ? "This saved CV does not have an analysis yet. Upload or paste it again to analyze with the configured AI provider." : "Upload or paste your CV text to generate an analysis."}
+          </p>
         )}
 
         <div className="mt-6 border-t border-border pt-4">
-          <p className="text-sm font-semibold">Saved CVs</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">Saved CVs</p>
+            {selectedResume ? (
+              <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                Selected: {selectedResume.label}
+              </span>
+            ) : null}
+          </div>
           <div className="mt-3 space-y-2">
-            {resumes.map((resume) => (
-              <div key={resume.id} className="rounded-lg border border-border bg-background/70 p-3 text-sm">
-                <p className="font-semibold">{resume.label}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{resume.file_name}</p>
-              </div>
-            ))}
+            {resumes.map((resume) => {
+              const isSelected = resume.id === selectedResumeId;
+              return (
+                <div
+                  key={resume.id}
+                  className={`rounded-lg border p-3 text-sm transition ${
+                    isSelected ? "border-primary bg-primary/10" : "border-border bg-background/70"
+                  }`}
+                >
+                  <button type="button" onClick={() => selectResume(resume)} className="w-full text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">{resume.label}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{resume.file_name}</p>
+                      </div>
+                      {resume.is_default ? (
+                        <span className="rounded-full bg-primary/15 px-2 py-1 text-[11px] font-semibold text-primary">
+                          Default
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {resume.analysis ? `Saved score: ${resume.analysis.overall_score}/100` : "No analysis saved yet"}
+                    </p>
+                  </button>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setResumeForScraping(resume)}
+                      disabled={resume.is_default || isMutatingResume}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-55"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Use for scraping
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeResume(resume)}
+                      disabled={isMutatingResume}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/10 disabled:opacity-55 dark:text-rose-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {resumes.length === 0 ? (
+              <p className="rounded-lg border border-border bg-background/70 p-3 text-sm text-muted-foreground">
+                No saved CVs yet.
+              </p>
+            ) : null}
           </div>
         </div>
       </section>
@@ -207,6 +372,10 @@ export function ResumeStudio() {
 
 function isPlainTextFile(file: File) {
   return file.type.startsWith("text/") || /\.(txt|md|csv)$/i.test(file.name);
+}
+
+function chooseInitialResume(resumes: ResumeRecord[]) {
+  return resumes.find((resume) => resume.is_default) ?? resumes[0] ?? null;
 }
 
 function providerMessage(analysis: ResumeAnalysis) {

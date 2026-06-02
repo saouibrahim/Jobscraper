@@ -264,6 +264,54 @@ class InMemoryRepository:
                 self.preferences = updated
             return updated
 
+    def delete_current_account(self) -> None:
+        user_id = _current_user_id.get()
+        tenant_id = _current_tenant_id.get()
+        with self._lock:
+            self.sources = {
+                item_id: item
+                for item_id, item in self.sources.items()
+                if item.tenant_id != tenant_id
+            }
+            self.scrape_runs = {
+                item_id: item
+                for item_id, item in self.scrape_runs.items()
+                if item.tenant_id != tenant_id
+            }
+            self.jobs = {
+                item_id: item
+                for item_id, item in self.jobs.items()
+                if item.tenant_id != tenant_id
+            }
+            self.bookmarks = {
+                item_id: item
+                for item_id, item in self.bookmarks.items()
+                if item.tenant_id != tenant_id
+            }
+            self.saved_searches = {
+                item_id: item
+                for item_id, item in self.saved_searches.items()
+                if item.tenant_id != tenant_id
+            }
+            self.applications = {
+                item_id: item
+                for item_id, item in self.applications.items()
+                if item.tenant_id != tenant_id
+            }
+            self.resumes = {
+                item_id: item
+                for item_id, item in self.resumes.items()
+                if item.tenant_id != tenant_id
+            }
+            self.tenants.pop(tenant_id, None)
+            self.profiles.pop(user_id, None)
+            self.preferences_by_user.pop(user_id, None)
+            self.demo_sessions = {
+                token: session_user_id
+                for token, session_user_id in self.demo_sessions.items()
+                if session_user_id != user_id
+            }
+
     def list_tenants(self) -> list[TenantRead]:
         with self._lock:
             return list(self.tenants.values())
@@ -928,12 +976,46 @@ class InMemoryRepository:
     ) -> ResumeMetadataRead:
         with self._lock:
             resume = self.get_resume(resume_id)
+            if resume.tenant_id != _current_tenant_id.get():
+                raise NotFoundError("resume", resume_id)
             updates = _model_updates(payload)
             if updates.get("is_default"):
                 self._clear_default_resumes(resume.tenant_id)
             updated = _copy_model(resume, update={**updates, "updated_at": _now()})
             self.resumes[resume_id] = updated
             return updated
+
+    def delete_resume(self, resume_id: str) -> None:
+        with self._lock:
+            resume = self.get_resume(resume_id)
+            if resume.tenant_id != _current_tenant_id.get():
+                raise NotFoundError("resume", resume_id)
+            was_default = resume.is_default
+            del self.resumes[resume_id]
+
+            for application_id, application in list(self.applications.items()):
+                if application.resume_id == resume_id:
+                    self.applications[application_id] = _copy_model(
+                        application,
+                        update={"resume_id": None, "updated_at": _now()},
+                    )
+
+            if was_default:
+                remaining = sorted(
+                    [
+                        item
+                        for item in self.resumes.values()
+                        if item.tenant_id == resume.tenant_id
+                    ],
+                    key=lambda item: item.updated_at,
+                    reverse=True,
+                )
+                if remaining:
+                    replacement = remaining[0]
+                    self.resumes[replacement.id] = _copy_model(
+                        replacement,
+                        update={"is_default": True, "updated_at": _now()},
+                    )
 
     def analyze_resume(
         self,
@@ -942,6 +1024,8 @@ class InMemoryRepository:
     ) -> ResumeAnalyzeResponse:
         if payload.resume_id:
             resume = self.get_resume(payload.resume_id)
+            if resume.tenant_id != _current_tenant_id.get():
+                raise NotFoundError("resume", payload.resume_id)
             updates = {
                 "label": payload.label,
                 "file_name": payload.file_name,

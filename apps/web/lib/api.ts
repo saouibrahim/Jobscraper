@@ -122,6 +122,21 @@ export type ApiAnalytics = {
   applications_by_stage: Record<string, number>;
 };
 
+export type ApiResume = {
+  id: string;
+  label: string;
+  file_name: string;
+  is_default: boolean;
+  extracted_text?: string | null;
+  analysis?: {
+    summary?: string;
+    skills: string[];
+    seniority?: string | null;
+    target_titles: string[];
+    recommended_searches?: string[];
+  } | null;
+};
+
 export const emptyDashboardData: DashboardData = {
   sources: [],
   listings: [],
@@ -193,11 +208,13 @@ export function composeDashboardData(
   sources: ApiSource[],
   jobs: ApiJob[],
   kanban: ApiKanban,
-  analytics: ApiAnalytics
+  analytics: ApiAnalytics,
+  resumes: ApiResume[] = []
 ): DashboardData {
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
   const jobsById = new Map(jobs.map((job) => [job.id, job]));
   const stageByJobId = new Map<string, ApplicationStage>();
+  const selectedResume = selectResumeForMatching(resumes);
   const applications = kanban.columns.flatMap((column) =>
     column.applications.map((application) => {
       const job = jobsById.get(application.job_id);
@@ -238,7 +255,7 @@ export function composeDashboardData(
       description: job.description,
       salary: formatSalary(job),
       postedAt: relativeDate(job.posted_at ?? job.discovered_at),
-      matchScore: Math.round((job.ai_score ?? 0.82) * 100),
+      matchScore: scoreJobCompatibility(job, selectedResume),
       stage: stageByJobId.get(job.id) ?? "new",
       remote: job.remote,
       tags: job.tags
@@ -254,6 +271,69 @@ export function composeDashboardData(
       trend: buildTrend(analytics)
     }
   };
+}
+
+function selectResumeForMatching(resumes: ApiResume[]): ApiResume | null {
+  return (
+    resumes.find((resume) => resume.is_default && resume.analysis) ??
+    resumes.find((resume) => resume.analysis) ??
+    resumes.find((resume) => resume.is_default) ??
+    resumes[0] ??
+    null
+  );
+}
+
+function scoreJobCompatibility(job: ApiJob, resume: ApiResume | null): number {
+  if (!resume?.analysis) {
+    return Math.round((job.ai_score ?? 0) * 100);
+  }
+
+  const jobText = normalizeText(
+    [job.title, job.company, job.location, job.description, job.tags.join(" ")].join(" ")
+  );
+  const jobKeywords = keywordSet(jobText);
+  const resumeKeywords = keywordSet(`${resume.extracted_text ?? ""} ${resume.analysis.summary ?? ""}`);
+  const skills = resume.analysis.skills.filter(Boolean);
+  const targetTitles = resume.analysis.target_titles.filter(Boolean);
+
+  const skillHits = skills.filter((skill) => containsPhrase(jobText, jobKeywords, skill)).length;
+  const titleHits = targetTitles.filter((title) => containsPhrase(jobText, jobKeywords, title)).length;
+  const resumeKeywordHits = [...resumeKeywords].filter((keyword) => jobKeywords.has(keyword)).slice(0, 12).length;
+  const skillCoverage = skills.length ? skillHits / skills.length : 0;
+  const titleCoverage = targetTitles.length ? titleHits / Math.min(targetTitles.length, 3) : 0;
+  const keywordCoverage = resumeKeywords.size ? resumeKeywordHits / Math.min(resumeKeywords.size, 24) : 0;
+  const apiScore = job.ai_score ? job.ai_score * 8 : 0;
+  const score = 24 + skillCoverage * 44 + titleCoverage * 18 + keywordCoverage * 14 + apiScore;
+
+  return Math.max(15, Math.min(98, Math.round(score)));
+}
+
+function containsPhrase(text: string, keywords: Set<string>, phrase: string): boolean {
+  const normalized = normalizeText(phrase);
+  if (!normalized) {
+    return false;
+  }
+  if (text.includes(normalized)) {
+    return true;
+  }
+  const phraseTokens = normalized.split(" ").filter((token) => token.length >= 3);
+  return phraseTokens.length > 0 && phraseTokens.every((token) => keywords.has(token));
+}
+
+function keywordSet(text: string): Set<string> {
+  return new Set(
+    normalizeText(text)
+      .split(" ")
+      .filter((token) => token.length >= 3)
+  );
+}
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9+#.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function mapSourceType(type: ApiSource["type"]): JobSource["sourceType"] {

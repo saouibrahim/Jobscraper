@@ -1,4 +1,5 @@
 import { AIProviderSettingsPanel } from "@/components/ai-provider-settings";
+import { AccountSettingsPanel } from "@/components/account-settings";
 import { AppFrame } from "@/components/app-frame";
 import { BillingSettingsPanel } from "@/components/billing-settings";
 import { DeploymentReadinessPanel } from "@/components/deployment-readiness";
@@ -7,6 +8,7 @@ export default function SettingsPage() {
   return (
     <AppFrame title="Settings" eyebrow="Workspace configuration">
       <div className="grid gap-4">
+        <AccountSettingsPanel />
         <DeploymentReadinessPanel />
         <BillingSettingsPanel />
         <AIProviderSettingsPanel />

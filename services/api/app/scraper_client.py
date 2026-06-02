@@ -76,7 +76,7 @@ def _request_for_source(source: SourceRead, limit: int) -> dict[str, Any]:
 async def run_scrape_source(source: SourceRead, limit: int = 25) -> dict[str, Any]:
     url = settings.scraper_url.rstrip("/")
     payload = _request_for_source(source, limit)
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with httpx.AsyncClient(timeout=90) as client:
         response = await client.post(f"{url}/scrape/runs", json=payload)
 
     if response.status_code >= 400:

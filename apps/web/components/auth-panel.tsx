@@ -2,10 +2,13 @@
 
 import { SignIn, SignUp } from "@clerk/nextjs";
 import { Github, LockKeyhole, Mail } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { LoginForm } from "@/components/login-form";
 
 export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
   const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const redirectProps = {
     fallbackRedirectUrl: "/app",
@@ -13,9 +16,21 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
     oauthFlow: "redirect" as const
   };
 
+  function showAuthLoading(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest("button,a")) {
+      return;
+    }
+    setIsAuthLoading(true);
+    window.setTimeout(() => setIsAuthLoading(false), 9000);
+  }
+
   if (hasClerk) {
     return (
-      <div className="flex justify-center">
+      <div className="flex justify-center" onClickCapture={showAuthLoading}>
+        {isAuthLoading ? (
+          <LoadingOverlay message={mode === "sign-in" ? "Signing you in" : "Creating your account"} />
+        ) : null}
         {mode === "sign-in" ? (
           <SignIn routing="hash" signUpUrl="/signup" signUpForceRedirectUrl="/app" signUpFallbackRedirectUrl="/app" {...redirectProps} />
         ) : (

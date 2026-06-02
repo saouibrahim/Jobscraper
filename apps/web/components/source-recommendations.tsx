@@ -6,9 +6,12 @@ import { Check, Play, Sparkles } from "lucide-react";
 import {
   createScrapeRun,
   createSource,
+  getProfile,
   getSourceRecommendations,
+  getTenant,
   type SourceRecommendation
 } from "@/lib/client-api";
+import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 const FREE_SOURCE_LIMIT = 4;
@@ -17,11 +20,17 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
   const [recommendations, setRecommendations] = useState<SourceRecommendation[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCheckingAccess, setIsCheckingAccess] = useState(true);
+  const [canAddSources, setCanAddSources] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
 
   useEffect(() => {
+    let mounted = true;
     getSourceRecommendations()
       .then((items) => {
+        if (!mounted) {
+          return;
+        }
         setRecommendations(items);
         setSelected(
           items
@@ -40,6 +49,36 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
         setRecommendations([]);
         setStatus({ type: "error", message: customerSafeErrorMessage });
       });
+
+    getProfile()
+      .then(async (profile) => {
+        const tenant = profile.permissions.includes("platform:admin")
+          ? null
+          : await getTenant(profile.tenant_id).catch(() => null);
+        if (mounted) {
+          setCanAddSources(canManageSources(profile, tenant));
+        }
+      })
+      .catch((error) => {
+        void reportSupportEvent({
+          type: "error",
+          title: "Recommended source access check failed",
+          message: errorDetail(error),
+          severity: "medium"
+        });
+        if (mounted) {
+          setCanAddSources(false);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setIsCheckingAccess(false);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const selectedItems = useMemo(
@@ -62,6 +101,11 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
   }
 
   async function activateSelected() {
+    if (!canAddSources) {
+      setStatus({ type: "info", message: sourceManagementRequirement() });
+      return;
+    }
+
     setIsSubmitting(true);
     setStatus(null);
     try {
@@ -143,13 +187,19 @@ export function SourceRecommendations({ onComplete }: { onComplete?: () => void 
         <button
           type="button"
           onClick={activateSelected}
-          disabled={isSubmitting || selectedItems.length === 0}
+          disabled={isSubmitting || isCheckingAccess || !canAddSources || selectedItems.length === 0}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
           <Play className="h-4 w-4" aria-hidden="true" />
-          {isSubmitting ? "Starting..." : "Start scraping"}
+          {isSubmitting ? "Starting..." : canAddSources ? "Start scraping" : "Pro required"}
         </button>
       </div>
+
+      {!isCheckingAccess && !canAddSources ? (
+        <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+          {sourceManagementRequirement()}
+        </p>
+      ) : null}
 
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {recommendations.map((item) => {

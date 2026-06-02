@@ -40,19 +40,28 @@ class ScraplingJobRunner:
     def _select_listing_cards(self, page: Any, source: SourceConfig) -> Iterable[Any]:
         selectors = [
             source.listing_selector,
+            "[data-qa='opening']",
+            "[data-testid*='posting']",
             "[data-job-id]",
             "[data-job]",
             "[data-testid*='job']",
             "[class*='job-card']",
             "[class*='job_card']",
             "[class*='jobCard']",
+            "[class*='posting']",
+            "[class*='position']",
             ".job",
             ".job-card",
+            ".opening",
+            ".posting",
             ".jobsearch-ResultsList > li",
             ".ais-Hits-item",
             "[class*='vacancy']",
             "[class*='opening']",
             "[class*='career']",
+            "a[href*='/jobs/']",
+            "a[href*='/careers/']",
+            "a[href*='/positions/']",
             "article",
             "li",
         ]
@@ -62,7 +71,12 @@ class ScraplingJobRunner:
                 continue
             matches = page.css(selector)
             if matches:
-                return matches
+                items = list(matches)
+                job_like = [item for item in items if self._looks_like_job_card(item)]
+                if job_like:
+                    return job_like
+                if selector not in {"article", "li"}:
+                    return items
         return []
 
     def _extract_card(self, card: Any, source: SourceConfig) -> RawJobListing:
@@ -73,7 +87,7 @@ class ScraplingJobRunner:
             "[data-company]",
             "[class*='company']",
             ".company",
-        )
+        ) or source.metadata.get("source_name")
         location = self._first_text(
             card,
             source.location_selector,
@@ -102,6 +116,28 @@ class ScraplingJobRunner:
             apply_url=apply_url,
             raw={"extractor": "generic_card"},
         )
+
+    def _looks_like_job_card(self, node: Any) -> bool:
+        title = self._first_text(node, "h1", "h2", "h3", "a")
+        href = self._first_text(node, "a::attr(href)")
+        text = f"{title or ''} {href or ''}".lower()
+        if not text.strip():
+            return False
+        markers = [
+            "job",
+            "career",
+            "opening",
+            "position",
+            "role",
+            "vacanc",
+            "greenhouse",
+            "lever",
+            "workable",
+            "ashby",
+            "boards",
+            "apply",
+        ]
+        return any(marker in text for marker in markers)
 
     def _first_text(self, node: Any, *selectors: str | None) -> str | None:
         for selector in selectors:

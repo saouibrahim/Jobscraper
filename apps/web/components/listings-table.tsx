@@ -231,7 +231,7 @@ export function ListingsTable({ listings, onChanged }: ListingsTableProps) {
               <th className="px-5 py-3 font-semibold">Location</th>
               <th className="px-5 py-3 font-semibold">Source</th>
               <th className="px-5 py-3 font-semibold">Salary</th>
-              <th className="px-5 py-3 font-semibold">Match</th>
+              <th className="px-5 py-3 font-semibold">CV fit</th>
               <th className="px-5 py-3 font-semibold">Stage</th>
               <th className="px-5 py-3 font-semibold">Posted</th>
               <th className="px-5 py-3 text-right font-semibold">Actions</th>

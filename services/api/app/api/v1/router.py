@@ -92,6 +92,23 @@ def _require_platform_admin(
     )
 
 
+def _require_source_management(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> UserProfile:
+    user = repo.get_me()
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+        return user
+
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    if "sources:write" in user.permissions and str(tenant.plan) in {"growth", "scale"}:
+        return user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Adding job sources is available on Pro plans or for platform admins.",
+    )
+
+
 @router.get("/me", response_model=UserProfile, tags=["me"])
 def get_me(repo: InMemoryRepository = Depends(get_repository)) -> UserProfile:
     return repo.get_me()
@@ -114,6 +131,16 @@ def update_profile(
     payload: UserProfileUpdate, repo: InMemoryRepository = Depends(get_repository)
 ) -> UserProfile:
     return repo.update_profile(payload)
+
+
+@router.delete(
+    "/profile/account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["profile"],
+)
+def delete_account(repo: InMemoryRepository = Depends(get_repository)) -> Response:
+    repo.delete_current_account()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(
@@ -287,6 +314,7 @@ def list_sources(
 def create_source(
     payload: SourceCreate,
     tenant_id: str | None = None,
+    _: UserProfile = Depends(_require_source_management),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
     return repo.create_source(payload, tenant_id=tenant_id)
@@ -629,6 +657,18 @@ def update_resume_metadata(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeMetadataRead:
     return _or_404(lambda: repo.update_resume(resume_id, payload))
+
+
+@router.delete(
+    "/resumes/{resume_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["resumes"],
+)
+def delete_resume_metadata(
+    resume_id: str, repo: InMemoryRepository = Depends(get_repository)
+) -> Response:
+    _or_404(lambda: repo.delete_resume(resume_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

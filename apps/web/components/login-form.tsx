@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { createDemoSession, saveSession } from "@/lib/client-api";
 
 export function LoginForm() {
@@ -29,35 +30,38 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-xl rounded-lg border border-border bg-card p-5 shadow-soft">
-      <div className="grid gap-4">
-        <label className="grid gap-2 text-sm font-medium">
-          Name
-          <input
-            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-          />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Email
-          <input
-            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </label>
-      </div>
-      <button
-        className="mt-5 h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? "Creating session..." : "Continue"}
-      </button>
-      {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
-    </form>
+    <>
+      {isSubmitting ? <LoadingOverlay message="Signing you in" /> : null}
+      <form onSubmit={submit} className="mx-auto max-w-xl rounded-lg border border-border bg-card p-5 shadow-soft">
+        <div className="grid gap-4">
+          <label className="grid gap-2 text-sm font-medium">
+            Name
+            <input
+              className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+            />
+          </label>
+          <label className="grid gap-2 text-sm font-medium">
+            Email
+            <input
+              className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+        </div>
+        <button
+          className="mt-5 h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Creating session..." : "Continue"}
+        </button>
+        {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
+      </form>
+    </>
   );
 }
