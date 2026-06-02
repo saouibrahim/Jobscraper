@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   FileSearch,
   KanbanSquare,
+  MapPin,
   Radar,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  Target
 } from "lucide-react";
 import Link from "next/link";
 
@@ -50,7 +52,8 @@ export default function Home() {
       <SiteHeader />
 
       <section className="relative min-h-[82svh] overflow-hidden border-b border-border bg-background">
-        <div className="absolute inset-0 opacity-70" aria-hidden="true">
+        <HeroCrawlerScene />
+        <div className="hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-12 w-[1120px] max-w-[92vw] -translate-x-1/2 rounded-lg border border-border bg-card shadow-panel">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div className="flex items-center gap-3">
@@ -206,5 +209,69 @@ export default function Home() {
 
       <SiteFooter />
     </main>
+  );
+}
+
+function HeroCrawlerScene() {
+  const jobCards = [
+    { title: "Product Engineer", source: "Company careers", score: "96%", className: "crawler-job-card crawler-job-card-a" },
+    { title: "Backend Developer", source: "Welcome to the Jungle", score: "91%", className: "crawler-job-card crawler-job-card-b" },
+    { title: "Data Analyst", source: "France Travail", score: "84%", className: "crawler-job-card crawler-job-card-c" }
+  ];
+
+  return (
+    <div className="hero-crawler-scene" aria-hidden="true">
+      <div className="crawler-grid" />
+      <div className="crawler-radar crawler-radar-a" />
+      <div className="crawler-radar crawler-radar-b" />
+      <div className="crawler-thread crawler-thread-a" />
+      <div className="crawler-thread crawler-thread-b" />
+
+      <div className="crawler-suitcase">
+        <div className="crawler-suitcase-handle" />
+        <div className="crawler-suitcase-lock">
+          <BriefcaseBusiness className="h-5 w-5" />
+        </div>
+        <div className="crawler-suitcase-lines">
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+
+      <div className="crawler-spider">
+        <span className="crawler-leg leg-1" />
+        <span className="crawler-leg leg-2" />
+        <span className="crawler-leg leg-3" />
+        <span className="crawler-leg leg-4" />
+        <span className="crawler-leg leg-5" />
+        <span className="crawler-leg leg-6" />
+        <span className="crawler-eye eye-1" />
+        <span className="crawler-eye eye-2" />
+      </div>
+
+      {jobCards.map((card) => (
+        <div key={card.title} className={card.className}>
+          <div>
+            <p>{card.title}</p>
+            <span>{card.source}</span>
+          </div>
+          <strong>{card.score}</strong>
+        </div>
+      ))}
+
+      <div className="crawler-signal signal-a">
+        <FileSearch className="h-4 w-4" />
+        CV score 87
+      </div>
+      <div className="crawler-signal signal-b">
+        <MapPin className="h-4 w-4" />
+        Paris + Remote
+      </div>
+      <div className="crawler-signal signal-c">
+        <Target className="h-4 w-4" />
+        17 strong fits
+      </div>
+    </div>
   );
 }
