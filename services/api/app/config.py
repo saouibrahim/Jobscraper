@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     state_database_url: str | None = None
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
-    cors_origins: list[str] = [
+    cors_origins: str | list[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
         "http://localhost:5173",

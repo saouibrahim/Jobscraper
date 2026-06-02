@@ -25,6 +25,13 @@ class ActiveAISettings:
     custom_base_url: str | None
 
 
+def _normalize_provider(value: str) -> AIProvider:
+    try:
+        return AIProvider(value.lower())
+    except ValueError:
+        return AIProvider.local
+
+
 _lock = RLock()
 _current_provider = _normalize_provider(settings.ai_provider)
 _updated_at = datetime.now(timezone.utc)
@@ -85,10 +92,3 @@ def update_ai_settings(payload: AIProviderSettingsUpdate) -> AIProviderSettingsR
 
         _updated_at = datetime.now(timezone.utc)
         return get_public_ai_settings()
-
-
-def _normalize_provider(value: str) -> AIProvider:
-    try:
-        return AIProvider(value.lower())
-    except ValueError:
-        return AIProvider.local
