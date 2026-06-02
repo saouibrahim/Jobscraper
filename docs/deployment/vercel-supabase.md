@@ -89,6 +89,10 @@ NEXT_PUBLIC_CLERK_SIGN_IN_URL=/login
 NEXT_PUBLIC_CLERK_SIGN_UP_URL=/signup
 NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/app
 NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/app
+NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL=/app
+NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL=/app
+NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/app
+NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/app
 ```
 
 Do not put backend-only secrets like `CLERK_SECRET_KEY`, `OPENAI_API_KEY`, or database passwords in the Vercel frontend project unless the backend also runs there. In this architecture, those secrets belong on the API/AI service host.

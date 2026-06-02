@@ -7,14 +7,19 @@ import { LoginForm } from "@/components/login-form";
 
 export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
   const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  const redirectProps = {
+    fallbackRedirectUrl: "/app",
+    forceRedirectUrl: "/app",
+    oauthFlow: "redirect" as const
+  };
 
   if (hasClerk) {
     return (
       <div className="flex justify-center">
         {mode === "sign-in" ? (
-          <SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl="/app" />
+          <SignIn routing="hash" signUpUrl="/signup" signUpForceRedirectUrl="/app" signUpFallbackRedirectUrl="/app" {...redirectProps} />
         ) : (
-          <SignUp routing="hash" signInUrl="/login" forceRedirectUrl="/app" />
+          <SignUp routing="hash" signInUrl="/login" signInForceRedirectUrl="/app" signInFallbackRedirectUrl="/app" {...redirectProps} />
         )}
       </div>
     );
