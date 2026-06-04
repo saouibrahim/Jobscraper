@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from app.ai_client import (
     analyze_resume_with_ai_service,
@@ -17,7 +17,7 @@ from app.billing import (
     stripe_billing_ready,
 )
 from app.config import settings
-from app.dependencies import get_repository
+from app.dependencies import get_repository, persist_repository_state
 from app.models import (
     AIScoreRead,
     AIScoreRequest,
@@ -41,6 +41,11 @@ from app.models import (
     JobRead,
     JobSearchPreferences,
     JobSearchPreferencesUpdate,
+    JobSearchRunListingsResponse,
+    JobSearchStartRequest,
+    JobSearchStartResponse,
+    JobSourceDiscoveryRequest,
+    JobSourceDiscoveryResponse,
     KanbanBoard,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
@@ -63,9 +68,10 @@ from app.models import (
     UserProfile,
     UserProfileUpdate,
 )
-from app.repository import InMemoryRepository, NotFoundError
+from app.repository import InMemoryRepository, NotFoundError, reset_request_context, set_request_context
 from app.resume_extractor import ResumeExtractionError, extract_resume_text
 from app.scraper_client import run_scrape_source
+from app.source_discovery import discover_sources, source_choice_by_id, source_create_from_choice
 from app.storage import ResumeStorageError, resume_storage_configured, store_resume_file
 from app.support import report_internal_error
 
@@ -101,7 +107,8 @@ def _require_source_management(
         return user
 
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
-    if "sources:write" in user.permissions and str(tenant.plan) in {"growth", "scale"}:
+    tenant_plan = getattr(tenant.plan, "value", str(tenant.plan))
+    if "sources:write" in user.permissions and tenant_plan in {"growth", "scale"}:
         return user
     if "sources:write" in user.permissions and len(repo.list_sources(tenant_id=user.tenant_id)) < STARTER_SOURCE_LIMIT:
         return user
@@ -340,6 +347,114 @@ def recommend_sources(
     return repo.recommend_sources()
 
 
+@router.post(
+    "/job-search/discover-sources",
+    response_model=JobSourceDiscoveryResponse,
+    tags=["job search"],
+)
+@router.post(
+    "/api/job-search/discover-sources",
+    response_model=JobSourceDiscoveryResponse,
+    tags=["job search"],
+)
+def discover_job_search_sources(
+    payload: JobSourceDiscoveryRequest,
+) -> JobSourceDiscoveryResponse:
+    return JobSourceDiscoveryResponse(sources=discover_sources(payload))
+
+
+@router.post(
+    "/job-search/start",
+    response_model=JobSearchStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["job search"],
+)
+@router.post(
+    "/api/job-search/start",
+    response_model=JobSearchStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["job search"],
+)
+def start_job_search(
+    payload: JobSearchStartRequest,
+    background_tasks: BackgroundTasks,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> JobSearchStartResponse:
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    source_limit = _job_search_source_limit(user, getattr(tenant.plan, "value", str(tenant.plan)))
+    if len(payload.selected_sources) > source_limit:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Your plan can search up to {source_limit} source(s) in one run.",
+        )
+
+    discovery_payload = JobSourceDiscoveryRequest(
+        country=payload.country,
+        city=payload.city,
+        region=payload.region,
+        keywords=payload.keywords,
+        remote_allowed=payload.remote_allowed,
+    )
+    source_ids = []
+    for selected_source in payload.selected_sources:
+        choice = source_choice_by_id(selected_source, discovery_payload)
+        if choice is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Source '{selected_source}' is not available for this search.",
+            )
+        source_ids.append(
+            repo.create_or_get_source(
+                source_create_from_choice(choice, discovery_payload),
+                tenant_id=user.tenant_id,
+            ).id
+        )
+
+    run = repo.create_job_search_run(
+        country=payload.country,
+        city=payload.city,
+        region=payload.region,
+        keywords=payload.keywords,
+        selected_sources=payload.selected_sources,
+        source_ids=source_ids,
+    )
+    background_tasks.add_task(
+        _execute_job_search_run,
+        repo,
+        run.id,
+        payload,
+        user.id,
+        user.tenant_id,
+    )
+    return JobSearchStartResponse(scrape_run_id=run.id, status=run.status)
+
+
+@router.get(
+    "/job-search/runs/{scrape_run_id}/listings",
+    response_model=JobSearchRunListingsResponse,
+    tags=["job search"],
+)
+@router.get(
+    "/api/job-search/runs/{scrape_run_id}/listings",
+    response_model=JobSearchRunListingsResponse,
+    tags=["job search"],
+)
+def get_job_search_run_listings(
+    scrape_run_id: str,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> JobSearchRunListingsResponse:
+    run = _or_404(lambda: repo.get_job_search_run(scrape_run_id))
+    jobs = _or_404(lambda: repo.list_job_search_run_jobs(scrape_run_id))
+    return JobSearchRunListingsResponse(
+        status=run.status,
+        jobs_found=run.jobs_found,
+        current_source=run.current_source,
+        selected_sources=run.selected_sources,
+        jobs=jobs,
+    )
+
+
 @router.get("/sources/{source_id}", response_model=SourceRead, tags=["sources"])
 def get_source(
     source_id: str, repo: InMemoryRepository = Depends(get_repository)
@@ -435,8 +550,65 @@ async def _execute_scrape_run(
             error=scrape_result.get("error") or "Scraper did not finish successfully.",
         )
 
-    jobs_created = repo.ingest_scraped_jobs(run.source_id, scrape_result.get("normalized", []))
-    return repo.complete_scrape_run(run.id, jobs_discovered=jobs_created)
+    jobs = repo.ingest_scraped_jobs_detailed(run.source_id, scrape_result.get("normalized", []))
+    return repo.complete_scrape_run(run.id, jobs_discovered=len(jobs))
+
+
+async def _execute_job_search_run(
+    repo: InMemoryRepository,
+    run_id: str,
+    payload: JobSearchStartRequest,
+    user_id: str,
+    tenant_id: str,
+) -> None:
+    tokens = set_request_context(user_id, tenant_id)
+    errors: list[str] = []
+    try:
+        run = repo.get_job_search_run(run_id)
+        for source_id in run.source_ids:
+            source = repo.get_source(source_id)
+            repo.mark_job_search_source_running(run_id, source.name)
+            persist_repository_state()
+            source_run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=25))
+            try:
+                scrape_result = await run_scrape_source(source, limit=25)
+                if scrape_result.get("status") != "succeeded":
+                    message = scrape_result.get("error") or "Scraper did not finish successfully."
+                    errors.append(f"{source.name}: {message}")
+                    repo.complete_scrape_run(
+                        source_run.id,
+                        jobs_discovered=0,
+                        status=ScrapeRunStatus.failed,
+                        error=message,
+                    )
+                    persist_repository_state()
+                    continue
+
+                jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
+                jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
+                repo.record_job_search_jobs(run_id, jobs)
+                repo.complete_scrape_run(source_run.id, jobs_discovered=len(jobs))
+                persist_repository_state()
+            except Exception as exc:
+                message = str(exc)
+                errors.append(f"{source.name}: {message}")
+                repo.complete_scrape_run(
+                    source_run.id,
+                    jobs_discovered=0,
+                    status=ScrapeRunStatus.failed,
+                    error=message,
+                )
+                persist_repository_state()
+        repo.complete_job_search_run(run_id, errors)
+        persist_repository_state()
+    except Exception as exc:
+        try:
+            repo.complete_job_search_run(run_id, [str(exc)])
+            persist_repository_state()
+        except Exception:
+            pass
+    finally:
+        reset_request_context(tokens)
 
 
 @router.get("/scrape-runs/{run_id}", response_model=ScrapeRunRead, tags=["scrape runs"])
@@ -860,6 +1032,16 @@ def _or_404(callback):
         return callback()
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def _job_search_source_limit(user: UserProfile, tenant_plan: str) -> int:
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+        return 24
+    if tenant_plan == "scale":
+        return 16
+    if tenant_plan == "growth":
+        return 8
+    return STARTER_SOURCE_LIMIT
 
 
 async def _ai_or_502(callback):

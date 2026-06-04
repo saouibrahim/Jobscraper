@@ -4,9 +4,8 @@ import re
 from typing import Any
 from urllib.parse import urljoin
 
-from scrapling.fetchers import DynamicFetcher, Fetcher, StealthyFetcher
-
-from .models import FetchMode, RawJobListing, ScrapeRequest, SourceConfig
+from .fetchers import LayeredScraplingFetcher
+from .models import RawJobListing, ScrapeRequest, SourceConfig
 
 
 class ScraplingJobRunner:
@@ -30,12 +29,7 @@ class ScraplingJobRunner:
         return [self._extract_card(card, request.source) for card in cards]
 
     def _fetch(self, source: SourceConfig) -> Any:
-        url = str(source.url)
-        if source.fetch_mode == FetchMode.DYNAMIC:
-            return DynamicFetcher.fetch(url, headless=True, network_idle=True)
-        if source.fetch_mode == FetchMode.STEALTH:
-            return StealthyFetcher.fetch(url, headless=True, network_idle=True)
-        return Fetcher.fetch(url)
+        return LayeredScraplingFetcher().fetch(source)
 
     def _select_listing_cards(self, page: Any, source: SourceConfig) -> Iterable[Any]:
         selectors = [

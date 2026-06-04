@@ -4,6 +4,8 @@ JobScraper is the foundation for an AI-powered job listing CRM: a multi-tenant S
 
 The repository currently uses [Scrapling](https://github.com/D4Vinci/Scrapling) as a Git submodule in [scrapling](A:/codeProjects/Jobscraper/scrapling). The application scaffold keeps Scrapling isolated as the scraping engine and wraps it with a production scraper service that can be queued, monitored, and scaled independently.
 
+The current app flow supports location-based source discovery: users enter a country, city/state, and role keywords, choose legal public sources such as ATS boards, career pages, and configured official APIs, then start a progressive scrape run. Listings are saved as each source returns, deduplicated, and scored against the selected/default CV when available.
+
 ## What Is Included
 
 - [Commercial SaaS blueprint](A:/codeProjects/Jobscraper/docs/architecture/commercial-saas-blueprint.md)
@@ -17,6 +19,18 @@ The repository currently uses [Scrapling](https://github.com/D4Vinci/Scrapling) 
 - [FastAPI API scaffold](A:/codeProjects/Jobscraper/services/api)
 - [Scrapling scraper service scaffold](A:/codeProjects/Jobscraper/services/scraper)
 - [AI service scaffold](A:/codeProjects/Jobscraper/services/ai)
+
+## Current MVP Workflow
+
+1. Open the app and go to Sources.
+2. Enter country, city/state, keywords, remote preference, and an optional CV.
+3. Click `Find sources`.
+4. Select up to four public sources on Starter.
+5. Click `Start scraping`.
+6. The app opens Listings and polls the active run while the API starts selected sources in the background.
+7. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
+
+The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured.
 
 ## Target Stack
 

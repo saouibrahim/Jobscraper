@@ -2,16 +2,16 @@
 
 ## Source Lifecycle
 
-1. User creates a source in the dashboard.
-2. API validates the source type, schedule, policy, and tenant limits.
-3. API persists the source and emits `source.created`.
-4. Scheduler creates future scrape windows based on plan, compliance policy, and source health.
-5. Scrape tasks are placed on a queue with tenant, source, adapter version, and priority metadata.
-6. Scrapling workers claim tasks, fetch pages, extract raw listings, and emit structured results.
-7. Normalizer cleans fields, classifies seniority and location, extracts salary, and creates fingerprints.
-8. Deduper upserts listings and links duplicates to a canonical job.
-9. Indexers update OpenSearch and vector storage.
-10. API streams run progress to the UI and emits webhook events if configured.
+1. User enters country, city/state, keywords, and optional CV in the Sources page.
+2. API runs source discovery and returns public ATS adapters, official APIs, and career page options with availability status.
+3. User selects sources and clicks `Start scraping`.
+4. API creates or reuses tenant source records and creates a `job_search_run`.
+5. API starts selected source runs in the background and persists progress after each source.
+6. Scraper service receives one source request at a time, validates policy, and uses Scrapling to fetch/extract listings.
+7. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
+8. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
+9. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
+10. Scheduler can later reuse the same source records for recurring checks every three hours by default.
 
 ## Worker Types
 
@@ -38,13 +38,22 @@ class SourceAdapter:
     async def normalize(self, raw_item): ...
 ```
 
-The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py).
+The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py). Adapter interfaces and registry entries live in [adapters.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/adapters.py) and [source_registry.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/source_registry.py). The current registered production adapters are Greenhouse, Lever, Ashby, SmartRecruiters, Teamtailor, and Generic career page. Workday, Recruitee, Personio, BambooHR, Workable, iCIMS, SuccessFactors, and Oracle Taleo remain discovery stubs until their source-specific policy and parser work is complete.
+
+## Current Scrapling Fetching Path
+
+The scraper uses [fetchers.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/fetchers.py):
+
+1. Static Scrapling `Fetcher` first.
+2. Dynamic Scrapling `DynamicFetcher` only when the static response is empty or appears incomplete.
+3. `StealthyFetcher` only when a source is explicitly configured for it and legally acceptable.
+4. Captchas, login pages, paywalls, fake accounts, and private APIs are not bypassed.
 
 ## Deduplication
 
 Deduplication should be layered:
 
-- Exact URL match after canonicalization.
+- Exact URL match after canonicalization and removal of tracking parameters such as `utm_*`, `ref`, `source`, `gh_src`, and `lever-source`.
 - Source native ID match when available.
 - Company plus title plus location fingerprint.
 - Description similarity hash for reposted roles.

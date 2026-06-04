@@ -21,11 +21,20 @@ export function DashboardView({ initialDashboard }: { initialDashboard: Dashboar
 
 export function ListingsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const runId = searchParams.get("run") ?? window.localStorage.getItem("jobscraper.activeJobSearchRunId");
+      setActiveRunId(runId);
+    });
+  }, []);
 
   return (
     <AppFrame title="Listings" eyebrow="Job inbox">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ListingsTable listings={dashboard.data.listings} sources={dashboard.data.sources} onChanged={refresh} />
+      <ListingsTable listings={dashboard.data.listings} sources={dashboard.data.sources} activeRunId={activeRunId} onChanged={refresh} />
     </AppFrame>
   );
 }

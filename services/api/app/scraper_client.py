@@ -7,6 +7,18 @@ from app.models import SourceRead, SourceType
 
 
 def _scraper_source_type(source: SourceRead) -> str:
+    adapter = _adapter_id(source)
+    if adapter in {
+        "greenhouse",
+        "lever",
+        "ashby",
+        "smartrecruiters",
+        "teamtailor",
+        "france_travail",
+        "usajobs",
+        "adzuna",
+    }:
+        return adapter
     url = str(source.url).lower()
     name = source.name.lower()
     if "linkedin." in url or "linkedin" in name:
@@ -24,6 +36,14 @@ def _scraper_source_type(source: SourceRead) -> str:
     if source.type == SourceType.company_site or source.type == SourceType.ats:
         return "company_career_page"
     return "custom"
+
+
+def _adapter_id(source: SourceRead) -> str | None:
+    for tag in source.tags:
+        normalized = tag.lower().strip()
+        if normalized.startswith("adapter:"):
+            return normalized.split(":", 1)[1]
+    return None
 
 
 def _fetch_mode(source: SourceRead) -> str:

@@ -3,6 +3,7 @@ from html import unescape
 import re
 
 from .models import NormalizedJobListing, RawJobListing
+from .deduplication import normalize_url
 
 
 def normalize_job(raw: RawJobListing) -> NormalizedJobListing:
@@ -11,7 +12,7 @@ def normalize_job(raw: RawJobListing) -> NormalizedJobListing:
     location = _clean(raw.location)
     description = _clean(raw.description)
     source_url = str(raw.source_url)
-    apply_url = str(raw.apply_url) if raw.apply_url else source_url
+    apply_url = normalize_url(str(raw.apply_url)) if raw.apply_url else source_url
 
     fingerprint_input = "|".join(
         [

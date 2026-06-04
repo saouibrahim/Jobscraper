@@ -1,6 +1,7 @@
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from threading import RLock
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from app.config import settings
@@ -18,6 +19,8 @@ from app.models import (
     BookmarkRead,
     JobCreate,
     JobRead,
+    JobSearchRunRead,
+    JobSearchRunStatus,
     JobSearchPreferences,
     JobSearchPreferencesUpdate,
     JobStatus,
@@ -71,6 +74,8 @@ class InMemoryRepository:
         self.tenants: dict[str, TenantRead] = {}
         self.sources: dict[str, SourceRead] = {}
         self.scrape_runs: dict[str, ScrapeRunRead] = {}
+        self.job_search_runs: dict[str, JobSearchRunRead] = {}
+        self.job_search_run_items: dict[str, set[str]] = {}
         self.jobs: dict[str, JobRead] = {}
         self.bookmarks: dict[str, BookmarkRead] = {}
         self.saved_searches: dict[str, SavedSearchRead] = {}
@@ -125,6 +130,11 @@ class InMemoryRepository:
                 "tenants": _dump_collection(self.tenants),
                 "sources": _dump_collection(self.sources),
                 "scrape_runs": _dump_collection(self.scrape_runs),
+                "job_search_runs": _dump_collection(self.job_search_runs),
+                "job_search_run_items": {
+                    run_id: sorted(job_ids)
+                    for run_id, job_ids in self.job_search_run_items.items()
+                },
                 "jobs": _dump_collection(self.jobs),
                 "bookmarks": _dump_collection(self.bookmarks),
                 "saved_searches": _dump_collection(self.saved_searches),
@@ -141,6 +151,11 @@ class InMemoryRepository:
             self.tenants = _load_collection(payload.get("tenants"), TenantRead)
             self.sources = _load_collection(payload.get("sources"), SourceRead)
             self.scrape_runs = _load_collection(payload.get("scrape_runs"), ScrapeRunRead)
+            self.job_search_runs = _load_collection(payload.get("job_search_runs"), JobSearchRunRead)
+            self.job_search_run_items = {
+                run_id: set(job_ids)
+                for run_id, job_ids in (payload.get("job_search_run_items") or {}).items()
+            }
             self.jobs = _load_collection(payload.get("jobs"), JobRead)
             self.bookmarks = _load_collection(payload.get("bookmarks"), BookmarkRead)
             self.saved_searches = _load_collection(payload.get("saved_searches"), SavedSearchRead)
@@ -277,6 +292,16 @@ class InMemoryRepository:
                 item_id: item
                 for item_id, item in self.scrape_runs.items()
                 if item.tenant_id != tenant_id
+            }
+            self.job_search_runs = {
+                item_id: item
+                for item_id, item in self.job_search_runs.items()
+                if item.tenant_id != tenant_id
+            }
+            self.job_search_run_items = {
+                run_id: job_ids
+                for run_id, job_ids in self.job_search_run_items.items()
+                if run_id in self.job_search_runs
             }
             self.jobs = {
                 item_id: item
@@ -433,6 +458,24 @@ class InMemoryRepository:
         with self._lock:
             self.sources[source.id] = source
         return source
+
+    def create_or_get_source(
+        self, payload: SourceCreate, tenant_id: str | None = None
+    ) -> SourceRead:
+        target_tenant = tenant_id or _current_tenant_id.get()
+        adapter_tag = next((tag for tag in payload.tags if tag.startswith("adapter:")), None)
+        country_tag = next((tag for tag in payload.tags if tag.startswith("country:")), None)
+        city_tag = next((tag for tag in payload.tags if tag.startswith("city:")), None)
+        with self._lock:
+            for source in self.sources.values():
+                if source.tenant_id != target_tenant:
+                    continue
+                source_tags = set(source.tags)
+                if adapter_tag and adapter_tag in source_tags and country_tag in source_tags and (city_tag is None or city_tag in source_tags):
+                    return source
+                if _normalize_url(str(source.url)) == _normalize_url(str(payload.url)) and source.name == payload.name:
+                    return source
+        return self.create_source(payload, tenant_id=target_tenant)
 
     def get_source(self, source_id: str) -> SourceRead:
         return self._get(self.sources, "source", source_id)
@@ -630,6 +673,91 @@ class InMemoryRepository:
     def list_scrape_runs(self, tenant_id: str | None = None) -> list[ScrapeRunRead]:
         return self._list_for_tenant(self.scrape_runs, tenant_id)
 
+    def create_job_search_run(
+        self,
+        *,
+        country: str,
+        city: str | None,
+        region: str | None,
+        keywords: list[str],
+        selected_sources: list[str],
+        source_ids: list[str],
+    ) -> JobSearchRunRead:
+        now = _now()
+        run = JobSearchRunRead(
+            id=_new_id("job_search_run"),
+            tenant_id=_current_tenant_id.get(),
+            user_id=_current_user_id.get(),
+            country=country,
+            city=city,
+            region=region,
+            keywords=keywords,
+            selected_sources=selected_sources,
+            source_ids=source_ids,
+            status=JobSearchRunStatus.running,
+            jobs_found=0,
+            current_source=None,
+            started_at=now,
+            finished_at=None,
+        )
+        with self._lock:
+            self.job_search_runs[run.id] = run
+            self.job_search_run_items[run.id] = set()
+        return run
+
+    def get_job_search_run(self, run_id: str) -> JobSearchRunRead:
+        return self._get(self.job_search_runs, "job search run", run_id)
+
+    def mark_job_search_source_running(self, run_id: str, source_name: str) -> JobSearchRunRead:
+        with self._lock:
+            run = self.get_job_search_run(run_id)
+            updated = _copy_model(
+                run,
+                update={"status": JobSearchRunStatus.running, "current_source": source_name},
+            )
+            self.job_search_runs[run_id] = updated
+            return updated
+
+    def record_job_search_jobs(self, run_id: str, jobs: list[JobRead]) -> JobSearchRunRead:
+        with self._lock:
+            run = self.get_job_search_run(run_id)
+            self.job_search_run_items.setdefault(run_id, set()).update(job.id for job in jobs)
+            updated = _copy_model(
+                run,
+                update={"jobs_found": len(self.job_search_run_items[run_id])},
+            )
+            self.job_search_runs[run_id] = updated
+            return updated
+
+    def complete_job_search_run(self, run_id: str, errors: list[str] | None = None) -> JobSearchRunRead:
+        with self._lock:
+            run = self.get_job_search_run(run_id)
+            status = JobSearchRunStatus.completed_with_errors if errors else JobSearchRunStatus.completed
+            if not self.job_search_run_items.get(run_id) and errors:
+                status = JobSearchRunStatus.failed
+            updated = _copy_model(
+                run,
+                update={
+                    "status": status,
+                    "current_source": None,
+                    "error_message": "; ".join(errors or []) or None,
+                    "finished_at": _now(),
+                    "jobs_found": len(self.job_search_run_items.get(run_id, set())),
+                },
+            )
+            self.job_search_runs[run_id] = updated
+            return updated
+
+    def list_job_search_run_jobs(self, run_id: str) -> list[JobRead]:
+        run = self.get_job_search_run(run_id)
+        job_ids = self.job_search_run_items.get(run_id, set())
+        jobs = [
+            self.jobs[job_id]
+            for job_id in job_ids
+            if job_id in self.jobs and self.jobs[job_id].tenant_id == run.tenant_id
+        ]
+        return sorted(jobs, key=lambda job: job.discovered_at, reverse=True)
+
     def create_scrape_run(self, payload: ScrapeRunCreate) -> ScrapeRunRead:
         source = self.get_source(payload.source_id)
         now = _now()
@@ -673,8 +801,12 @@ class InMemoryRepository:
             return completed
 
     def ingest_scraped_jobs(self, source_id: str, jobs: list[dict]) -> int:
+        return len(self.ingest_scraped_jobs_detailed(source_id, jobs))
+
+    def ingest_scraped_jobs_detailed(self, source_id: str, jobs: list[dict]) -> list[JobRead]:
         source = self.get_source(source_id)
-        created_count = 0
+        ingested: list[JobRead] = []
+        seen_job_ids: set[str] = set()
 
         for item in jobs:
             title = _clean_text(item.get("title")) or "Untitled role"
@@ -683,10 +815,14 @@ class InMemoryRepository:
             description = _clean_text(item.get("description")) or ""
             url = _clean_text(item.get("apply_url")) or _clean_text(item.get("source_url")) or str(source.url)
 
-            if self._job_exists(source.tenant_id, source.id, url, title, company, location):
+            existing = self._find_existing_job(source.tenant_id, source.id, url, title, company, location)
+            if existing:
+                if existing.id not in seen_job_ids:
+                    ingested.append(existing)
+                    seen_job_ids.add(existing.id)
                 continue
 
-            self.create_job(
+            job = self.create_job(
                 JobCreate(
                     source_id=source.id,
                     title=title[:180],
@@ -699,9 +835,10 @@ class InMemoryRepository:
                 ),
                 tenant_id=source.tenant_id,
             )
-            created_count += 1
+            ingested.append(job)
+            seen_job_ids.add(job.id)
 
-        return created_count
+        return self.score_jobs_for_current_profile(ingested)
 
     def _job_exists(
         self,
@@ -712,16 +849,28 @@ class InMemoryRepository:
         company: str,
         location: str,
     ) -> bool:
+        return self._find_existing_job(tenant_id, source_id, url, title, company, location) is not None
+
+    def _find_existing_job(
+        self,
+        tenant_id: str,
+        source_id: str,
+        url: str,
+        title: str,
+        company: str,
+        location: str,
+    ) -> JobRead | None:
         normalized_url = _normalize_url(url)
         fingerprint = _job_identity(title, company, location)
-        return any(
-            job.tenant_id == tenant_id
-            and (
-                _normalize_url(str(job.url)) == normalized_url
-                or (job.source_id == source_id and _job_identity(job.title, job.company, job.location) == fingerprint)
-            )
-            for job in self.jobs.values()
-        )
+        with self._lock:
+            for job in self.jobs.values():
+                if job.tenant_id != tenant_id:
+                    continue
+                if _normalize_url(str(job.url)) == normalized_url:
+                    return job
+                if job.source_id == source_id and _job_identity(job.title, job.company, job.location) == fingerprint:
+                    return job
+        return None
 
     def get_scrape_run(self, run_id: str) -> ScrapeRunRead:
         return self._get(self.scrape_runs, "scrape run", run_id)
@@ -1095,6 +1244,40 @@ class InMemoryRepository:
             explanation="Keyword overlap score based on the resume text and job description.",
         )
 
+    def score_jobs_for_current_profile(
+        self,
+        jobs: list[JobRead],
+        cv_profile_id: str | None = None,
+    ) -> list[JobRead]:
+        resume = self._default_resume(cv_profile_id)
+        preferences = self.get_preferences()
+        profile = self.get_me()
+        scored_jobs: list[JobRead] = []
+        with self._lock:
+            for job in jobs:
+                score = _compatibility_score(job, resume, preferences, profile)
+                if score is None:
+                    scored_jobs.append(job)
+                    continue
+                updated = _copy_model(job, update={"ai_score": score})
+                self.jobs[job.id] = updated
+                scored_jobs.append(updated)
+        return scored_jobs
+
+    def _default_resume(self, cv_profile_id: str | None = None) -> ResumeMetadataRead | None:
+        tenant_id = _current_tenant_id.get()
+        if cv_profile_id:
+            resume = self.resumes.get(cv_profile_id)
+            if resume and resume.tenant_id == tenant_id:
+                return resume
+        resumes = [resume for resume in self.resumes.values() if resume.tenant_id == tenant_id]
+        return (
+            next((resume for resume in resumes if resume.is_default and resume.analysis), None)
+            or next((resume for resume in resumes if resume.analysis), None)
+            or next((resume for resume in resumes if resume.is_default), None)
+            or (resumes[0] if resumes else None)
+        )
+
     def get_analytics_overview(self, tenant_id: str | None = None) -> AnalyticsOverview:
         tenant = tenant_id or _current_tenant_id.get()
         jobs = self._list_for_tenant(self.jobs, tenant)
@@ -1354,8 +1537,45 @@ def _clean_text(value: object) -> str | None:
     return cleaned or None
 
 
+TRACKING_QUERY_PARAMS = {
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+    "utm_term",
+    "ref",
+    "source",
+    "gh_src",
+    "lever-source",
+}
+
+
 def _normalize_url(value: str) -> str:
-    return value.strip().lower().rstrip("/")
+    stripped = value.strip()
+    if not stripped:
+        return ""
+    try:
+        parts = urlsplit(stripped)
+    except ValueError:
+        return stripped.lower().rstrip("/")
+    query = urlencode(
+        [
+            (key, param_value)
+            for key, param_value in parse_qsl(parts.query, keep_blank_values=True)
+            if key.lower() not in TRACKING_QUERY_PARAMS
+        ],
+        doseq=True,
+    )
+    normalized = urlunsplit(
+        (
+            parts.scheme.lower(),
+            parts.netloc.lower(),
+            parts.path.rstrip("/"),
+            query,
+            "",
+        )
+    )
+    return normalized.lower().rstrip("/")
 
 
 def _job_identity(title: str, company: str, location: str) -> str:
@@ -1388,6 +1608,139 @@ def _keywords(text: str) -> set[str]:
         if len(token) >= 4:
             tokens.add(token)
     return tokens
+
+
+def _compatibility_score(
+    job: JobRead,
+    resume: ResumeMetadataRead | None,
+    preferences: JobSearchPreferences,
+    profile: UserProfile,
+) -> float | None:
+    has_resume = bool(resume and (resume.extracted_text or resume.analysis))
+    has_preferences = bool(
+        preferences.skills
+        or preferences.target_titles
+        or preferences.target_locations
+        or preferences.industries
+        or profile.current_title
+        or profile.location
+    )
+    if not has_resume and not has_preferences:
+        return None
+
+    analysis = resume.analysis if resume else None
+    job_text = " ".join([job.title, job.company, job.location, job.description, " ".join(job.tags)]).lower()
+    job_keywords = _keywords(job_text)
+    resume_text = " ".join(
+        [
+            resume.extracted_text if resume else "",
+            analysis.summary if analysis else "",
+            " ".join(analysis.strengths if analysis else []),
+        ]
+    )
+    resume_keywords = _keywords(resume_text)
+
+    skill_terms = _unique_terms([*(analysis.skills if analysis else []), *preferences.skills])
+    title_terms = _unique_terms(
+        [
+            *(analysis.target_titles if analysis else []),
+            *preferences.target_titles,
+            profile.current_title or "",
+        ]
+    )
+    location_terms = _unique_terms([*preferences.target_locations, profile.location or ""])
+    language_terms = _unique_terms(profile.languages)
+    industry_terms = _unique_terms(preferences.industries)
+
+    skill_score = _coverage_score(skill_terms, job_text, job_keywords)
+    if not skill_terms and resume_keywords:
+        skill_score = min(1.0, len(job_keywords & resume_keywords) / max(8, min(len(resume_keywords), 24)))
+
+    title_score = _coverage_score(title_terms, job_text, job_keywords)
+    seniority_score = _seniority_score(job_text, preferences.seniority, analysis.seniority if analysis else None)
+    location_score = _location_score(job, preferences.remote_preference, location_terms)
+    language_score = _coverage_score(language_terms, job_text, job_keywords) if language_terms else 0.7
+    industry_score = _coverage_score(industry_terms, job_text, job_keywords) if industry_terms else 0.5
+    contract_score = _contract_score(job_text)
+
+    weighted = (
+        skill_score * 0.40
+        + title_score * 0.20
+        + seniority_score * 0.15
+        + location_score * 0.10
+        + language_score * 0.05
+        + industry_score * 0.05
+        + contract_score * 0.05
+    )
+    return round(max(0.15, min(0.98, weighted)), 2)
+
+
+def _coverage_score(terms: list[str], text: str, keywords: set[str]) -> float:
+    if not terms:
+        return 0.0
+    hits = sum(1 for term in terms if _contains_phrase(text, keywords, term))
+    return min(1.0, hits / max(1, min(len(terms), 8)))
+
+
+def _contains_phrase(text: str, keywords: set[str], phrase: str) -> bool:
+    normalized = " ".join(phrase.lower().replace("/", " ").replace("-", " ").split())
+    if not normalized:
+        return False
+    if normalized in text:
+        return True
+    tokens = _keywords(normalized)
+    return bool(tokens) and tokens.issubset(keywords)
+
+
+def _unique_terms(values: list[str]) -> list[str]:
+    seen = set()
+    terms = []
+    for value in values:
+        cleaned = _clean_text(value)
+        if not cleaned:
+            continue
+        key = cleaned.lower()
+        if key not in seen:
+            seen.add(key)
+            terms.append(cleaned)
+    return terms
+
+
+def _seniority_score(job_text: str, preferred: str | None, resume_seniority: str | None) -> float:
+    seniority = " ".join([preferred or "", resume_seniority or ""]).lower()
+    if not seniority.strip():
+        return 0.6
+    senior_tokens = {"senior", "staff", "principal", "lead", "manager", "head"}
+    junior_tokens = {"junior", "graduate", "entry", "intern", "trainee"}
+    if any(token in seniority for token in senior_tokens):
+        return 1.0 if any(token in job_text for token in senior_tokens) else 0.65
+    if any(token in seniority for token in junior_tokens):
+        return 1.0 if any(token in job_text for token in junior_tokens) else 0.55
+    if not any(token in job_text for token in senior_tokens | junior_tokens):
+        return 0.85
+    return 0.7
+
+
+def _location_score(job: JobRead, remote_preference: str, location_terms: list[str]) -> float:
+    preference = remote_preference.lower()
+    job_location = job.location.lower()
+    if job.remote and "remote" in preference:
+        return 1.0
+    if location_terms and any(term.lower() in job_location for term in location_terms):
+        return 1.0
+    if job.remote and preference in {"hybrid_or_remote", "remote"}:
+        return 0.9
+    if any(token in job_location for token in ["remote", "hybrid"]):
+        return 0.75
+    return 0.45
+
+
+def _contract_score(job_text: str) -> float:
+    if any(token in job_text for token in ["full time", "full-time", "permanent", "cdi"]):
+        return 1.0
+    if any(token in job_text for token in ["contract", "freelance", "internship", "intern"]):
+        return 0.7
+    return 0.55
 
 
 def _analyze_resume_text(text: str) -> ResumeAnalysisRead:

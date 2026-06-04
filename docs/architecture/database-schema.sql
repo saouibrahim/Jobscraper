@@ -6,9 +6,11 @@ CREATE EXTENSION IF NOT EXISTS citext;
 
 CREATE TYPE tenant_status AS ENUM ('active', 'trialing', 'past_due', 'suspended', 'deleted');
 CREATE TYPE membership_status AS ENUM ('invited', 'active', 'disabled');
-CREATE TYPE source_type AS ENUM ('linkedin', 'indeed', 'jobteaser', 'welcome_to_the_jungle', 'glassdoor', 'monster', 'company_career_page', 'custom', 'api_feed', 'csv_import');
+CREATE TYPE source_type AS ENUM ('linkedin', 'indeed', 'jobteaser', 'welcome_to_the_jungle', 'glassdoor', 'monster', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'teamtailor', 'generic_career_page', 'company_career_page', 'france_travail', 'usajobs', 'adzuna', 'custom', 'api_feed', 'csv_import');
 CREATE TYPE source_access_type AS ENUM ('public', 'official_api', 'customer_authorized', 'user_export', 'partner_feed', 'restricted');
+CREATE TYPE source_availability_status AS ENUM ('available', 'requires_configuration', 'requires_api_config_or_available', 'restricted', 'unavailable');
 CREATE TYPE scrape_run_status AS ENUM ('queued', 'running', 'succeeded', 'partial', 'failed', 'cancelled');
+CREATE TYPE job_search_run_status AS ENUM ('queued', 'running', 'completed', 'completed_with_errors', 'failed', 'cancelled');
 CREATE TYPE task_status AS ENUM ('queued', 'running', 'retrying', 'succeeded', 'failed', 'dead_lettered');
 CREATE TYPE application_status AS ENUM ('tracked', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn', 'archived');
 CREATE TYPE notification_status AS ENUM ('unread', 'read', 'archived');
@@ -96,6 +98,10 @@ CREATE TABLE job_sources (
   name text NOT NULL,
   type source_type NOT NULL,
   access_type source_access_type NOT NULL DEFAULT 'public',
+  availability_status source_availability_status NOT NULL DEFAULT 'available',
+  country text,
+  city text,
+  region text,
   base_url text NOT NULL,
   config jsonb NOT NULL DEFAULT '{}',
   secrets_ref text,
@@ -105,6 +111,11 @@ CREATE TABLE job_sources (
   requires_admin_ack boolean NOT NULL DEFAULT false,
   policy_notes text,
   last_policy_reviewed_at timestamptz,
+  robots_checked_at timestamptz,
+  terms_checked_at timestamptz,
+  last_checked_at timestamptz,
+  last_error text,
+  rate_limit_state jsonb NOT NULL DEFAULT '{}',
   created_by uuid REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -121,6 +132,35 @@ CREATE TABLE scrape_runs (
   stats jsonb NOT NULL DEFAULT '{}',
   error_summary text,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE job_search_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  country text NOT NULL,
+  city text,
+  region text,
+  keywords_json jsonb NOT NULL DEFAULT '[]',
+  selected_sources_json jsonb NOT NULL DEFAULT '[]',
+  status job_search_run_status NOT NULL DEFAULT 'queued',
+  current_source text,
+  jobs_found integer NOT NULL DEFAULT 0,
+  error_message text,
+  started_at timestamptz,
+  finished_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE job_search_run_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  job_search_run_id uuid NOT NULL REFERENCES job_search_runs(id) ON DELETE CASCADE,
+  job_id uuid NOT NULL,
+  source_id uuid REFERENCES job_sources(id) ON DELETE SET NULL,
+  status text NOT NULL DEFAULT 'found',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, job_search_run_id, job_id)
 );
 
 CREATE TABLE scrape_tasks (
@@ -180,6 +220,10 @@ CREATE TABLE job_listings (
     setweight(to_tsvector('simple', coalesce(description, '')), 'C')
   ) STORED
 );
+
+ALTER TABLE job_search_run_items
+  ADD CONSTRAINT fk_job_search_run_items_job
+  FOREIGN KEY (job_id) REFERENCES job_listings(id) ON DELETE CASCADE;
 
 CREATE TABLE job_listing_sources (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -315,6 +359,22 @@ CREATE TABLE ai_job_scores (
   UNIQUE (tenant_id, job_id, resume_id, model)
 );
 
+CREATE TABLE job_compatibility_scores (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id uuid NOT NULL REFERENCES job_listings(id) ON DELETE CASCADE,
+  resume_id uuid REFERENCES resumes(id) ON DELETE SET NULL,
+  score numeric(5, 4) NOT NULL,
+  explanation_json jsonb NOT NULL DEFAULT '[]',
+  matched_skills_json jsonb NOT NULL DEFAULT '[]',
+  missing_skills_json jsonb NOT NULL DEFAULT '[]',
+  scorer text NOT NULL DEFAULT 'deterministic_v1',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, user_id, job_id, resume_id, scorer)
+);
+
 CREATE TABLE integrations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -375,6 +435,8 @@ CREATE TABLE audit_logs (
 CREATE INDEX idx_memberships_tenant ON memberships(tenant_id);
 CREATE INDEX idx_sources_tenant_type ON job_sources(tenant_id, type);
 CREATE INDEX idx_scrape_runs_source_status ON scrape_runs(source_id, status, created_at DESC);
+CREATE INDEX idx_job_search_runs_tenant_status ON job_search_runs(tenant_id, status, created_at DESC);
+CREATE INDEX idx_job_search_run_items_run ON job_search_run_items(job_search_run_id, created_at DESC);
 CREATE INDEX idx_scrape_tasks_queue ON scrape_tasks(status, priority, next_attempt_at);
 CREATE INDEX idx_raw_listings_source ON raw_job_listings(tenant_id, source_id, fetched_at DESC);
 CREATE INDEX idx_jobs_tenant_active_seen ON job_listings(tenant_id, active, last_seen_at DESC);

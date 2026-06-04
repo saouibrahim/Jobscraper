@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, Play, X } from "lucide-react";
 
-import { createApplication, createBookmark, createScrapeRun } from "@/lib/client-api";
+import { createApplication, createBookmark, createScrapeRun, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
 import type { ApplicationStage, JobListing, JobListingStage, JobSource } from "@/lib/api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 type ListingsTableProps = {
   listings: JobListing[];
   sources: JobSource[];
+  activeRunId?: string | null;
   onChanged?: () => void | Promise<void>;
 };
 
@@ -17,6 +18,13 @@ type ScrapeProgress = {
   total: number;
   completed: number;
   discovered: number;
+};
+
+type JobSearchProgress = {
+  status: JobSearchRunStatus;
+  jobsFound: number;
+  currentSource?: string | null;
+  selectedSources: string[];
 };
 
 type FilterStage = "all" | "saved" | "applied" | "interview";
@@ -36,7 +44,7 @@ const filters: Array<{ label: string; value: FilterStage }> = [
   { label: "Interview", value: "interview" }
 ];
 
-export function ListingsTable({ listings, sources, onChanged }: ListingsTableProps) {
+export function ListingsTable({ listings, sources, activeRunId, onChanged }: ListingsTableProps) {
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
@@ -45,6 +53,56 @@ export function ListingsTable({ listings, sources, onChanged }: ListingsTablePro
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [isScraping, setIsScraping] = useState(false);
   const [scrapeProgress, setScrapeProgress] = useState<ScrapeProgress>({ total: 0, completed: 0, discovered: 0 });
+  const [jobSearchProgress, setJobSearchProgress] = useState<JobSearchProgress | null>(null);
+
+  useEffect(() => {
+    if (!activeRunId) {
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function pollRun() {
+      try {
+        const run = await getJobSearchRunListings(activeRunId as string);
+        if (cancelled) {
+          return;
+        }
+        setJobSearchProgress({
+          status: run.status,
+          jobsFound: run.jobs_found,
+          currentSource: run.current_source,
+          selectedSources: run.selected_sources
+        });
+        await onChanged?.();
+        if (run.status === "running" || run.status === "queued") {
+          timer = setTimeout(pollRun, 1800);
+        } else {
+          window.localStorage.removeItem("jobscraper.activeJobSearchRunId");
+        }
+      } catch (error) {
+        if (!cancelled) {
+          void reportSupportEvent({
+            type: "error",
+            title: "Job search progress polling failed",
+            message: errorDetail(error),
+            severity: "medium",
+            context: { runId: activeRunId }
+          });
+        }
+      }
+    }
+
+    void pollRun();
+
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [activeRunId, onChanged]);
 
   const rows = useMemo(
     () => listings.map((listing) => ({ ...listing, stage: stageOverrides[listing.id] ?? listing.stage })),
@@ -233,6 +291,7 @@ export function ListingsTable({ listings, sources, onChanged }: ListingsTablePro
         </div>
       </div>
 
+      {jobSearchProgress && isActiveRunStatus(jobSearchProgress.status) ? <JobSearchLoader progress={jobSearchProgress} /> : null}
       {isScraping ? <ScrapeLoader progress={scrapeProgress} sources={activeSources.map((source) => source.name)} /> : null}
 
       {openedListing ? (
@@ -469,6 +528,35 @@ function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources
   );
 }
 
+function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
+  return (
+    <div className="border-b border-border bg-primary/5 p-5">
+      <div className="grid gap-4 lg:grid-cols-[auto_1fr_auto] lg:items-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold">Scraping selected public sources</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {progress.currentSource ? `Checking ${progress.currentSource}.` : "Preparing the selected sources."} Listings appear here as soon as each source returns results.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {progress.selectedSources.slice(0, 8).map((source) => (
+              <span key={source} className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                {source.replaceAll("_", " ")}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <p className="font-semibold">{progress.jobsFound}</p>
+          <p className="mt-1 text-xs text-muted-foreground">found so far</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DetailPill({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2">
@@ -487,4 +575,8 @@ function stageClass(stage: JobListingStage) {
     offer: "bg-rose-500/10 text-rose-700 dark:text-rose-300"
   };
   return classes[stage];
+}
+
+function isActiveRunStatus(status: JobSearchRunStatus) {
+  return status === "queued" || status === "running";
 }

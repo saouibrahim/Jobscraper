@@ -173,6 +173,40 @@ class SourceRecommendationRead(BaseModel):
     reason: str
 
 
+class SourceAvailabilityStatus(str, Enum):
+    available = "available"
+    requires_configuration = "requires_configuration"
+    requires_api_config_or_available = "requires_api_config_or_available"
+    restricted = "restricted"
+    unavailable = "unavailable"
+
+
+class JobSourceDiscoveryRequest(BaseModel):
+    country: str = Field(min_length=1, max_length=120)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    keywords: list[str] = Field(default_factory=list, max_length=12)
+    remote_allowed: bool = True
+
+
+class JobSourceChoiceRead(BaseModel):
+    id: str
+    name: str
+    type: SourceType
+    recommended: bool
+    reason: str
+    country: str
+    city: str | None = None
+    region: str | None = None
+    availability_status: SourceAvailabilityStatus
+    url: AnyHttpUrl
+    tags: list[str] = Field(default_factory=list)
+
+
+class JobSourceDiscoveryResponse(BaseModel):
+    sources: list[JobSourceChoiceRead]
+
+
 class ScrapeRunStatus(str, Enum):
     queued = "queued"
     running = "running"
@@ -193,6 +227,48 @@ class ScrapeRunRead(BaseModel):
     status: ScrapeRunStatus
     jobs_discovered: int = 0
     error: str | None = None
+    started_at: datetime
+    finished_at: datetime | None = None
+
+
+class JobSearchRunStatus(str, Enum):
+    queued = "queued"
+    running = "running"
+    completed = "completed"
+    completed_with_errors = "completed_with_errors"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class JobSearchStartRequest(BaseModel):
+    country: str = Field(min_length=1, max_length=120)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    keywords: list[str] = Field(default_factory=list, max_length=12)
+    selected_sources: list[str] = Field(min_length=1, max_length=12)
+    cv_profile_id: str | None = None
+    remote_allowed: bool = True
+
+
+class JobSearchStartResponse(BaseModel):
+    scrape_run_id: str
+    status: JobSearchRunStatus
+
+
+class JobSearchRunRead(BaseModel):
+    id: str
+    tenant_id: str
+    user_id: str
+    country: str
+    city: str | None = None
+    region: str | None = None
+    keywords: list[str] = Field(default_factory=list)
+    selected_sources: list[str] = Field(default_factory=list)
+    source_ids: list[str] = Field(default_factory=list)
+    status: JobSearchRunStatus
+    jobs_found: int = 0
+    current_source: str | None = None
+    error_message: str | None = None
     started_at: datetime
     finished_at: datetime | None = None
 
@@ -236,6 +312,14 @@ class JobRead(BaseModel):
     discovered_at: datetime
     status: JobStatus
     ai_score: float | None = None
+
+
+class JobSearchRunListingsResponse(BaseModel):
+    status: JobSearchRunStatus
+    jobs_found: int
+    current_source: str | None = None
+    selected_sources: list[str] = Field(default_factory=list)
+    jobs: list[JobRead] = Field(default_factory=list)
 
 
 class BookmarkCreate(BaseModel):

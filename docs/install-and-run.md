@@ -124,12 +124,44 @@ npm --workspace apps/web run dev
 
 ```powershell
 .\scripts\dev.ps1 check
+npm run check
+python scripts/check-python-tests.py
 docker compose --profile app --profile web config
 ```
 
-## Enable External AI Analysis
+## Try Source Discovery Locally
 
-The AI service works without a key by using a deterministic local fallback. To use an external OpenAI API key, edit the project root `.env` file:
+With the API and scraper running, discover location-aware public sources:
+
+```powershell
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://localhost:8000/v1/job-search/discover-sources `
+  -ContentType "application/json" `
+  -Body '{"country":"France","city":"Paris","keywords":["data scientist","machine learning engineer"],"remote_allowed":true}'
+```
+
+Start a progressive run:
+
+```powershell
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://localhost:8000/v1/job-search/start `
+  -ContentType "application/json" `
+  -Body '{"country":"France","city":"Paris","keywords":["data scientist"],"selected_sources":["greenhouse","lever"],"remote_allowed":true}'
+```
+
+Then poll the returned run ID:
+
+```powershell
+Invoke-RestMethod http://localhost:8000/v1/job-search/runs/YOUR_RUN_ID/listings
+```
+
+The web flow is the same: go to Sources, enter location and keywords, find sources, select choices, and start scraping. The app redirects to Listings and refreshes while results arrive.
+
+## Configure External AI Analysis
+
+Production CV analysis should use the owner-managed AI provider settings in the app admin settings or the project root `.env` file. Users do not provide their own AI keys. Example OpenAI setup:
 
 ```env
 AI_PROVIDER=openai
@@ -144,3 +176,16 @@ Then restart the app services:
 ```
 
 The root `.env` file is ignored by git and should not be committed.
+
+## Optional Official Source API Keys
+
+Discovery shows official APIs even when keys are missing, but marks them as needing configuration. Add these only when you want those sources enabled:
+
+```env
+FRANCE_TRAVAIL_CLIENT_ID=
+FRANCE_TRAVAIL_CLIENT_SECRET=
+USAJOBS_API_KEY=
+USAJOBS_USER_AGENT=
+ADZUNA_APP_ID=
+ADZUNA_APP_KEY=
+```

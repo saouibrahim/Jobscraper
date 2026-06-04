@@ -20,6 +20,11 @@ if state_store is not None:
     repository.load_snapshot(state_store.load())
 
 
+def persist_repository_state() -> None:
+    if state_store is not None:
+        state_store.save(repository.snapshot())
+
+
 async def get_repository(request: Request) -> Generator[InMemoryRepository, None, None]:
     context_tokens = None
     try:
@@ -59,8 +64,8 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
 
         yield repository
     finally:
-        if state_store is not None and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            state_store.save(repository.snapshot())
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            persist_repository_state()
         if context_tokens is not None:
             reset_request_context(context_tokens)
 

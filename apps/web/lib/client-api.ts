@@ -147,6 +147,59 @@ export type SourceRecommendation = {
   reason: string;
 };
 
+export type SourceAvailabilityStatus =
+  | "available"
+  | "requires_configuration"
+  | "requires_api_config_or_available"
+  | "restricted"
+  | "unavailable";
+
+export type JobSourceDiscoveryPayload = {
+  country: string;
+  city?: string | null;
+  region?: string | null;
+  keywords: string[];
+  remote_allowed: boolean;
+};
+
+export type JobSourceChoice = {
+  id: string;
+  name: string;
+  type: SourceCreatePayload["type"];
+  recommended: boolean;
+  reason: string;
+  country: string;
+  city?: string | null;
+  region?: string | null;
+  availability_status: SourceAvailabilityStatus;
+  url: string;
+  tags: string[];
+};
+
+export type JobSourceDiscoveryResponse = {
+  sources: JobSourceChoice[];
+};
+
+export type JobSearchRunStatus = "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled";
+
+export type JobSearchStartPayload = JobSourceDiscoveryPayload & {
+  selected_sources: string[];
+  cv_profile_id?: string | null;
+};
+
+export type JobSearchStartResponse = {
+  scrape_run_id: string;
+  status: JobSearchRunStatus;
+};
+
+export type JobSearchRunListingsResponse = {
+  status: JobSearchRunStatus;
+  jobs_found: number;
+  current_source?: string | null;
+  selected_sources: string[];
+  jobs: ApiJob[];
+};
+
 export type AIProvider = "local" | "openai" | "anthropic" | "mistral" | "deepseek" | "custom";
 
 export type AIProviderSettings = {
@@ -260,6 +313,18 @@ export async function createSource(payload: SourceCreatePayload) {
 
 export async function getSourceRecommendations() {
   return apiGet<SourceRecommendation[]>("/v1/sources/recommendations");
+}
+
+export async function discoverJobSources(payload: JobSourceDiscoveryPayload) {
+  return apiPost<JobSourceDiscoveryResponse>("/v1/job-search/discover-sources", payload);
+}
+
+export async function startJobSearch(payload: JobSearchStartPayload) {
+  return apiPost<JobSearchStartResponse>("/v1/job-search/start", payload);
+}
+
+export async function getJobSearchRunListings(runId: string) {
+  return apiGet<JobSearchRunListingsResponse>(`/v1/job-search/runs/${runId}/listings`);
 }
 
 export async function createScrapeRun(payload: { source_id: string; limit?: number }) {

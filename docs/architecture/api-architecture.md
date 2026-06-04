@@ -32,6 +32,9 @@ Required JWT claims:
 | `GET` | `/v1/sources` | List job sources |
 | `POST` | `/v1/sources` | Create source |
 | `PATCH` | `/v1/sources/{source_id}` | Update source config |
+| `POST` | `/v1/job-search/discover-sources` | Discover legal public sources for a country, city/state, and keywords |
+| `POST` | `/v1/job-search/start` | Create a progressive job-search scrape run from selected source IDs |
+| `GET` | `/v1/job-search/runs/{run_id}/listings` | Poll progressive run status and jobs found so far |
 | `POST` | `/v1/sources/{source_id}/runs` | Trigger scrape run |
 | `GET` | `/v1/scrape-runs/{run_id}` | Scrape run status |
 | `GET` | `/v1/jobs` | Filtered job listing search |
@@ -50,6 +53,48 @@ Required JWT claims:
 | `POST` | `/v1/billing/checkout` | Create Stripe checkout session |
 | `POST` | `/v1/billing/portal` | Create Stripe billing portal session |
 | `POST` | `/v1/billing/stripe/webhook` | Stripe inbound webhook |
+
+## Progressive Job Search API
+
+Source discovery is deterministic and safe by default. It returns sources even when API credentials are missing, but marks those choices as `requires_configuration` or `requires_api_config_or_available` so the UI can explain what is selectable.
+
+```http
+POST /v1/job-search/discover-sources
+```
+
+```json
+{
+  "country": "France",
+  "city": "Paris",
+  "region": null,
+  "keywords": ["data scientist", "machine learning engineer"],
+  "remote_allowed": true
+}
+```
+
+```http
+POST /v1/job-search/start
+```
+
+The API creates or reuses tenant source records for the chosen adapters, creates a `job_search_run`, then runs selected sources in the background. A failure in one source is stored on the run and does not stop the others.
+
+```json
+{
+  "country": "France",
+  "city": "Paris",
+  "region": null,
+  "keywords": ["data scientist"],
+  "selected_sources": ["greenhouse", "lever"],
+  "cv_profile_id": "resume_123",
+  "remote_allowed": true
+}
+```
+
+```http
+GET /v1/job-search/runs/{run_id}/listings
+```
+
+This polling endpoint returns `running`, `completed`, `completed_with_errors`, or `failed`, the current source name, jobs found, and saved job records with `ai_score` when CV compatibility could be computed.
 
 ## GraphQL Read Models
 

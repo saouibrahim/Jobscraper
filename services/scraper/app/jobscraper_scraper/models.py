@@ -5,6 +5,14 @@ from pydantic import AnyHttpUrl, BaseModel, Field
 
 
 class SourceType(StrEnum):
+    GREENHOUSE = "greenhouse"
+    LEVER = "lever"
+    ASHBY = "ashby"
+    SMARTRECRUITERS = "smartrecruiters"
+    TEAMTAILOR = "teamtailor"
+    FRANCE_TRAVAIL = "france_travail"
+    USAJOBS = "usajobs"
+    ADZUNA = "adzuna"
     LINKEDIN = "linkedin"
     INDEED = "indeed"
     JOBTEASER = "jobteaser"

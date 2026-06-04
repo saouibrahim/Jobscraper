@@ -1,21 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, CheckCircle2, Globe2, LoaderCircle, Search, Sparkles } from "lucide-react";
 
 import {
-  createSource,
-  getProfile,
-  getSourceRecommendations,
-  getTenant,
-  type SourceRecommendation
+  discoverJobSources,
+  getPreferences,
+  listResumes,
+  startJobSearch,
+  type JobSourceChoice,
+  type ResumeRecord
 } from "@/lib/client-api";
-import {
-  STARTER_SOURCE_LIMIT,
-  canCreateIncludedStarterSource,
-  canManageSources,
-  sourceManagementRequirement
-} from "@/lib/permissions";
+import { STARTER_SOURCE_LIMIT } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function SourceRecommendations({
@@ -25,243 +22,257 @@ export function SourceRecommendations({
   existingSourceCount: number;
   onComplete?: () => void;
 }) {
-  const [recommendations, setRecommendations] = useState<SourceRecommendation[]>([]);
+  const router = useRouter();
+  const [country, setCountry] = useState("France");
+  const [city, setCity] = useState("Paris");
+  const [region, setRegion] = useState("");
+  const [keywords, setKeywords] = useState("data scientist, machine learning engineer");
+  const [remoteAllowed, setRemoteAllowed] = useState(true);
+  const [sources, setSources] = useState<JobSourceChoice[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isCheckingAccess, setIsCheckingAccess] = useState(true);
-  const [canAddSources, setCanAddSources] = useState(false);
-  const [sourceSelectionLimit, setSourceSelectionLimit] = useState(0);
+  const [resumes, setResumes] = useState<ResumeRecord[]>([]);
+  const [cvProfileId, setCvProfileId] = useState<string>("");
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    getSourceRecommendations()
-      .then((items) => {
+    Promise.all([getPreferences().catch(() => null), listResumes().catch(() => [])])
+      .then(([preferences, resumeItems]) => {
         if (!mounted) {
           return;
         }
-        setRecommendations(items);
-        setSelected(
-          items
-            .filter((item) => !isRestrictedSource(item))
-            .slice(0, Math.min(3, items.length))
-            .map((item) => item.id)
-        );
-      })
-      .catch((error) => {
-        void reportSupportEvent({
-          type: "error",
-          title: "Source recommendations failed",
-          message: errorDetail(error),
-          severity: "medium"
-        });
-        setRecommendations([]);
-        setStatus({ type: "error", message: customerSafeErrorMessage });
-      });
-
-    getProfile()
-      .then(async (profile) => {
-        const tenant = profile.permissions.includes("platform:admin")
-          ? null
-          : await getTenant(profile.tenant_id).catch(() => null);
-        if (mounted) {
-          const canAddBeyondStarter = canManageSources(profile, tenant);
-          const includedSlotsLeft = Math.max(STARTER_SOURCE_LIMIT - existingSourceCount, 0);
-          const limit = canAddBeyondStarter ? STARTER_SOURCE_LIMIT : includedSlotsLeft;
-          setCanAddSources(canAddBeyondStarter || canCreateIncludedStarterSource(profile, existingSourceCount));
-          setSourceSelectionLimit(limit);
-          setSelected((current) => current.slice(0, limit));
+        const preferredLocation = preferences?.target_locations?.[0];
+        if (preferredLocation) {
+          const parts = preferredLocation.split(",").map((part) => part.trim()).filter(Boolean);
+          if (parts[0]) {
+            setCity(parts[0]);
+          }
+          if (parts[1]) {
+            setCountry(parts[1]);
+          }
         }
-      })
-      .catch((error) => {
-        void reportSupportEvent({
-          type: "error",
-          title: "Recommended source access check failed",
-          message: errorDetail(error),
-          severity: "medium"
-        });
-        if (mounted) {
-          setCanAddSources(false);
-          setSourceSelectionLimit(0);
+        if (preferences?.target_titles?.length) {
+          setKeywords(preferences.target_titles.slice(0, 3).join(", "));
         }
+        setRemoteAllowed(preferences?.remote_preference?.includes("remote") ?? true);
+        setResumes(resumeItems);
+        setCvProfileId(resumeItems.find((resume) => resume.is_default)?.id ?? resumeItems[0]?.id ?? "");
       })
-      .finally(() => {
-        if (mounted) {
-          setIsCheckingAccess(false);
-        }
-      });
-
+      .catch(() => undefined);
     return () => {
       mounted = false;
     };
-  }, [existingSourceCount]);
+  }, []);
 
-  const selectedItems = useMemo(
-    () => recommendations.filter((item) => selected.includes(item.id)),
-    [recommendations, selected]
-  );
-  const includedSlotsLeft = Math.max(STARTER_SOURCE_LIMIT - existingSourceCount, 0);
-  const selectionLimit = Math.max(sourceSelectionLimit, 0);
+  const parsedKeywords = useMemo(() => parseKeywords(keywords), [keywords]);
+  const selectedSources = useMemo(() => sources.filter((source) => selected.includes(source.id)), [sources, selected]);
+  const selectionLimit = STARTER_SOURCE_LIMIT;
 
-  function toggle(id: string) {
-    setSelected((current) => {
-      if (current.includes(id)) {
-        return current.filter((item) => item !== id);
-      }
-      if (current.length >= selectionLimit) {
-        setStatus({
-          type: "info",
-          message: canAddSources
-            ? `Choose up to ${selectionLimit} job site(s) at once.`
-            : `Starter has ${includedSlotsLeft} source slot(s) left.`
-        });
-        return current;
-      }
-      setStatus(null);
-      return [...current, id];
-    });
-  }
-
-  async function activateSelected() {
-    if (!canAddSources) {
-      setStatus({ type: "info", message: sourceManagementRequirement() });
+  async function findSources() {
+    if (!country.trim() || !parsedKeywords.length) {
+      setStatus({ type: "info", message: "Add a country and at least one keyword before finding sources." });
       return;
     }
 
-    setIsSubmitting(true);
+    setIsDiscovering(true);
     setStatus(null);
     try {
-      const created = [];
-      const skipped = [];
-      for (const item of selectedItems) {
-        const restricted = isRestrictedSource(item);
-        const source = await createSource({
-          name: item.name,
-          type: item.type,
-          url: item.url,
-          cadence_minutes: item.cadence_minutes,
-          tags: restricted ? [...item.tags, "authorization-required"] : item.tags,
-          is_active: true
-        });
-        if (restricted) {
-          skipped.push(source.name);
-          created.push(source.name);
-          continue;
-        }
-        created.push(source.name);
-      }
-      if (skipped.length) {
-        setStatus({
-          type: "info",
-          message: `Saved ${created.length} source(s). ${skipped.join(", ")} needs official or customer-authorized access before scraping. Go to Listings to start scraping.`
-        });
-      } else {
-        setStatus({
-          type: "success",
-          message: `Saved ${created.length} source(s). Open Listings and click Start scraper to collect jobs.`
-        });
-      }
-      onComplete?.();
+      const result = await discoverJobSources({
+        country: country.trim(),
+        city: city.trim() || null,
+        region: region.trim() || null,
+        keywords: parsedKeywords,
+        remote_allowed: remoteAllowed
+      });
+      setSources(result.sources);
+      setSelected(
+        result.sources
+          .filter((source) => source.recommended && isSelectable(source))
+          .slice(0, selectionLimit)
+          .map((source) => source.id)
+      );
+      setStatus({
+        type: "success",
+        message: `Found ${result.sources.length} public source option(s). Choose up to ${selectionLimit} for this run.`
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
-        title: "Recommended source activation failed",
+        title: "Location source discovery failed",
         message: errorDetail(error),
         severity: "medium",
-        context: { selected: selectedItems.map((item) => item.name) }
+        context: { country, city, region, keywords: parsedKeywords }
       });
       setStatus({ type: "error", message: customerSafeErrorMessage });
     } finally {
-      setIsSubmitting(false);
+      setIsDiscovering(false);
     }
+  }
+
+  async function startSelectedScrape() {
+    if (!selected.length) {
+      setStatus({ type: "info", message: "Select at least one source to start scraping." });
+      return;
+    }
+    setIsStarting(true);
+    setStatus(null);
+    try {
+      const run = await startJobSearch({
+        country: country.trim(),
+        city: city.trim() || null,
+        region: region.trim() || null,
+        keywords: parsedKeywords,
+        remote_allowed: remoteAllowed,
+        selected_sources: selected,
+        cv_profile_id: cvProfileId || null
+      });
+      window.localStorage.setItem("jobscraper.activeJobSearchRunId", run.scrape_run_id);
+      window.localStorage.setItem(
+        "jobscraper.activeJobSearchLabel",
+        JSON.stringify({ country, city, region, keywords: parsedKeywords, selectedSources: selectedSources.map((source) => source.name) })
+      );
+      onComplete?.();
+      router.push(`/app/listings?run=${encodeURIComponent(run.scrape_run_id)}`);
+    } catch (error) {
+      void reportSupportEvent({
+        type: "error",
+        title: "Start job search run failed",
+        message: errorDetail(error),
+        severity: "high",
+        context: { selected, country, city, region, keywords: parsedKeywords }
+      });
+      setStatus({ type: "error", message: customerSafeErrorMessage });
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
+  function toggle(source: JobSourceChoice) {
+    if (!isSelectable(source)) {
+      setStatus({ type: "info", message: `${source.name} needs owner API configuration before it can be selected.` });
+      return;
+    }
+    setSelected((current) => {
+      if (current.includes(source.id)) {
+        return current.filter((item) => item !== source.id);
+      }
+      if (current.length >= selectionLimit) {
+        setStatus({ type: "info", message: `Choose up to ${selectionLimit} source(s) in one starter run.` });
+        return current;
+      }
+      setStatus(null);
+      return [...current, source.id];
+    });
   }
 
   return (
     <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Recommended sites</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Choose where to search</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Job search setup</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">Find public sources by location</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Recommendations use your job preferences and target locations. Save the sites you want, then run scraping from Listings.
+            Pick a market and role keywords. JobScraper suggests legal public ATS feeds, career pages, and configured APIs.
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-medium">
+              Country
+              <input value={country} onChange={(event) => setCountry(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+            </label>
+            <label className="block text-sm font-medium">
+              City
+              <input value={city} onChange={(event) => setCity(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+            </label>
+            <label className="block text-sm font-medium">
+              State or region
+              <input value={region} onChange={(event) => setRegion(event.target.value)} placeholder="California, Ile-de-France..." className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+            </label>
+            <label className="block text-sm font-medium">
+              CV for matching
+              <select value={cvProfileId} onChange={(event) => setCvProfileId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary">
+                <option value="">No CV selected</option>
+                {resumes.map((resume) => (
+                  <option key={resume.id} value={resume.id}>
+                    {resume.label}{resume.is_default ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium sm:col-span-2">
+              Keywords
+              <input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="backend engineer, data scientist" className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+            </label>
+          </div>
+          <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={remoteAllowed} onChange={(event) => setRemoteAllowed(event.target.checked)} className="h-4 w-4 accent-primary" />
+            Include remote and hybrid roles
+          </label>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" onClick={findSources} disabled={isDiscovering} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+              {isDiscovering ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
+              {isDiscovering ? "Finding..." : "Find sources"}
+            </button>
+            <button type="button" onClick={startSelectedScrape} disabled={isStarting || selected.length === 0} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60">
+              {isStarting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              {isStarting ? "Starting..." : "Start scraping"}
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Starter runs can search {selectionLimit} source(s) at once. You currently have {existingSourceCount} saved source(s), but scraping from discovered public sources is still available.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={activateSelected}
-          disabled={isSubmitting || isCheckingAccess || !canAddSources || selectedItems.length === 0}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-        >
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          {isSubmitting ? "Saving..." : canAddSources ? "Save sources" : "No source slots left"}
-        </button>
-      </div>
 
-      {!isCheckingAccess && !canAddSources ? (
-        <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-          {sourceManagementRequirement()} You can still run scraping from any connected sources on the Listings page.
-        </p>
-      ) : null}
-
-      <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {recommendations.map((item) => {
-          const isSelected = selected.includes(item.id);
-          const restricted = isRestrictedSource(item);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => toggle(item.id)}
-              className={`min-h-40 rounded-lg border p-4 text-left transition ${
-                isSelected
-                  ? "border-primary bg-primary/10"
-                  : "border-border bg-background/70 hover:border-primary/50"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{item.name}</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                    {item.region}
-                    {restricted ? " / setup required" : ""}
-                  </p>
-                </div>
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border ${
-                    isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border"
-                  }`}
-                >
-                  {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
-                </span>
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">Source choices</p>
+              <p className="mt-1 text-xs text-muted-foreground">{selected.length} selected</p>
+            </div>
+            <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {sources.length ? (
+              sources.map((source) => {
+                const isSelected = selected.includes(source.id);
+                const disabled = !isSelectable(source);
+                return (
+                  <button
+                    key={source.id}
+                    type="button"
+                    onClick={() => toggle(source)}
+                    className={`min-h-36 rounded-lg border p-4 text-left transition active:scale-[0.98] ${
+                      isSelected ? "border-primary bg-primary/10" : "border-border bg-background/70 hover:border-primary/50"
+                    } ${disabled ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold">{source.name}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">{source.type.replace("_", " ")}</p>
+                      </div>
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                        {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-sm text-muted-foreground">{source.reason}</p>
+                    <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${availabilityClass(source.availability_status)}`}>
+                      {availabilityLabel(source.availability_status)}
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="rounded-lg border border-dashed border-border bg-background/70 p-5 text-sm text-muted-foreground md:col-span-2">
+                Enter a location and keywords, then find sources.
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">{item.reason}</p>
-              {restricted ? (
-                <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                  Restricted source. Add it for setup, then use official, partner, export, or user-authorized access.
-                </p>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {item.tags.map((tag) => (
-                  <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-semibold text-muted-foreground">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </button>
-          );
-        })}
+            )}
+          </div>
+        </div>
       </div>
 
       {status ? (
-        <p
-          className={`mt-4 rounded-lg border px-3 py-2 text-sm ${
-            status.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : status.type === "error"
-                ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                : "border-border bg-background text-muted-foreground"
-          }`}
-        >
+        <p className={`mt-4 rounded-lg border px-3 py-2 text-sm ${statusClass(status.type)}`}>
           {status.message}
         </p>
       ) : null}
@@ -269,8 +280,45 @@ export function SourceRecommendations({
   );
 }
 
-function isRestrictedSource(item: SourceRecommendation) {
-  const id = item.id.toLowerCase();
-  const name = item.name.toLowerCase();
-  return id.includes("linkedin") || id.includes("glassdoor") || name.includes("linkedin") || name.includes("glassdoor");
+function parseKeywords(value: string) {
+  return value
+    .split(/[,;\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+function isSelectable(source: JobSourceChoice) {
+  return source.availability_status === "available" || source.availability_status === "requires_api_config_or_available";
+}
+
+function availabilityLabel(status: JobSourceChoice["availability_status"]) {
+  const labels: Record<JobSourceChoice["availability_status"], string> = {
+    available: "Available",
+    requires_configuration: "Needs API setup",
+    requires_api_config_or_available: "May need API setup",
+    restricted: "Restricted",
+    unavailable: "Unavailable"
+  };
+  return labels[status];
+}
+
+function availabilityClass(status: JobSourceChoice["availability_status"]) {
+  if (status === "available") {
+    return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  }
+  if (status === "requires_api_config_or_available" || status === "requires_configuration") {
+    return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+  }
+  return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+}
+
+function statusClass(type: "success" | "error" | "info") {
+  if (type === "success") {
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  }
+  if (type === "error") {
+    return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+  }
+  return "border-border bg-background text-muted-foreground";
 }
