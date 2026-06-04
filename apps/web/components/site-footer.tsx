@@ -3,7 +3,6 @@ import Link from "next/link";
 
 const productLinks = [
   { href: "/pricing", label: "Pricing" },
-  { href: "/onboarding-guide", label: "Onboarding guide" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" }
 ];

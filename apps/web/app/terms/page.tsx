@@ -8,7 +8,7 @@ export default function TermsPage() {
       eyebrow="Legal"
       title="Terms of Service"
       updated="May 29, 2026"
-      intro="These starter terms describe how JobScraper may be used. Have counsel review them before collecting payments or launching publicly."
+      intro="These Terms describe how JobScraper may be used and what customers are responsible for when using the service."
       sections={[
         {
           title: "1. Service",

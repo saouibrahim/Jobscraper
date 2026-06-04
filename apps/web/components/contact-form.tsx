@@ -9,6 +9,11 @@ export function ContactForm() {
   const [status, setStatus] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<"success" | "error">("success");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [topic, setTopic] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("topic") === "enterprise"
+      ? "enterprise"
+      : "support"
+  );
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,15 +24,16 @@ export function ContactForm() {
     const name = String(formData.get("name") ?? "");
     const email = String(formData.get("email") ?? "");
     const message = String(formData.get("message") ?? "");
+    const selectedTopic = String(formData.get("topic") ?? topic);
 
     try {
       const delivered = await reportSupportEvent({
         type: "help",
-        title: "Customer support message",
+        title: selectedTopic === "enterprise" ? "Enterprise solution request" : "Customer support message",
         message,
         severity: "medium",
         userEmail: email,
-        context: { name }
+        context: { name, topic: selectedTopic }
       });
       if (!delivered) {
         throw new Error("Support webhook delivery failed.");
@@ -62,6 +68,20 @@ export function ContactForm() {
             required
             className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
+        </label>
+        <label className="grid gap-2 text-sm font-medium">
+          Topic
+          <select
+            name="topic"
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+          >
+            <option value="support">Support</option>
+            <option value="billing">Billing</option>
+            <option value="sources">Source or listing issue</option>
+            <option value="enterprise">Enterprise solution</option>
+          </select>
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Message

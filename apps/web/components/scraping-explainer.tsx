@@ -3,23 +3,23 @@ import { DatabaseZap, FileSearch, Globe2, ShieldCheck } from "lucide-react";
 const steps = [
   {
     icon: Globe2,
-    title: "Fetch",
-    body: "The API sends the selected source to the scraper service. Scrapling fetches static pages, dynamic pages, or browser-backed pages depending on the source."
+    title: "Find public job pages",
+    body: "JobScraper checks the sources you selected, such as public ATS boards, company career pages, and configured official job APIs."
   },
   {
     icon: FileSearch,
-    title: "Extract",
-    body: "Generic selectors look for job cards, titles, companies, locations, descriptions, and apply links. Custom selectors can be added per source."
+    title: "Read useful job details",
+    body: "When a public listing is available, we collect the role title, company, location, description, salary signals, skills, and apply link."
   },
   {
     icon: DatabaseZap,
-    title: "Normalize",
-    body: "Raw listings are cleaned, deduplicated, converted into JobScraper jobs, and saved into the listings inbox."
+    title: "Rank and organize",
+    body: "Listings are cleaned, deduplicated, scored against your selected CV, and added to your inbox while the search continues."
   },
   {
     icon: ShieldCheck,
     title: "Respect Access",
-    body: "Restricted sources like LinkedIn and Glassdoor require official APIs, partner feeds, exports, or explicit customer authorization."
+    body: "We do not scrape illegally or through private, login-only, blocked, captcha-protected, or paywalled channels."
   }
 ];
 
@@ -28,7 +28,7 @@ export function ScrapingExplainer() {
     <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">How scraping works</p>
-        <h2 className="mt-1 text-lg font-semibold tracking-normal">From source URL to ranked listing inbox</h2>
+        <h2 className="mt-1 text-lg font-semibold tracking-normal">From selected sources to ranked listings</h2>
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {steps.map((step) => {

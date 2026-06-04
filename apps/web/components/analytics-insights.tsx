@@ -5,6 +5,7 @@ import {
   FileText,
   ListChecks,
   Send,
+  SlidersHorizontal,
   Sparkles
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -69,6 +70,12 @@ function MetricCard({
 }
 
 function NextActionCard({ insight }: { insight: ClientInsight }) {
+  const secondaryAction =
+    insight.nextAction.href === "/app/resumes"
+      ? { href: "/app/job-preferences", label: "Preferences", icon: SlidersHorizontal }
+      : { href: "/app/resumes", label: "CV Studio", icon: FileText };
+  const SecondaryIcon = secondaryAction.icon;
+
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-4">
@@ -90,11 +97,11 @@ function NextActionCard({ insight }: { insight: ClientInsight }) {
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
         <Link
-          href="/app/resumes"
+          href={secondaryAction.href}
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold transition hover:bg-muted"
         >
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          CV Studio
+          <SecondaryIcon className="h-4 w-4" aria-hidden="true" />
+          {secondaryAction.label}
         </Link>
       </div>
     </section>
@@ -260,10 +267,10 @@ function nextAction(
 ) {
   if (!data.sources.length) {
     return {
-      title: "Choose job sites to scrape",
-      body: "Start with a few recommended sources based on your country and target role. After that, scraping can run on those sources automatically.",
-      cta: "Choose sources",
-      href: "/app/sources"
+      title: "Start with your CV",
+      body: "Upload your CV so JobScraper can score it, extract useful skills, and help complete the required preferences before source selection.",
+      cta: "Open CV Studio",
+      href: "/app/resumes"
     };
   }
   if (!metrics.totalListings) {

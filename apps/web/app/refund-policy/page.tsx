@@ -8,7 +8,7 @@ export default function RefundPolicyPage() {
       eyebrow="Billing"
       title="Refund and Cancellation Policy"
       updated="May 29, 2026"
-      intro="This starter policy is written for a SaaS subscription product. Confirm final terms with counsel and your payment provider before launch."
+      intro="This policy explains how JobScraper handles subscription renewals, cancellations, plan changes, and refund requests."
       sections={[
         {
           title: "1. Free Trials",

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { createSource, getProfile, getTenant, type SourceCreatePayload } from "@/lib/client-api";
-import { canCreateIncludedStarterSource, canManageSources, sourceManagementRequirement } from "@/lib/permissions";
+import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function SourceCreateForm({
@@ -27,7 +27,7 @@ export function SourceCreateForm({
           ? null
           : await getTenant(profile.tenant_id).catch(() => null);
         if (mounted) {
-          setCanAddSources(canManageSources(profile, tenant) || canCreateIncludedStarterSource(profile, existingSourceCount));
+          setCanAddSources(canManageSources(profile, tenant));
         }
       })
       .catch((error) => {
@@ -63,11 +63,11 @@ export function SourceCreateForm({
         name: String(form.get("name") ?? ""),
         type: String(form.get("type") ?? "company_site") as SourceCreatePayload["type"],
         url: String(form.get("url") ?? ""),
-        cadence_minutes: Number(form.get("cadence_minutes") || 180),
+        cadence_minutes: Number(form.get("cadence_minutes") || 300),
         tags: splitList(String(form.get("tags") ?? "")),
         is_active: form.get("is_active") === "on"
       });
-      setStatus(`${source.name} saved. Go to Listings and click Start scraper when you are ready.`);
+      setStatus(`${source.name} saved. It will be available for scraping from Listings.`);
       event.currentTarget.reset();
       onComplete?.();
     } catch (error) {
@@ -106,7 +106,7 @@ export function SourceCreateForm({
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Optional custom source</p>
         <h2 className="mt-1 text-lg font-semibold">Add a specific job site</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Use this for a company careers page, ATS board, or niche job site that is not in the recommended list. This only saves the source; scraping starts from Listings.
+          Pro users can add a company careers page, ATS board, or niche job site that is not in the recommended list.
         </p>
       </div>
       <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_140px_1fr_120px_auto] lg:items-end">
@@ -130,7 +130,7 @@ export function SourceCreateForm({
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Cadence
-          <input name="cadence_minutes" type="number" min="15" defaultValue="180" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
+          <input name="cadence_minutes" type="number" min="15" defaultValue="300" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
         </label>
         <button className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
           <Plus className="h-4 w-4" aria-hidden="true" />

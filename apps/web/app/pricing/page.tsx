@@ -6,12 +6,12 @@ import { SiteHeader } from "@/components/site-header";
 
 const plans = [
   {
-    name: "Starter",
-    price: "$19",
+    name: "Free",
+    price: "$0",
     description: "For one job seeker starting a structured search.",
     cta: "Start free",
     href: "/signup",
-    features: ["3 active sources", "250 listings per month", "CV analysis", "Application pipeline", "Email support"]
+    features: ["3 selected sources", "CV analysis", "Listing inbox", "Application pipeline", "Email support"]
   },
   {
     name: "Pro",
@@ -20,15 +20,15 @@ const plans = [
     cta: "Choose Pro",
     href: "/signup",
     highlighted: true,
-    features: ["10 active sources", "2,500 listings per month", "AI job scoring", "Cover letter generation", "Priority support"]
+    features: ["10 selected sources", "Change sources anytime", "AI job scoring", "Custom sources", "Priority support"]
   },
   {
-    name: "Team",
-    price: "$149",
-    description: "For coaches, schools, or small placement teams.",
-    cta: "Contact us",
-    href: "/contact",
-    features: ["Team accounts", "Shared pipelines", "Admin controls", "Audit logs", "Custom source setup"]
+    name: "Enterprise Solutions",
+    price: "Custom",
+    description: "For schools, academies, formation centers, and placement teams.",
+    cta: "Discuss enterprise",
+    href: "/contact?topic=enterprise",
+    features: ["Custom source limits", "Shared workflows", "Admin controls", "Priority onboarding", "Custom support"]
   }
 ];
 
@@ -43,7 +43,7 @@ export default function PricingPage() {
             Start simple, scale when your search gets serious.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-            Pricing is designed around source count, listing volume, and AI usage. You can launch with Starter and upgrade as the product becomes part of your daily job search.
+            Pricing is designed around source count, source flexibility, and support. You can start free and upgrade when JobScraper becomes part of your daily search.
           </p>
         </div>
       </section>
@@ -69,7 +69,7 @@ export default function PricingPage() {
               <p className="mt-3 text-sm leading-6 text-muted-foreground">{plan.description}</p>
               <div className="mt-5 flex items-end gap-1">
                 <span className="text-4xl font-semibold">{plan.price}</span>
-                <span className="pb-1 text-sm text-muted-foreground">/month</span>
+                <span className="pb-1 text-sm text-muted-foreground">{plan.price === "Custom" ? "" : "/month"}</span>
               </div>
               <Link
                 href={plan.href}

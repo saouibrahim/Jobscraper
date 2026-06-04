@@ -54,7 +54,7 @@ export default function AboutPage() {
               ["Listings", "Deduplicated jobs from selected sources"],
               ["CV score", "AI feedback that turns into search strategy"],
               ["Pipeline", "Applications, interviews, offers, and reminders"],
-              ["Admin", "Owner-only AI provider and SaaS controls"]
+              ["Responsible sourcing", "Public career pages and accessible job sources only"]
             ].map(([label, body]) => (
               <article key={label} className="rounded-lg border border-border bg-background p-5 shadow-soft">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">

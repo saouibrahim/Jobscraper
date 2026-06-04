@@ -2,9 +2,17 @@
 
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
-import { updatePreferences, updateProfile } from "@/lib/client-api";
+import {
+  getPreferences,
+  getProfile,
+  updatePreferences,
+  updateProfile,
+  type JobSearchPreferences,
+  type UserProfile
+} from "@/lib/client-api";
 
 type ToastState = {
   type: "success" | "error";
@@ -13,8 +21,36 @@ type ToastState = {
 } | null;
 
 export function JobPreferencesForm() {
+  const router = useRouter();
   const [toast, setToast] = useState<ToastState>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [preferences, setPreferences] = useState<JobSearchPreferences | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([getProfile(), getPreferences()])
+      .then(([profileData, preferenceData]) => {
+        if (!mounted) {
+          return;
+        }
+        setProfile(profileData);
+        setPreferences(preferenceData);
+      })
+      .catch((error) => {
+        if (!mounted) {
+          return;
+        }
+        setToast({
+          type: "error",
+          title: "Profile unavailable",
+          message: friendlyError(error)
+        });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,6 +97,7 @@ export function JobPreferencesForm() {
         title: "Preferences saved",
         message: "Your job search profile was updated."
       });
+      router.push("/app/sources");
     } catch (error) {
       setToast({
         type: "error",
@@ -75,32 +112,46 @@ export function JobPreferencesForm() {
   return (
     <>
       <Toast toast={toast} onDismiss={() => setToast(null)} />
-      <form onSubmit={submit} className="grid gap-5" noValidate>
+      <form onSubmit={submit} className="grid gap-5" noValidate key={`${profile?.id ?? "loading"}-${preferences?.updated_at ?? "pending"}`}>
+        <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Fast setup</p>
+              <h2 className="mt-1 text-lg font-semibold">Fill this manually or start from your CV</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Target titles, locations, and skills are required before JobScraper can find sources.
+              </p>
+            </div>
+            <Link className="inline-flex h-11 w-fit items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" href="/app/resumes">
+              Go to CV Studio to complete this quickly
+            </Link>
+          </div>
+        </section>
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft md:grid-cols-2">
-          <Input name="current_title" label="Current title" defaultValue="Backend developer" />
-          <Input name="location" label="Location" defaultValue="Paris, France" />
-          <Input name="years_experience" label="Years experience" defaultValue="3" type="number" />
-          <Input name="work_authorization" label="Work authorization" defaultValue="EU citizen" />
-          <Input name="linkedin_url" label="LinkedIn URL" placeholder="https://linkedin.com/in/..." />
-          <Input name="github_url" label="GitHub URL" placeholder="https://github.com/..." />
-          <Input name="portfolio_url" label="Portfolio URL" placeholder="https://..." />
-          <Input name="languages" label="Languages" defaultValue="English, French" />
+          <Input name="current_title" label="Current title" defaultValue={profile?.current_title ?? ""} />
+          <Input name="location" label="Location" defaultValue={profile?.location ?? ""} />
+          <Input name="years_experience" label="Years experience" defaultValue={profile?.years_experience?.toString() ?? ""} type="number" />
+          <Input name="work_authorization" label="Work authorization" defaultValue={profile?.work_authorization ?? ""} />
+          <Input name="linkedin_url" label="LinkedIn URL" defaultValue={profile?.linkedin_url ?? ""} placeholder="https://linkedin.com/in/..." />
+          <Input name="github_url" label="GitHub URL" defaultValue={profile?.github_url ?? ""} placeholder="https://github.com/..." />
+          <Input name="portfolio_url" label="Portfolio URL" defaultValue={profile?.portfolio_url ?? ""} placeholder="https://..." />
+          <Input name="languages" label="Languages" defaultValue={profile?.languages.join(", ") ?? ""} />
         </section>
 
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft md:grid-cols-2">
-          <Input name="target_titles" label="Target titles" defaultValue="Backend Engineer, Platform Engineer" required />
-          <Input name="target_locations" label="Target locations" defaultValue="Remote, Paris, London" required />
-          <Input name="remote_preference" label="Remote preference" defaultValue="remote" required />
-          <Input name="seniority" label="Seniority" defaultValue="mid_senior" required />
-          <Input name="salary_min" label="Minimum salary" placeholder="Optional" type="number" />
-          <Input name="salary_currency" label="Currency" defaultValue="EUR" required />
-          <Input name="industries" label="Industries" defaultValue="SaaS, AI, Developer tools" />
-          <Input name="skills" label="Skills" defaultValue="Python, FastAPI, React, SQL" required />
+          <Input name="target_titles" label="Target titles" defaultValue={preferences?.target_titles.join(", ") ?? ""} required />
+          <Input name="target_locations" label="Target locations" defaultValue={preferences?.target_locations.join(", ") ?? ""} required />
+          <Input name="remote_preference" label="Remote preference" defaultValue={preferences?.remote_preference ?? "hybrid_or_remote"} required />
+          <Input name="seniority" label="Seniority" defaultValue={preferences?.seniority ?? "mid_senior"} required />
+          <Input name="salary_min" label="Minimum salary" defaultValue={preferences?.salary_min?.toString() ?? ""} placeholder="Optional" type="number" />
+          <Input name="salary_currency" label="Currency" defaultValue={preferences?.salary_currency ?? "EUR"} required />
+          <Input name="industries" label="Industries" defaultValue={preferences?.industries.join(", ") ?? ""} />
+          <Input name="skills" label="Skills" defaultValue={preferences?.skills.join(", ") ?? ""} required />
           <label className="md:col-span-2 grid gap-2 text-sm font-medium">
             Excluded keywords
             <input
               name="excluded_keywords"
-              defaultValue="unpaid, commission only"
+              defaultValue={preferences?.excluded_keywords.join(", ") ?? ""}
               className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
           </label>
@@ -112,10 +163,10 @@ export function JobPreferencesForm() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : "Save job preferences"}
+            {isSubmitting ? "Saving..." : "Save and choose sources"}
           </button>
           <Link className="h-11 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold" href="/app/resumes">
-            Go to CV Studio
+            CV Studio
           </Link>
         </div>
       </form>

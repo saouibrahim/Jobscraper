@@ -1,6 +1,6 @@
 import type { TenantRecord, UserProfile } from "@/lib/client-api";
 
-export const STARTER_SOURCE_LIMIT = 4;
+export const STARTER_SOURCE_LIMIT = 3;
 
 export function canManageSources(profile: UserProfile | null, tenant: TenantRecord | null) {
   if (!profile) {
@@ -27,5 +27,5 @@ export function canCreateIncludedStarterSource(
 }
 
 export function sourceManagementRequirement() {
-  return `Starter includes ${STARTER_SOURCE_LIMIT} sources. Adding more sources is available to platform admins and Pro/Team workspaces.`;
+  return "Custom sources are a Pro feature. Free users can still choose discovered public sources and start scraping from them.";
 }

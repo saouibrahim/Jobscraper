@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       eyebrow="Privacy"
       title="Privacy Policy"
       updated="May 29, 2026"
-      intro="This starter privacy policy explains the data JobScraper expects to process. Before launch, replace placeholders with your legal entity, processor list, and region-specific requirements."
+      intro="This Privacy Policy explains what JobScraper processes to provide CV analysis, source discovery, listing matching, application tracking, billing, support, and security."
       sections={[
         {
           title: "1. Information We Collect",
@@ -36,14 +36,14 @@ export default function PrivacyPage() {
           title: "4. Service Providers",
           body: [
             "We may use providers for authentication, hosting, databases, object storage, payments, monitoring, analytics, email, and AI processing.",
-            "Before launch, list the actual providers you use, such as Clerk, Stripe, AWS, OpenAI, Sentry, and PostHog."
+            "The active provider list depends on the deployment configuration and can include authentication, payment, hosting, storage, monitoring, analytics, email, and AI providers."
           ]
         },
         {
           title: "5. Retention",
           body: [
             "We retain account, CV, job search, application, billing, and log data as long as needed to provide the service, comply with law, prevent abuse, and resolve disputes.",
-            "Users should be able to request deletion of account and CV data through support until automated self-service deletion is implemented."
+            "Users can delete saved CVs in CV Studio and request account/data deletion through Settings or support."
           ]
         },
         {
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           title: "7. International Transfers",
           body: [
             "If users are in the EEA, UK, or Switzerland and data is processed elsewhere, appropriate safeguards may be required.",
-            "Before launch, confirm your hosting region, provider contracts, and transfer mechanisms."
+            "Where required, we use appropriate safeguards for international processing and provider contracts."
           ]
         },
         {

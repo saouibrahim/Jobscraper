@@ -1,33 +1,25 @@
-import { AIProviderSettingsPanel } from "@/components/ai-provider-settings";
 import { AccountSettingsPanel } from "@/components/account-settings";
 import { AppFrame } from "@/components/app-frame";
 import { BillingSettingsPanel } from "@/components/billing-settings";
-import { DeploymentReadinessPanel } from "@/components/deployment-readiness";
 
 export default function SettingsPage() {
   return (
-    <AppFrame title="Settings" eyebrow="Workspace configuration">
+    <AppFrame title="Settings" eyebrow="Account preferences">
       <div className="grid gap-4">
         <AccountSettingsPanel />
-        <DeploymentReadinessPanel />
         <BillingSettingsPanel />
-        <AIProviderSettingsPanel />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Card
-            title="Account access"
-            body="Clerk handles signup, login, OAuth, session redirects, and API token verification for real users."
+            title="Email notifications"
+            body="New high-match jobs and saved-job reminders can be sent by email when notification delivery is connected."
           />
           <Card
-            title="Data storage"
-            body="Supabase stores application state and CV files can use Supabase Storage through its S3-compatible endpoint."
-          />
-          <Card
-            title="Scraping schedule"
-            body="Railway Cron calls the scheduled scrape endpoint with your private cron secret so selected sources refresh automatically."
+            title="Saved job reminders"
+            body="JobScraper can remind you when a saved role has been waiting for more than 24 hours."
           />
           <Card
             title="Support"
-            body="Public contact, policy pages, refund terms, and support email are linked from the customer-facing website."
+            body="Use Contact for billing questions, account help, source issues, or enterprise requests."
           />
         </div>
       </div>

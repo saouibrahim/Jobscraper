@@ -10,9 +10,6 @@ export default function ProfilePage() {
         <Link className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" href="/app/job-preferences">
           Edit job preferences
         </Link>
-        <Link className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold" href="/app/resumes">
-          Manage CVs
-        </Link>
       </div>
       <ProfileClient />
     </AppFrame>

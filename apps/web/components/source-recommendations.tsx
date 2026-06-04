@@ -7,10 +7,13 @@ import { Check, CheckCircle2, Globe2, LoaderCircle, Search, Sparkles } from "luc
 import {
   discoverJobSources,
   getPreferences,
+  getProfile,
+  getTenant,
   listResumes,
   startJobSearch,
   type JobSourceChoice,
-  type ResumeRecord
+  type ResumeRecord,
+  type TenantPlan
 } from "@/lib/client-api";
 import { STARTER_SOURCE_LIMIT } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
@@ -32,14 +35,32 @@ export function SourceRecommendations({
   const [selected, setSelected] = useState<string[]>([]);
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
   const [cvProfileId, setCvProfileId] = useState<string>("");
+  const [selectionLimit, setSelectionLimit] = useState(STARTER_SOURCE_LIMIT);
+  const [planName, setPlanName] = useState("Free");
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [isSetupCollapsed, setIsSetupCollapsed] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([getPreferences().catch(() => null), listResumes().catch(() => [])])
-      .then(([preferences, resumeItems]) => {
+    async function loadSetup() {
+      const [preferences, resumeItems, profile] = await Promise.all([
+        getPreferences().catch(() => null),
+        listResumes().catch(() => []),
+        getProfile().catch(() => null)
+      ]);
+      const tenant = profile ? await getTenant(profile.tenant_id).catch(() => null) : null;
+      if (!mounted) {
+        return;
+      }
+      if (tenant || profile) {
+        const limit = planLimit(tenant?.plan ?? "starter", profile?.permissions.includes("platform:admin") ?? false);
+        setSelectionLimit(limit);
+        setPlanName(planLabel(tenant?.plan ?? "starter"));
+      }
+      setPreferencesReady(Boolean(preferences?.target_titles?.length && preferences.target_locations?.length && preferences.skills?.length));
         if (!mounted) {
           return;
         }
@@ -59,8 +80,8 @@ export function SourceRecommendations({
         setRemoteAllowed(preferences?.remote_preference?.includes("remote") ?? true);
         setResumes(resumeItems);
         setCvProfileId(resumeItems.find((resume) => resume.is_default)?.id ?? resumeItems[0]?.id ?? "");
-      })
-      .catch(() => undefined);
+    }
+    loadSetup().catch(() => undefined);
     return () => {
       mounted = false;
     };
@@ -68,9 +89,12 @@ export function SourceRecommendations({
 
   const parsedKeywords = useMemo(() => parseKeywords(keywords), [keywords]);
   const selectedSources = useMemo(() => sources.filter((source) => selected.includes(source.id)), [sources, selected]);
-  const selectionLimit = STARTER_SOURCE_LIMIT;
 
   async function findSources() {
+    if (!preferencesReady) {
+      setStatus({ type: "info", message: "Complete required preferences first: target titles, target locations, and skills." });
+      return;
+    }
     if (!country.trim() || !parsedKeywords.length) {
       setStatus({ type: "info", message: "Add a country and at least one keyword before finding sources." });
       return;
@@ -93,9 +117,10 @@ export function SourceRecommendations({
           .slice(0, selectionLimit)
           .map((source) => source.id)
       );
+      setIsSetupCollapsed(true);
       setStatus({
         type: "success",
-        message: `Found ${result.sources.length} public source option(s). Choose up to ${selectionLimit} for this run.`
+        message: `Found ${result.sources.length} public source option(s). Choose up to ${selectionLimit} on your ${planName} plan.`
       });
     } catch (error) {
       void reportSupportEvent({
@@ -116,6 +141,10 @@ export function SourceRecommendations({
       setStatus({ type: "info", message: "Select at least one source to start scraping." });
       return;
     }
+    if (planName === "Free" && !freePlanCanChangeSources()) {
+      setStatus({ type: "info", message: "Free plan sources can be changed every 3 hours. Pro users can change sources anytime." });
+      return;
+    }
     setIsStarting(true);
     setStatus(null);
     try {
@@ -128,6 +157,7 @@ export function SourceRecommendations({
         selected_sources: selected,
         cv_profile_id: cvProfileId || null
       });
+      window.localStorage.setItem("jobscraper.sourcesLastSavedAt", String(Date.now()));
       window.localStorage.setItem("jobscraper.activeJobSearchRunId", run.scrape_run_id);
       window.localStorage.setItem(
         "jobscraper.activeJobSearchLabel",
@@ -159,7 +189,7 @@ export function SourceRecommendations({
         return current.filter((item) => item !== source.id);
       }
       if (current.length >= selectionLimit) {
-        setStatus({ type: "info", message: `Choose up to ${selectionLimit} source(s) in one starter run.` });
+        setStatus({ type: "info", message: `Choose up to ${selectionLimit} source(s) on your ${planName} plan.` });
         return current;
       }
       setStatus(null);
@@ -170,24 +200,24 @@ export function SourceRecommendations({
   return (
     <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
-        <div>
+        <div className={`overflow-hidden transition-all duration-500 ease-out ${isSetupCollapsed ? "max-h-28" : "max-h-[720px]"}`}>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Job search setup</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Find public sources by location</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pick a market and role keywords. JobScraper suggests legal public ATS feeds, career pages, and configured APIs.
+            These values come from Preferences. Go back to Preferences if you want to change the market or target roles.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               Country
-              <input value={country} onChange={(event) => setCountry(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+              <input value={country} readOnly className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
             </label>
             <label className="block text-sm font-medium">
               City
-              <input value={city} onChange={(event) => setCity(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+              <input value={city} readOnly className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
             </label>
             <label className="block text-sm font-medium">
               State or region
-              <input value={region} onChange={(event) => setRegion(event.target.value)} placeholder="California, Ile-de-France..." className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+              <input value={region} readOnly placeholder="California, Ile-de-France..." className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
             </label>
             <label className="block text-sm font-medium">
               CV for matching
@@ -202,11 +232,11 @@ export function SourceRecommendations({
             </label>
             <label className="block text-sm font-medium sm:col-span-2">
               Keywords
-              <input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="backend engineer, data scientist" className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary" />
+              <input value={keywords} readOnly placeholder="backend engineer, data scientist" className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
             </label>
           </div>
           <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={remoteAllowed} onChange={(event) => setRemoteAllowed(event.target.checked)} className="h-4 w-4 accent-primary" />
+            <input type="checkbox" checked={remoteAllowed} readOnly disabled className="h-4 w-4 accent-primary" />
             Include remote and hybrid roles
           </label>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -216,12 +246,26 @@ export function SourceRecommendations({
             </button>
             <button type="button" onClick={startSelectedScrape} disabled={isStarting || selected.length === 0} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60">
               {isStarting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              {isStarting ? "Starting..." : "Start scraping"}
+              {isStarting ? "Saving..." : "Save sources and start scraping"}
             </button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Starter runs can search {selectionLimit} source(s) at once. You currently have {existingSourceCount} saved source(s), but scraping from discovered public sources is still available.
+            {planName} can search {selectionLimit} source(s). You currently have {existingSourceCount} saved source(s). Free users can change selected sources every 3 hours; Pro users can change them anytime.
           </p>
+          {!preferencesReady ? (
+            <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+              Required preferences are missing. Complete target titles, locations, and skills before finding sources.
+            </p>
+          ) : null}
+          {isSetupCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setIsSetupCollapsed(false)}
+              className="mt-3 text-sm font-semibold text-primary"
+            >
+              Show setup
+            </button>
+          ) : null}
         </div>
 
         <div>
@@ -230,7 +274,20 @@ export function SourceRecommendations({
               <p className="text-sm font-semibold">Source choices</p>
               <p className="mt-1 text-xs text-muted-foreground">{selected.length} selected</p>
             </div>
-            <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
+            <div className="flex items-center gap-2">
+              {sources.length ? (
+                <button
+                  type="button"
+                  onClick={startSelectedScrape}
+                  disabled={isStarting || selected.length === 0}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                >
+                  {isStarting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                  {isStarting ? "Saving..." : "Save sources"}
+                </button>
+              ) : null}
+              <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
+            </div>
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {sources.length ? (
@@ -264,7 +321,7 @@ export function SourceRecommendations({
               })
             ) : (
               <div className="rounded-lg border border-dashed border-border bg-background/70 p-5 text-sm text-muted-foreground md:col-span-2">
-                Enter a location and keywords, then find sources.
+                Complete preferences, then find sources for your selected market.
               </div>
             )}
           </div>
@@ -278,6 +335,34 @@ export function SourceRecommendations({
       ) : null}
     </section>
   );
+}
+
+function planLimit(plan: TenantPlan, isPlatformAdmin: boolean) {
+  if (isPlatformAdmin || plan === "scale") {
+    return 24;
+  }
+  if (plan === "growth") {
+    return 10;
+  }
+  return STARTER_SOURCE_LIMIT;
+}
+
+function planLabel(plan: TenantPlan) {
+  if (plan === "growth") {
+    return "Pro";
+  }
+  if (plan === "scale") {
+    return "Enterprise";
+  }
+  return "Free";
+}
+
+function freePlanCanChangeSources() {
+  const lastSaved = Number(window.localStorage.getItem("jobscraper.sourcesLastSavedAt") ?? "0");
+  if (!lastSaved) {
+    return true;
+  }
+  return Date.now() - lastSaved >= 3 * 60 * 60 * 1000;
 }
 
 function parseKeywords(value: string) {

@@ -23,10 +23,10 @@ const plans: Array<{
 }> = [
   {
     id: "starter",
-    name: "Starter",
-    price: "$19",
-    description: "For one job seeker running a focused search.",
-    features: ["3 active sources", "250 listings per month", "CV analysis", "Application pipeline"]
+    name: "Free",
+    price: "$0",
+    description: "For one job seeker starting a focused search.",
+    features: ["3 selected sources", "CV analysis", "Listing inbox", "Application pipeline"]
   },
   {
     id: "growth",
@@ -34,14 +34,7 @@ const plans: Array<{
     price: "$49",
     description: "For active searches across several markets.",
     highlighted: true,
-    features: ["10 active sources", "2,500 listings per month", "AI job scoring", "Priority support"]
-  },
-  {
-    id: "scale",
-    name: "Team",
-    price: "$149",
-    description: "For coaches, schools, and small placement teams.",
-    features: ["Shared pipelines", "Team accounts", "Admin controls", "Custom source setup"]
+    features: ["10 selected sources", "Change sources anytime", "Custom sources", "Priority support"]
   }
 ];
 
@@ -59,6 +52,15 @@ export function BillingSettingsPanel() {
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const currentPlan = useMemo(() => {
+    if (tenant?.plan === "scale") {
+      return {
+        id: "scale" as TenantPlan,
+        name: "Enterprise",
+        price: "Custom",
+        description: "Custom plan",
+        features: []
+      };
+    }
     return plans.find((plan) => plan.id === tenant?.plan) ?? plans[0];
   }, [tenant?.plan]);
 
@@ -154,7 +156,7 @@ export function BillingSettingsPanel() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Billing</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Subscription and plan limits</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Upgrade through Stripe Checkout, manage invoices in the Stripe portal, and keep scraping limits predictable as usage grows.
+            Upgrade through Stripe Checkout, manage invoices in the Stripe portal, and keep source limits predictable as your search grows.
           </p>
         </div>
 
@@ -208,7 +210,7 @@ export function BillingSettingsPanel() {
         </div>
       ) : null}
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-3">
+      <div className="mt-5 grid gap-3 lg:grid-cols-2">
         {plans.map((plan) => {
           const isCurrent = tenant?.plan === plan.id;
           return (
@@ -264,7 +266,7 @@ export function BillingSettingsPanel() {
       </div>
 
       <p className="mt-4 text-xs leading-5 text-muted-foreground">
-        Stripe handles card details, invoices, tax settings, failed payment recovery, cancellations, and receipt delivery. JobScraper only stores the Stripe customer and subscription IDs needed to keep the account plan in sync.
+        Stripe handles card details, invoices, cancellations, and receipts. Enterprise solutions for schools, academies, and placement teams are handled through Contact.
       </p>
     </section>
   );

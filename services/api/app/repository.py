@@ -477,6 +477,19 @@ class InMemoryRepository:
                     return source
         return self.create_source(payload, tenant_id=target_tenant)
 
+    def set_active_job_search_sources(self, tenant_id: str, active_source_ids: list[str]) -> None:
+        active = set(active_source_ids)
+        with self._lock:
+            for source_id, source in list(self.sources.items()):
+                if source.tenant_id != tenant_id or "job-search" not in source.tags:
+                    continue
+                should_be_active = source_id in active
+                if source.is_active != should_be_active:
+                    self.sources[source_id] = _copy_model(
+                        source,
+                        update={"is_active": should_be_active, "updated_at": _now()},
+                    )
+
     def get_source(self, source_id: str) -> SourceRead:
         return self._get(self.sources, "source", source_id)
 
@@ -1240,7 +1253,42 @@ class InMemoryRepository:
             update={"analysis": final_analysis, "updated_at": _now()}
         )
         self.resumes[resume.id] = resume
+        self._apply_resume_analysis_to_profile(final_analysis)
         return ResumeAnalyzeResponse(resume=resume, analysis=final_analysis)
+
+    def _apply_resume_analysis_to_profile(self, analysis: ResumeAnalysisRead) -> None:
+        user_id = _current_user_id.get()
+        tenant_id = _current_tenant_id.get()
+        now = _now()
+        with self._lock:
+            preferences = self.preferences_by_user.get(user_id)
+            if preferences:
+                updates = {"updated_at": now}
+                if not preferences.target_titles and analysis.target_titles:
+                    updates["target_titles"] = analysis.target_titles[:6]
+                if not preferences.skills and analysis.skills:
+                    updates["skills"] = analysis.skills[:24]
+                if preferences.seniority in {"", "mid_senior", None} and analysis.seniority:
+                    updates["seniority"] = analysis.seniority
+                if len(updates) > 1:
+                    self.preferences_by_user[user_id] = _copy_model(preferences, update=updates)
+
+            profile = self.profiles.get(user_id)
+            if profile:
+                profile_updates = {}
+                if not profile.current_title and analysis.target_titles:
+                    profile_updates["current_title"] = analysis.target_titles[0]
+                if profile.years_experience is None and analysis.years_experience is not None:
+                    profile_updates["years_experience"] = analysis.years_experience
+                if profile_updates:
+                    self.profiles[user_id] = _with_platform_permissions(
+                        _copy_model(profile, update=profile_updates)
+                    )
+
+            if user_id == self.profile.id and user_id in self.preferences_by_user:
+                self.preferences = self.preferences_by_user[user_id]
+            if tenant_id == self.default_tenant_id and user_id in self.profiles:
+                self.profile = self.profiles[user_id]
 
     def score_job(self, payload: AIScoreRequest) -> AIScoreRead:
         job_text = " ".join(
@@ -1509,7 +1557,7 @@ def _source_recommendation(
         url=url,
         description=reason,
         region=region,
-        cadence_minutes=180,
+        cadence_minutes=300,
         tags=tags,
         reason=reason,
     )

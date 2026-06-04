@@ -1,5 +1,7 @@
 from io import BytesIO
 from pathlib import Path
+import re
+from zipfile import BadZipFile, ZipFile
 
 
 class ResumeExtractionError(Exception):
@@ -9,26 +11,77 @@ class ResumeExtractionError(Exception):
 def extract_resume_text(file_name: str, content_type: str | None, content: bytes) -> str:
     suffix = Path(file_name).suffix.lower()
     normalized_type = (content_type or "").lower()
+    _validate_resume_upload(file_name, normalized_type, content)
 
-    if suffix in {".txt", ".md", ".csv"} or normalized_type.startswith("text/"):
-        return _decode_text(content)
     if suffix == ".pdf" or normalized_type == "application/pdf":
         return _extract_pdf(content)
     if suffix == ".docx" or normalized_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
         return _extract_docx(content)
     if suffix == ".doc":
-        raise ResumeExtractionError("Legacy .doc files are not supported yet. Please upload a PDF or DOCX file.")
+        raise ResumeExtractionError("Legacy .doc files cannot be safely scanned. Please upload a PDF or DOCX file.")
 
-    raise ResumeExtractionError("Unsupported CV format. Please upload a PDF, DOCX, TXT, or MD file.")
+    raise ResumeExtractionError("Unsupported CV format. Please upload a PDF or DOCX file.")
 
 
-def _decode_text(content: bytes) -> str:
-    for encoding in ("utf-8", "utf-16", "latin-1"):
-        try:
-            return content.decode(encoding).strip()
-        except UnicodeDecodeError:
-            continue
-    raise ResumeExtractionError("Could not read this text file.")
+def looks_like_resume(text: str) -> bool:
+    normalized = text.lower()
+    if len(normalized.split()) < 80:
+        return False
+    markers = [
+        "experience",
+        "employment",
+        "work history",
+        "education",
+        "skills",
+        "projects",
+        "certifications",
+        "linkedin",
+        "github",
+        "resume",
+        "curriculum vitae",
+        "professional summary",
+    ]
+    marker_hits = sum(1 for marker in markers if marker in normalized)
+    contact_signal = bool(re.search(r"[\w.\-+]+@[\w.\-]+\.\w+", normalized)) or "linkedin" in normalized
+    role_signal = any(token in normalized for token in ["engineer", "developer", "analyst", "manager", "designer", "consultant", "scientist"])
+    return marker_hits >= 2 and (contact_signal or role_signal)
+
+
+def _validate_resume_upload(file_name: str, content_type: str, content: bytes) -> None:
+    suffix = Path(file_name).suffix.lower()
+    if len(content) > 8 * 1024 * 1024:
+        raise ResumeExtractionError("CV file is too large. Please upload a PDF or DOCX under 8 MB.")
+    if suffix == ".pdf" or content_type == "application/pdf":
+        _scan_pdf(content)
+        return
+    if suffix == ".docx" or content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        _scan_docx(content)
+        return
+    raise ResumeExtractionError("Unsupported CV format. Please upload a PDF or DOCX file.")
+
+
+def _scan_pdf(content: bytes) -> None:
+    if not content.startswith(b"%PDF"):
+        raise ResumeExtractionError("This file does not look like a valid PDF.")
+    lowered = content[:2_000_000].lower()
+    blocked = [b"/javascript", b"/js", b"/openaction", b"/launch", b"/aa", b"/richmedia", b"/embeddedfile"]
+    if any(token in lowered for token in blocked):
+        raise ResumeExtractionError("This PDF contains active or embedded content and cannot be analyzed safely.")
+
+
+def _scan_docx(content: bytes) -> None:
+    try:
+        with ZipFile(BytesIO(content)) as archive:
+            names = {name.lower() for name in archive.namelist()}
+            if any(name.endswith("vbaproject.bin") or "vba" in name for name in names):
+                raise ResumeExtractionError("This Word document contains macro content and cannot be analyzed safely.")
+            relationship_files = [name for name in archive.namelist() if name.lower().endswith(".rels")]
+            for name in relationship_files:
+                data = archive.read(name)[:1_000_000].decode("utf-8", errors="ignore").lower()
+                if 'targetmode="external"' in data:
+                    raise ResumeExtractionError("This Word document contains external document links and cannot be analyzed safely.")
+    except BadZipFile as exc:
+        raise ResumeExtractionError("This file does not look like a valid DOCX document.") from exc
 
 
 def _extract_pdf(content: bytes) -> str:
@@ -36,7 +89,11 @@ def _extract_pdf(content: bytes) -> str:
         from pypdf import PdfReader
 
         reader = PdfReader(BytesIO(content))
+        if getattr(reader, "is_encrypted", False):
+            raise ResumeExtractionError("Encrypted PDFs cannot be analyzed.")
         text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+    except ResumeExtractionError:
+        raise
     except Exception as exc:
         raise ResumeExtractionError("Could not extract text from this PDF.") from exc
 

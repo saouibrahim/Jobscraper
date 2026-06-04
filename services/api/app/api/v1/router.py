@@ -69,14 +69,16 @@ from app.models import (
     UserProfileUpdate,
 )
 from app.repository import InMemoryRepository, NotFoundError, reset_request_context, set_request_context
-from app.resume_extractor import ResumeExtractionError, extract_resume_text
+from app.resume_extractor import ResumeExtractionError, extract_resume_text, looks_like_resume
 from app.scraper_client import run_scrape_source
 from app.source_discovery import discover_sources, source_choice_by_id, source_create_from_choice
 from app.storage import ResumeStorageError, resume_storage_configured, store_resume_file
 from app.support import report_internal_error
 
 router = APIRouter(prefix="/v1")
-STARTER_SOURCE_LIMIT = 4
+STARTER_SOURCE_LIMIT = 3
+PRO_SOURCE_LIMIT = 10
+MAX_RESUMES_PER_TENANT = 3
 
 
 def _platform_admin_emails() -> set[str]:
@@ -110,12 +112,10 @@ def _require_source_management(
     tenant_plan = getattr(tenant.plan, "value", str(tenant.plan))
     if "sources:write" in user.permissions and tenant_plan in {"growth", "scale"}:
         return user
-    if "sources:write" in user.permissions and len(repo.list_sources(tenant_id=user.tenant_id)) < STARTER_SOURCE_LIMIT:
-        return user
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail=f"Starter workspaces can use up to {STARTER_SOURCE_LIMIT} sources. Adding more sources is available on Pro plans or for platform admins.",
+        detail="Custom sources are available on Pro plans. Free users can still choose discovered public sources and start scraping from them.",
     )
 
 
@@ -431,6 +431,7 @@ def start_job_search(
                 tenant_id=user.tenant_id,
             ).id
         )
+    repo.set_active_job_search_sources(user.tenant_id, source_ids)
 
     run = repo.create_job_search_run(
         country=payload.country,
@@ -495,9 +496,10 @@ def get_source(
 def update_source(
     source_id: str,
     payload: SourceUpdate,
-    _: UserProfile = Depends(_require_source_write),
+    user: UserProfile = Depends(_require_source_write),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
+    _ensure_source_in_current_workspace(repo, user, source_id)
     return _or_404(lambda: repo.update_source(source_id, payload))
 
 
@@ -508,9 +510,10 @@ def update_source(
 )
 def delete_source(
     source_id: str,
-    _: UserProfile = Depends(_require_source_write),
+    user: UserProfile = Depends(_require_source_write),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> Response:
+    _ensure_source_in_current_workspace(repo, user, source_id)
     _or_404(lambda: repo.delete_source(source_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -861,6 +864,7 @@ def list_resume_metadata(
 def create_resume_metadata(
     payload: ResumeMetadataCreate, repo: InMemoryRepository = Depends(get_repository)
 ) -> ResumeMetadataRead:
+    _ensure_resume_capacity(repo)
     return repo.create_resume(payload)
 
 
@@ -906,6 +910,12 @@ async def analyze_resume(
     payload: ResumeAnalyzeRequest,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeAnalyzeResponse:
+    if not payload.resume_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Upload a PDF or DOCX CV from CV Studio before analysis.",
+        )
+    _ensure_resume_text_is_resume(payload.text)
     ai_analysis = await _resume_ai_or_502(payload)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
@@ -924,7 +934,13 @@ async def upload_and_analyze_resume(
 ) -> ResumeAnalyzeResponse:
     content = await file.read()
     user = repo.get_me()
-    object_key = None
+    _ensure_resume_capacity(repo)
+    try:
+        text = extract_resume_text(file.filename or "resume", file.content_type, content)
+    except ResumeExtractionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    _ensure_resume_text_is_resume(text)
+
     try:
         object_key = store_resume_file(
             tenant_id=user.tenant_id,
@@ -935,11 +951,6 @@ async def upload_and_analyze_resume(
         )
     except ResumeStorageError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
-
-    try:
-        text = extract_resume_text(file.filename or "resume", file.content_type, content)
-    except ResumeExtractionError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     payload = ResumeAnalyzeRequest(
         label=label,
@@ -965,6 +976,7 @@ async def reanalyze_resume(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ResumeAnalyzeResponse:
     payload = _copy_payload(payload, {"resume_id": resume_id})
+    _ensure_resume_text_is_resume(payload.text)
     ai_analysis = await _resume_ai_or_502(payload)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
@@ -1082,10 +1094,41 @@ def _job_search_source_limit(user: UserProfile, tenant_plan: str) -> int:
     if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
         return 24
     if tenant_plan == "scale":
-        return 16
+        return 24
     if tenant_plan == "growth":
-        return 8
+        return PRO_SOURCE_LIMIT
     return STARTER_SOURCE_LIMIT
+
+
+def _ensure_source_in_current_workspace(
+    repo: InMemoryRepository,
+    user: UserProfile,
+    source_id: str,
+) -> SourceRead:
+    source = _or_404(lambda: repo.get_source(source_id))
+    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
+    if source.tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"source '{source_id}' was not found",
+        )
+    return source
+
+
+def _ensure_resume_capacity(repo: InMemoryRepository) -> None:
+    if len(repo.list_resumes()) >= MAX_RESUMES_PER_TENANT:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can save up to {MAX_RESUMES_PER_TENANT} CVs. Delete one before uploading another.",
+        )
+
+
+def _ensure_resume_text_is_resume(text: str) -> None:
+    if not looks_like_resume(text):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This file does not look like a real CV. Upload a resume with work history, education, skills, and contact or role information.",
+        )
 
 
 async def _ai_or_502(callback):

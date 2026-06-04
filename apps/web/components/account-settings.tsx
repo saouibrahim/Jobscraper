@@ -82,12 +82,12 @@ export function AccountSettingsPanel() {
         <SettingCard
           icon={ShieldCheck}
           title="Access"
-          body={profile ? `${profile.role} role with ${profile.permissions.length} permission(s)` : "Role-based access is enabled."}
+          body={profile ? `${profile.role} account access` : "Account access is protected."}
         />
         <SettingCard
           icon={LockKeyhole}
           title="Security"
-          body={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? "OAuth sessions are managed by Clerk." : "Local demo sessions are active."}
+          body="Secure sign-in protects your account and workspace."
         />
       </div>
 
@@ -95,7 +95,7 @@ export function AccountSettingsPanel() {
         <div className="rounded-lg border border-border bg-background/70 p-4">
           <h3 className="text-sm font-semibold">Data controls</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your selected CV powers scraping recommendations and listing compatibility. CV deletion and default selection live in CV Studio.
+            Your selected CV powers source recommendations and listing compatibility. CV deletion and default selection live in CV Studio.
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-muted-foreground">
             <span className="rounded-full bg-muted px-2.5 py-1">CV library</span>

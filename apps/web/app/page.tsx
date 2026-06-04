@@ -19,7 +19,7 @@ import { SiteHeader } from "@/components/site-header";
 
 const metrics = [
   { label: "Sources scanned", value: "40+" },
-  { label: "Refresh cadence", value: "3h" },
+  { label: "Refresh cadence", value: "5h" },
   { label: "AI ranking", value: "CV-aware" }
 ];
 
@@ -27,7 +27,7 @@ const capabilities = [
   {
     icon: Radar,
     title: "Country-aware sourcing",
-    body: "Start from LinkedIn and Indeed, then add local boards like France Travail, APEC, Reed, StepStone, and company career pages."
+    body: "Choose public job sources by country, city, or state, including public ATS boards, official APIs, local job boards, and company career pages."
   },
   {
     icon: Sparkles,
@@ -37,12 +37,12 @@ const capabilities = [
   {
     icon: KanbanSquare,
     title: "Application CRM",
-    body: "Saved, applied, interview, offer, and follow-up states live in one pipeline with notes, tags, and reminders."
+    body: "Save roles, open the original apply link, mark applications, and track replies without losing opportunities across tabs and spreadsheets."
   },
   {
     icon: ShieldCheck,
-    title: "SaaS controls",
-    body: "Global AI provider settings stay owner-only while users get safe AI-powered analysis inside the app."
+    title: "Responsible public sourcing",
+    body: "JobScraper focuses on legally accessible public job pages and does not use private, blocked, login-only, or paywalled channels."
   }
 ];
 
@@ -166,6 +166,9 @@ export default function Home() {
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Built for real job search operations</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">From CV upload to response tracking.</h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Most job seekers waste hours checking the same sites, losing saved links, and guessing which roles fit their CV. JobScraper keeps sourcing, matching, and follow-up in one focused workspace.
+            </p>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {capabilities.map((item) => {
@@ -187,16 +190,16 @@ export default function Home() {
       <section className="border-t border-border bg-card">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Launch path</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-normal">A SaaS flow users understand immediately.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">User flow path</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-normal">A clear workflow from setup to applications.</h2>
           </div>
           <div className="grid gap-3">
             {[
-              "Create an account with OAuth",
-              "Add job preferences and target locations",
-              "Upload a CV and get an AI score",
-              "Choose suggested sources for the country",
-              "Review scraped listings and track applications"
+              "Fill CV or preferences with target roles, locations, and skills",
+              "Find public sources for the selected job market",
+              "Choose sources based on your plan",
+              "Review scraped listings from multiple sources in one inbox",
+              "Open the job link, apply, and track every response"
             ].map((item) => (
               <div key={item} className="flex items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm font-medium">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />

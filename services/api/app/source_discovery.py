@@ -262,7 +262,7 @@ def source_create_from_choice(choice: JobSourceChoiceRead, payload: JobSourceDis
         url=choice.url,
         is_active=choice.availability_status
         in {SourceAvailabilityStatus.available, SourceAvailabilityStatus.requires_api_config_or_available},
-        cadence_minutes=180,
+        cadence_minutes=300,
         tags=list(dict.fromkeys(tags)),
     )
 

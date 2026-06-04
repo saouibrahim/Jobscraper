@@ -481,8 +481,8 @@ class ResumeAnalysisRead(BaseModel):
 class ResumeAnalyzeRequest(BaseModel):
     resume_id: str | None = None
     label: str = Field(default="Uploaded resume", min_length=1, max_length=120)
-    file_name: str = Field(default="resume.txt", min_length=1, max_length=240)
-    content_type: str = Field(default="text/plain", max_length=120)
+    file_name: str = Field(default="resume.pdf", min_length=1, max_length=240)
+    content_type: str = Field(default="application/pdf", max_length=120)
     size_bytes: int = Field(default=0, ge=0)
     is_default: bool = True
     object_key: str | None = Field(default=None, max_length=1024)

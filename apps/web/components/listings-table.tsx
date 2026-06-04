@@ -325,7 +325,8 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       ) : null}
 
       {detailsListing ? (
-        <div className="border-b border-border bg-background/70 p-4">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <section className="max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-soft">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold">{detailsListing.title}</p>
@@ -376,12 +377,20 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Mark applied
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDetailsListing(null)}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
+                >
+                  Close
+                </button>
               </div>
             </div>
             <button type="button" onClick={() => setDetailsListing(null)} className="h-8 w-8 shrink-0 rounded-lg border border-border" aria-label="Close details">
               <X className="mx-auto h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+          </section>
         </div>
       ) : null}
 
