@@ -483,12 +483,40 @@ class InMemoryRepository:
     def update_source(self, source_id: str, payload: SourceUpdate) -> SourceRead:
         with self._lock:
             source = self.get_source(source_id)
+            if source.tenant_id != _current_tenant_id.get():
+                raise NotFoundError("source", source_id)
             updated = _copy_model(
                 source,
                 update={**_model_updates(payload), "updated_at": _now()}
             )
             self.sources[source_id] = updated
             return updated
+
+    def delete_source(self, source_id: str) -> None:
+        with self._lock:
+            source = self.get_source(source_id)
+            if source.tenant_id != _current_tenant_id.get():
+                raise NotFoundError("source", source_id)
+
+            del self.sources[source_id]
+            self.scrape_runs = {
+                run_id: run
+                for run_id, run in self.scrape_runs.items()
+                if run.source_id != source_id
+            }
+            for job_id, job in list(self.jobs.items()):
+                if job.source_id == source_id:
+                    tags = list(dict.fromkeys([*job.tags, "source-deleted"]))
+                    self.jobs[job_id] = _copy_model(
+                        job,
+                        update={"source_id": None, "tags": tags, "discovered_at": job.discovered_at},
+                    )
+            for run_id, run in list(self.job_search_runs.items()):
+                if source_id in run.source_ids:
+                    self.job_search_runs[run_id] = _copy_model(
+                        run,
+                        update={"source_ids": [item for item in run.source_ids if item != source_id]},
+                    )
 
     def recommend_sources(self) -> list[SourceRecommendationRead]:
         preferences = self.get_preferences()

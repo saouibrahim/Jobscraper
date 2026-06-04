@@ -2,7 +2,6 @@
 
 import { useClerk } from "@clerk/nextjs";
 import {
-  BarChart3,
   BriefcaseBusiness,
   DatabaseZap,
   FileText,
@@ -26,8 +25,7 @@ const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app/resumes", label: "CV Studio", icon: FileText },
   { href: "/app/sources", label: "Sources", icon: DatabaseZap },
   { href: "/app/listings", label: "Listings", icon: BriefcaseBusiness },
-  { href: "/app/applications", label: "Pipeline", icon: KanbanSquare },
-  { href: "/app/analytics", label: "Analytics", icon: BarChart3 }
+  { href: "/app/applications", label: "Pipeline", icon: KanbanSquare }
 ];
 
 export function AppMenuBar() {

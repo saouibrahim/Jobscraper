@@ -311,6 +311,10 @@ export async function createSource(payload: SourceCreatePayload) {
   return apiPost<SourceRecord>("/v1/sources", payload);
 }
 
+export async function deleteSource(sourceId: string) {
+  return apiDelete(`/v1/sources/${sourceId}`);
+}
+
 export async function getSourceRecommendations() {
   return apiGet<SourceRecommendation[]>("/v1/sources/recommendations");
 }

@@ -1,8 +1,5 @@
-import { AnalyticsView } from "@/components/app-views";
-import { getDashboardData } from "@/lib/api";
+import { redirect } from "next/navigation";
 
-export default async function AnalyticsPage() {
-  const dashboard = await getDashboardData();
-
-  return <AnalyticsView initialDashboard={dashboard} />;
+export default function AnalyticsPage() {
+  redirect("/app");
 }

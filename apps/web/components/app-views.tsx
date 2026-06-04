@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
-import { DashboardShell } from "@/components/dashboard-shell";
 import { ListingsTable } from "@/components/listings-table";
 import { ScrapingExplainer } from "@/components/scraping-explainer";
 import { SourceCreateForm } from "@/components/source-create-form";
@@ -15,8 +14,14 @@ import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard } = useLiveDashboardData(initialDashboard);
-  return <DashboardShell dashboard={dashboard} />;
+  const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
+
+  return (
+    <AppFrame title="Dashboard" eyebrow="Job search progress">
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+      <AnalyticsInsights data={dashboard.data} />
+    </AppFrame>
+  );
 }
 
 export function ListingsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
@@ -68,7 +73,7 @@ export function AnalyticsView({ initialDashboard }: { initialDashboard: Dashboar
   const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
 
   return (
-    <AppFrame title="Analytics" eyebrow="Job search progress">
+    <AppFrame title="Dashboard" eyebrow="Job search progress">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <AnalyticsInsights data={dashboard.data} />
     </AppFrame>

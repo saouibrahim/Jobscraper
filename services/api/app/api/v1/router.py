@@ -119,6 +119,20 @@ def _require_source_management(
     )
 
 
+def _require_source_write(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> UserProfile:
+    user = repo.get_me()
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+        return user
+    if "sources:write" in user.permissions:
+        return user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have permission to manage sources.",
+    )
+
+
 @router.get("/me", response_model=UserProfile, tags=["me"])
 def get_me(repo: InMemoryRepository = Depends(get_repository)) -> UserProfile:
     return repo.get_me()
@@ -312,7 +326,14 @@ def list_sources(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[SourceRead]:
-    return repo.list_sources(tenant_id=tenant_id)
+    user = repo.get_me()
+    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
+    if tenant_id and tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot view sources from another workspace.",
+        )
+    return repo.list_sources(tenant_id=tenant_id if is_platform_admin else user.tenant_id)
 
 
 @router.post(
@@ -459,16 +480,39 @@ def get_job_search_run_listings(
 def get_source(
     source_id: str, repo: InMemoryRepository = Depends(get_repository)
 ) -> SourceRead:
-    return _or_404(lambda: repo.get_source(source_id))
+    source = _or_404(lambda: repo.get_source(source_id))
+    user = repo.get_me()
+    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
+    if source.tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"source '{source_id}' was not found",
+        )
+    return source
 
 
 @router.patch("/sources/{source_id}", response_model=SourceRead, tags=["sources"])
 def update_source(
     source_id: str,
     payload: SourceUpdate,
+    _: UserProfile = Depends(_require_source_write),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
     return _or_404(lambda: repo.update_source(source_id, payload))
+
+
+@router.delete(
+    "/sources/{source_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["sources"],
+)
+def delete_source(
+    source_id: str,
+    _: UserProfile = Depends(_require_source_write),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> Response:
+    _or_404(lambda: repo.delete_source(source_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/scrape-runs", response_model=list[ScrapeRunRead], tags=["scrape runs"])
