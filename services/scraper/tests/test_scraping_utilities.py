@@ -5,6 +5,8 @@ from jobscraper_scraper.adapters import FakeDemoAdapter, JobSearchQuery, JobSour
 from jobscraper_scraper.compatibility import score_compatibility
 from jobscraper_scraper.deduplication import job_fingerprint, normalize_url
 from jobscraper_scraper.models import NormalizedJobListing, SourceType
+from jobscraper_scraper.models import FetchMode, ScrapeRequest, SourceConfig
+from jobscraper_scraper.scrapling_runner import ScraplingJobRunner
 from jobscraper_scraper.source_registry import adapter_for, registered_adapter_ids
 
 
@@ -62,6 +64,50 @@ class ScrapingUtilityTests(unittest.TestCase):
         self.assertGreaterEqual(result["score"], 70)
         self.assertIn("Python", result["matched_skills"])
         self.assertIn("Spark", result["missing_skills"])
+
+    def test_greenhouse_public_api_results_are_normalized(self) -> None:
+        class JsonPage:
+            def json(self):
+                return {
+                    "jobs": [
+                        {
+                            "title": "Data Engineer",
+                            "location": {"name": "Paris, France"},
+                            "content": "<p>Build Python data services.</p>",
+                            "absolute_url": "https://job-boards.greenhouse.io/example/jobs/123",
+                        }
+                    ]
+                }
+
+        source = SourceConfig(
+            source_type=SourceType.GREENHOUSE,
+            url="https://boards-api.greenhouse.io/v1/boards/example/jobs?content=true",
+            fetch_mode=FetchMode.STATIC,
+            metadata={"tags": ["keyword:data engineer", "city:Paris"]},
+        )
+        runner = ScraplingJobRunner()
+        runner._fetch = lambda _: JsonPage()
+
+        jobs = runner.scrape_preview(ScrapeRequest(source=source, limit=10))
+
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0].title, "Data Engineer")
+        self.assertEqual(jobs[0].location, "Paris, France")
+        self.assertTrue(str(jobs[0].apply_url).startswith("https://job-boards.greenhouse.io/"))
+
+    def test_api_feed_with_no_jobs_does_not_create_fake_listing(self) -> None:
+        class JsonPage:
+            def json(self):
+                return {"jobs": []}
+
+        source = SourceConfig(
+            source_type=SourceType.ASHBY,
+            url="https://api.ashbyhq.com/posting-api/job-board/example",
+        )
+        runner = ScraplingJobRunner()
+        runner._fetch = lambda _: JsonPage()
+
+        self.assertEqual(runner.scrape_preview(ScrapeRequest(source=source)), [])
 
 
 if __name__ == "__main__":

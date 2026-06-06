@@ -159,6 +159,33 @@ Invoke-RestMethod http://localhost:8000/v1/job-search/runs/YOUR_RUN_ID/listings
 
 The web flow is the same: go to Sources, enter location and keywords, find sources, select choices, and start scraping. The app redirects to Listings and refreshes while results arrive.
 
+The default selectable ATS examples are live public feeds for Greenhouse, 360Learning on Lever, Ashby, and SmartRecruiters. Future adapter stubs are shown as unavailable and cannot be selected.
+
+The landing-page discovery demo uses real public company careers URLs. Its
+`/api/demo-link-health` route checks displayed links with a 24-hour cache. On
+Vercel, `apps/web/vercel.json` also runs `/api/cron/demo-links` daily at 05:00
+UTC and logs unavailable examples. Add a strong random `CRON_SECRET` to the
+Vercel Production environment so only Vercel Cron can invoke that route.
+
+## Scraper Verification
+
+Run the project checks:
+
+```powershell
+npm run check
+npm run typecheck
+npm run lint
+```
+
+The scraper unit suite validates public-feed parsing without launching a browser:
+
+```powershell
+$env:PYTHONPATH="services/scraper/app"
+python -m unittest discover -s services/scraper/tests -v
+```
+
+Dynamic company pages require Playwright Chromium. Set `INSTALL_PLAYWRIGHT_BROWSERS=true` when building the scraper image if you want the dynamic fallback enabled. Public ATS JSON feeds work with the static Scrapling fetcher and do not require a browser binary.
+
 ## Configure External AI Analysis
 
 Production CV analysis should use the owner-managed AI provider settings in the app admin settings or the project root `.env` file. Users do not provide their own AI keys. Example OpenAI setup:

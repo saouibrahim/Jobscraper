@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app.models import JobSourceDiscoveryRequest, SourceCreate, SourceType
-from app.repository import InMemoryRepository, _normalize_url, reset_request_context, set_request_context
+from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
 from app.source_discovery import discover_sources, source_create_from_choice
 
 
@@ -35,6 +35,23 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertIn("country:United States", payload.tags)
         self.assertIn("city:San Francisco", payload.tags)
         self.assertIn("keyword:backend engineer", payload.tags)
+
+    def test_selectable_discovery_sources_use_real_public_links(self) -> None:
+        request = JobSourceDiscoveryRequest(
+            country="France",
+            city="Paris",
+            keywords=["software engineer"],
+        )
+
+        selectable = [
+            source
+            for source in discover_sources(request)
+            if source.availability_status.value in {"available", "requires_api_config_or_available"}
+        ]
+
+        self.assertTrue(selectable)
+        self.assertTrue(all("example.com" not in str(source.url) for source in selectable))
+        self.assertTrue(all(str(source.url).startswith("https://") for source in selectable))
 
     def test_url_normalization_removes_tracking_params(self) -> None:
         self.assertEqual(
@@ -77,6 +94,61 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertEqual(len(jobs), 1)
         self.assertEqual(len([job for job in repo.jobs.values() if job.tenant_id == "tenant_test"]), 1)
+
+    def test_deleting_one_source_does_not_remove_other_sources_or_tenants(self) -> None:
+        repo = InMemoryRepository()
+        first_context = set_request_context("user_a", "tenant_a")
+        try:
+            first = repo.create_source(
+                SourceCreate(name="First", type=SourceType.ats, url="https://first.example/jobs"),
+                tenant_id="tenant_a",
+            )
+            second = repo.create_source(
+                SourceCreate(name="Second", type=SourceType.ats, url="https://second.example/jobs"),
+                tenant_id="tenant_a",
+            )
+        finally:
+            reset_request_context(first_context)
+
+        other_context = set_request_context("user_b", "tenant_b")
+        try:
+            other = repo.create_source(
+                SourceCreate(name="Other tenant", type=SourceType.ats, url="https://other.example/jobs"),
+                tenant_id="tenant_b",
+            )
+        finally:
+            reset_request_context(other_context)
+
+        first_context = set_request_context("user_a", "tenant_a")
+        try:
+            repo.delete_source(first.id)
+            remaining = {source.id for source in repo.list_sources()}
+        finally:
+            reset_request_context(first_context)
+
+        self.assertNotIn(first.id, repo.sources)
+        self.assertIn(second.id, remaining)
+        self.assertIn(other.id, repo.sources)
+
+        other_context = set_request_context("user_b", "tenant_b")
+        try:
+            with self.assertRaises(NotFoundError):
+                repo.delete_source(second.id)
+        finally:
+            reset_request_context(other_context)
+
+    def test_source_delete_requires_authentication_when_auth_is_enforced(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = settings.auth_required
+        settings.auth_required = True
+        try:
+            response = client.delete("/v1/sources/source_missing")
+        finally:
+            settings.auth_required = previous
+
+        self.assertEqual(response.status_code, 401)
 
     def test_discover_sources_route(self) -> None:
         client = self._test_client()
@@ -124,6 +196,10 @@ class JobSearchWorkflowTests(unittest.TestCase):
     def _test_client(self):
         try:
             from fastapi.testclient import TestClient
+            from app.config import settings
+
+            settings.state_database_url = None
+            settings.state_file_path = None
             from app.main import create_app
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI route tests need service dependencies installed: {error.name}")

@@ -4,7 +4,6 @@ const nextConfig = {
   poweredByHeader: false,
   async redirects() {
     return [
-      { source: "/analytics", destination: "/app/analytics", permanent: false },
       { source: "/applications", destination: "/app/applications", permanent: false },
       { source: "/job-preferences", destination: "/app/job-preferences", permanent: false },
       { source: "/listings", destination: "/app/listings", permanent: false },

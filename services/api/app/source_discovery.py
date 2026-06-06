@@ -22,55 +22,56 @@ class SourceTemplate:
     regions: tuple[str, ...] = ()
     needs_env: tuple[str, ...] = ()
     recommended: bool = True
+    availability: SourceAvailabilityStatus | None = None
 
 
 ATS_TEMPLATES = [
     SourceTemplate(
         id="greenhouse",
-        name="Greenhouse public job boards",
+        name="Greenhouse public careers",
         type=SourceType.ats,
-        url="https://boards.greenhouse.io/",
-        reason="Common public ATS for startups, SaaS, AI, and technology companies.",
+        url="https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs?content=true",
+        reason="Live public Greenhouse Job Board API feed, with full job descriptions and application links.",
         tags=("ats", "greenhouse", "public-careers"),
     ),
     SourceTemplate(
         id="lever",
-        name="Lever public postings",
+        name="Lever public postings (360Learning)",
         type=SourceType.ats,
-        url="https://jobs.lever.co/",
-        reason="Common public ATS for SaaS and technology companies.",
+        url="https://api.lever.co/v0/postings/360learning?mode=json",
+        reason="Live public Lever feed from a technology employer with roles across France, Europe, and remote markets.",
         tags=("ats", "lever", "public-careers"),
     ),
     SourceTemplate(
         id="ashby",
-        name="Ashby public job boards",
+        name="Ashby public careers",
         type=SourceType.ats,
-        url="https://jobs.ashbyhq.com/",
-        reason="Popular with high-growth startups and modern tech teams.",
+        url="https://api.ashbyhq.com/posting-api/job-board/Ashby?includeCompensation=true",
+        reason="Live public Ashby postings API feed with location, workplace, description, and application data.",
         tags=("ats", "ashby", "public-careers"),
     ),
     SourceTemplate(
         id="smartrecruiters",
-        name="SmartRecruiters public postings",
+        name="SmartRecruiters public careers",
         type=SourceType.ats,
-        url="https://jobs.smartrecruiters.com/",
-        reason="Widely used by international companies with public jobs pages.",
+        url="https://api.smartrecruiters.com/v1/companies/smartrecruiters/postings?limit=100",
+        reason="Live public SmartRecruiters Posting API feed with searchable international roles.",
         tags=("ats", "smartrecruiters", "public-careers"),
     ),
     SourceTemplate(
         id="teamtailor",
         name="Teamtailor career pages",
         type=SourceType.ats,
-        url="https://www.teamtailor.com/jobs/",
-        reason="Common across European startups and scaleups.",
+        url="https://career.teamtailor.com/jobs",
+        reason="Public Teamtailor company career page, parsed conservatively with Scrapling.",
         tags=("ats", "teamtailor", "public-careers"),
     ),
     SourceTemplate(
         id="generic_career_page",
-        name="Generic company career pages",
+        name="GitHub company careers",
         type=SourceType.company_site,
-        url="https://example.com/careers",
-        reason="Finds public company career pages and detects ATS links when available.",
+        url="https://www.github.careers/careers-home",
+        reason="Real public company career page used by the generic Scrapling career-page parser.",
         tags=("company-site", "generic-careers", "ats-detection"),
     ),
 ]
@@ -275,7 +276,9 @@ def _choice_from_template(
     region: str,
 ) -> JobSourceChoiceRead:
     configured = all(os.getenv(name) for name in template.needs_env)
-    if template.needs_env and configured:
+    if template.availability is not None:
+        availability = template.availability
+    elif template.needs_env and configured:
         availability = SourceAvailabilityStatus.available
     elif template.needs_env:
         availability = SourceAvailabilityStatus.requires_configuration
@@ -319,15 +322,26 @@ def _regional_templates(country: str, macro_region: str) -> list[SourceTemplate]
 
 
 def _stub_templates() -> list[SourceTemplate]:
+    provider_urls = {
+        "workday": "https://www.workday.com/",
+        "recruitee": "https://recruitee.com/",
+        "personio": "https://www.personio.com/",
+        "bamboohr": "https://www.bamboohr.com/",
+        "workable": "https://www.workable.com/",
+        "icims": "https://www.icims.com/",
+        "successfactors": "https://www.sap.com/products/hcm/recruiting-software.html",
+        "oracle_taleo": "https://www.oracle.com/human-capital-management/recruiting/",
+    }
     return [
         SourceTemplate(
             id=source_id,
             name=name,
             type=SourceType.ats,
-            url="https://example.com/careers",
+            url=provider_urls[source_id],
             reason="Adapter interface is registered for later production support; enable only after source-specific policy review.",
             tags=("ats", "stub", source_id),
             recommended=False,
+            availability=SourceAvailabilityStatus.unavailable,
         )
         for source_id, name in ATS_STUBS
     ]

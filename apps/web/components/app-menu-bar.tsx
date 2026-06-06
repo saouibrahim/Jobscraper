@@ -8,9 +8,11 @@ import {
   KanbanSquare,
   LayoutDashboard,
   LogOut,
+  Menu,
   Settings,
   SlidersHorizontal,
-  UserRound
+  UserRound,
+  X
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +32,7 @@ const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
 
 export function AppMenuBar() {
   const pathname = usePathname();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/94 backdrop-blur">
@@ -44,7 +47,7 @@ export function AppMenuBar() {
           </span>
         </Link>
 
-        <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-2" aria-label="Application menu">
+        <nav className="hidden min-w-0 flex-1 gap-1 overflow-x-auto py-2 md:flex" aria-label="Application menu">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);
@@ -87,8 +90,40 @@ export function AppMenuBar() {
             <Settings className="h-4 w-4" aria-hidden="true" />
           </Link>
           <LogoutButton />
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen((current) => !current)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border text-muted-foreground md:hidden"
+            aria-label={isMobileMenuOpen ? "Close application menu" : "Open application menu"}
+            aria-expanded={isMobileMenuOpen}
+          >
+            {isMobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          </button>
         </div>
       </div>
+      {isMobileMenuOpen ? (
+        <nav className="border-t border-border bg-background p-3 md:hidden" aria-label="Mobile application menu">
+          <div className="grid grid-cols-2 gap-2">
+            {[...navItems, { href: "/app/profile", label: "Profile", icon: UserRound }, { href: "/app/settings", label: "Settings", icon: Settings }].map((item) => {
+              const Icon = item.icon;
+              const active = isActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
+                    active ? "bg-primary text-primary-foreground" : "border border-border bg-card text-foreground"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
     </header>
   );
 }
@@ -118,6 +153,9 @@ function ClerkLogoutButton() {
   async function logout() {
     setIsSigningOut(true);
     window.localStorage.removeItem("jobscraper.session");
+    window.sessionStorage.removeItem("jobscraper.session");
+    window.localStorage.removeItem("jobscraper.lastActivityAt");
+    window.sessionStorage.removeItem("jobscraper.lastActivityAt");
     await signOut({ redirectUrl: "/" });
   }
 
@@ -135,6 +173,9 @@ function LocalLogoutButton() {
   function logout() {
     setIsSigningOut(true);
     window.localStorage.removeItem("jobscraper.session");
+    window.sessionStorage.removeItem("jobscraper.session");
+    window.localStorage.removeItem("jobscraper.lastActivityAt");
+    window.sessionStorage.removeItem("jobscraper.lastActivityAt");
     window.location.assign("/login");
   }
 

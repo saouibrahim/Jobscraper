@@ -12,6 +12,7 @@ export function LoginForm() {
   const [email, setEmail] = useState("demo@jobscraper.local");
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,7 +20,7 @@ export function LoginForm() {
     setStatus(null);
     try {
       const session = await createDemoSession({ name, email });
-      saveSession(session);
+      saveSession(session, rememberMe);
       setStatus(session.message);
       router.push("/app/job-preferences");
     } catch (error) {
@@ -54,6 +55,15 @@ export function LoginForm() {
             />
           </label>
         </div>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(event) => setRememberMe(event.target.checked)}
+            className="h-4 w-4 accent-primary"
+          />
+          Remember me on this device
+        </label>
         <button
           className="mt-5 h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           disabled={isSubmitting}

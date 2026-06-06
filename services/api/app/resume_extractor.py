@@ -63,10 +63,66 @@ def _validate_resume_upload(file_name: str, content_type: str, content: bytes) -
 def _scan_pdf(content: bytes) -> None:
     if not content.startswith(b"%PDF"):
         raise ResumeExtractionError("This file does not look like a valid PDF.")
-    lowered = content[:2_000_000].lower()
-    blocked = [b"/javascript", b"/js", b"/openaction", b"/launch", b"/aa", b"/richmedia", b"/embeddedfile"]
-    if any(token in lowered for token in blocked):
-        raise ResumeExtractionError("This PDF contains active or embedded content and cannot be analyzed safely.")
+
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(BytesIO(content), strict=False)
+        if getattr(reader, "is_encrypted", False):
+            raise ResumeExtractionError("Encrypted PDFs cannot be analyzed.")
+        if _pdf_contains_active_content(reader):
+            raise ResumeExtractionError("This PDF contains active or embedded content and cannot be analyzed safely.")
+    except ResumeExtractionError:
+        raise
+    except Exception as exc:
+        raise ResumeExtractionError("This file does not look like a valid PDF.") from exc
+
+
+def _pdf_contains_active_content(reader) -> bool:
+    root = _resolve_pdf_object(reader.trailer.get("/Root"))
+    if not isinstance(root, dict):
+        return True
+
+    names = _resolve_pdf_object(root.get("/Names"))
+    if isinstance(names, dict) and any(key in names for key in ("/JavaScript", "/EmbeddedFiles")):
+        return True
+
+    if _unsafe_pdf_action(root.get("/OpenAction")) or _unsafe_pdf_action(root.get("/AA")):
+        return True
+
+    for page in reader.pages:
+        if _unsafe_pdf_action(page.get("/AA")):
+            return True
+        annotations = _resolve_pdf_object(page.get("/Annots")) or []
+        for annotation in annotations:
+            annotation_object = _resolve_pdf_object(annotation)
+            if not isinstance(annotation_object, dict):
+                continue
+            if annotation_object.get("/Subtype") in {"/FileAttachment", "/RichMedia"}:
+                return True
+            if _unsafe_pdf_action(annotation_object.get("/A")) or _unsafe_pdf_action(annotation_object.get("/AA")):
+                return True
+    return False
+
+
+def _unsafe_pdf_action(value, depth: int = 0) -> bool:
+    if value is None or depth > 8:
+        return False
+    resolved = _resolve_pdf_object(value)
+    if isinstance(resolved, dict):
+        action_type = str(resolved.get("/S") or "")
+        if action_type in {"/JavaScript", "/Launch", "/SubmitForm", "/ImportData", "/Rendition"}:
+            return True
+        return any(_unsafe_pdf_action(item, depth + 1) for item in resolved.values())
+    if isinstance(resolved, (list, tuple)):
+        return any(_unsafe_pdf_action(item, depth + 1) for item in resolved)
+    return False
+
+
+def _resolve_pdf_object(value):
+    if hasattr(value, "get_object"):
+        return value.get_object()
+    return value
 
 
 def _scan_docx(content: bytes) -> None:

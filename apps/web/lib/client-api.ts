@@ -4,6 +4,7 @@ import {
   type ApiAnalytics,
   type ApiJob,
   type ApiKanban,
+  type ApiPreferences,
   type ApiResume,
   type ApiSource,
   type DashboardResult
@@ -337,16 +338,17 @@ export async function createScrapeRun(payload: { source_id: string; limit?: numb
 
 export async function getDashboardClientData(): Promise<DashboardResult> {
   try {
-    const [sources, jobs, kanban, analytics, resumes] = await Promise.all([
+    const [sources, jobs, kanban, analytics, resumes, preferences] = await Promise.all([
       apiGet<ApiSource[]>("/v1/sources"),
       apiGet<ApiJob[]>("/v1/jobs"),
       apiGet<ApiKanban>("/v1/applications/kanban"),
       apiGet<ApiAnalytics>("/v1/analytics/overview"),
-      apiGet<ApiResume[]>("/v1/resumes")
+      apiGet<ApiResume[]>("/v1/resumes"),
+      apiGet<ApiPreferences>("/v1/profile/preferences")
     ]);
 
     return {
-      data: composeDashboardData(sources, jobs, kanban, analytics, resumes),
+      data: composeDashboardData(sources, jobs, kanban, analytics, resumes, preferences),
       mode: "api",
       apiUrl: browserApiUrl
     };
@@ -436,8 +438,13 @@ export async function uploadAndAnalyzeResume(payload: {
   return apiFormPost<ResumeAnalyzeResponse>("/v1/resumes/upload-analyze", formData);
 }
 
-export function saveSession(session: { access_token: string; user: UserProfile }) {
-  window.localStorage.setItem("jobscraper.session", JSON.stringify(session));
+export function saveSession(session: { access_token: string; user: UserProfile }, rememberMe = true) {
+  const target = rememberMe ? window.localStorage : window.sessionStorage;
+  const other = rememberMe ? window.sessionStorage : window.localStorage;
+  target.setItem("jobscraper.session", JSON.stringify(session));
+  other.removeItem("jobscraper.session");
+  window.localStorage.setItem("jobscraper.rememberMe", String(rememberMe));
+  window.sessionStorage.setItem("jobscraper.browserSession", "active");
 }
 
 export function apiBaseUrl() {
@@ -531,7 +538,9 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
     return { Authorization: `Bearer ${token}` };
   }
 
-  const rawSession = window.localStorage.getItem("jobscraper.session");
+  const rawSession =
+    window.localStorage.getItem("jobscraper.session") ??
+    window.sessionStorage.getItem("jobscraper.session");
   if (!rawSession) {
     return {};
   }

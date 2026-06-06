@@ -62,6 +62,11 @@ export type DashboardData = {
   listings: JobListing[];
   applications: ApplicationCard[];
   analytics: DashboardAnalytics;
+  setup: {
+    hasAnalyzedCv: boolean;
+    hasPreferences: boolean;
+    hasCompletedScrape: boolean;
+  };
 };
 
 export type DashboardResult = {
@@ -137,10 +142,21 @@ export type ApiResume = {
   } | null;
 };
 
+export type ApiPreferences = {
+  target_titles: string[];
+  target_locations: string[];
+  skills: string[];
+};
+
 export const emptyDashboardData: DashboardData = {
   sources: [],
   listings: [],
   applications: [],
+  setup: {
+    hasAnalyzedCv: false,
+    hasPreferences: false,
+    hasCompletedScrape: false
+  },
   analytics: {
     activeListings: 0,
     newMatches: 0,
@@ -209,7 +225,8 @@ export function composeDashboardData(
   jobs: ApiJob[],
   kanban: ApiKanban,
   analytics: ApiAnalytics,
-  resumes: ApiResume[] = []
+  resumes: ApiResume[] = [],
+  preferences?: ApiPreferences | null
 ): DashboardData {
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
   const jobsById = new Map(jobs.map((job) => [job.id, job]));
@@ -261,6 +278,15 @@ export function composeDashboardData(
       tags: job.tags
     })),
     applications,
+    setup: {
+      hasAnalyzedCv: resumes.some((resume) => Boolean(resume.analysis)),
+      hasPreferences: Boolean(
+        preferences?.target_titles?.length &&
+          preferences.target_locations?.length &&
+          preferences.skills?.length
+      ),
+      hasCompletedScrape: jobs.length > 0 || sources.some((source) => Boolean(source.last_run_at))
+    },
     analytics: {
       activeListings: analytics.total_jobs,
       newMatches: Math.max(analytics.jobs_discovered_7d, 0),

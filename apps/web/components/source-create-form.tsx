@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { createSource, getProfile, getTenant, type SourceCreatePayload } from "@/lib/client-api";
-import { canManageSources, sourceManagementRequirement } from "@/lib/permissions";
+import { canManageSources } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function SourceCreateForm({
@@ -92,12 +92,7 @@ export function SourceCreateForm({
   }
 
   if (!canAddSources) {
-    return (
-      <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
-        <p className="text-sm font-semibold">Source creation is gated</p>
-        <p className="mt-2 text-sm text-muted-foreground">{sourceManagementRequirement()}</p>
-      </section>
-    );
+    return null;
   }
 
   return (

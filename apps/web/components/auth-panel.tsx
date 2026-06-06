@@ -2,13 +2,14 @@
 
 import { SignIn, SignUp } from "@clerk/nextjs";
 import { Github, LockKeyhole, Mail } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { LoginForm } from "@/components/login-form";
 
 export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const redirectProps = {
     fallbackRedirectUrl: "/app",
@@ -16,18 +17,24 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
     oauthFlow: "redirect" as const
   };
 
+  useEffect(() => {
+    window.sessionStorage.setItem("jobscraper.browserSession", "active");
+  }, []);
+
   function showAuthLoading(event: MouseEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement | null;
     if (!target?.closest("button,a")) {
       return;
     }
+    window.localStorage.setItem("jobscraper.rememberMe", String(rememberMe));
+    window.sessionStorage.setItem("jobscraper.browserSession", "active");
     setIsAuthLoading(true);
     window.setTimeout(() => setIsAuthLoading(false), 9000);
   }
 
   if (hasClerk) {
     return (
-      <div className="flex justify-center" onClickCapture={showAuthLoading}>
+      <div className="grid justify-center gap-3" onClickCapture={showAuthLoading}>
         {isAuthLoading ? (
           <LoadingOverlay message={mode === "sign-in" ? "Signing you in" : "Creating your account"} />
         ) : null}
@@ -36,6 +43,20 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
         ) : (
           <SignUp routing="hash" signInUrl="/login" signInForceRedirectUrl="/app" signInFallbackRedirectUrl="/app" {...redirectProps} />
         )}
+        {mode === "sign-in" ? (
+          <label className="mx-auto flex w-full max-w-[400px] items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => {
+                setRememberMe(event.target.checked);
+                window.localStorage.setItem("jobscraper.rememberMe", String(event.target.checked));
+              }}
+              className="h-4 w-4 accent-primary"
+            />
+            Remember me on this device
+          </label>
+        ) : null}
       </div>
     );
   }

@@ -30,7 +30,11 @@ The current app flow supports location-based source discovery: users enter a cou
 6. The app opens Listings and polls the active run while the API starts selected sources in the background.
 7. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
 
-The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured.
+The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. Greenhouse, Lever, Ashby, and SmartRecruiters use their public job-posting JSON feeds; Teamtailor and generic company career pages use the layered HTML fetcher.
+
+Selectable discovery examples always use real public URLs. The landing-page examples link to real company career sites, and the web health route rechecks each displayed link with a 24-hour cache.
+
+Authenticated app sessions expire after one hour without pointer, keyboard, touch, or scroll activity. Login offers `Remember me`; disabling it keeps the local session in browser-session storage instead of persistent storage.
 
 ## Target Stack
 
@@ -71,6 +75,10 @@ The optional compose profiles are:
 
 - `app`: builds and runs `api` on port `8000`, `scraper` on port `8010`, and `ai` on port `8020`.
 - `web`: builds and starts the Next.js app on port `3000`.
+
+The public discovery demo links to real careers pages. Vercel checks all demo
+links daily through the protected `/api/cron/demo-links` route when
+`CRON_SECRET` is configured.
 
 Build the Python service images directly with:
 

@@ -30,7 +30,7 @@ export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <NextActionCard insight={insight} />
+        {!data.setup.hasCompletedScrape ? <NextActionCard data={data} /> : null}
         <ChecklistCard data={data} />
       </section>
 
@@ -69,39 +69,44 @@ function MetricCard({
   );
 }
 
-function NextActionCard({ insight }: { insight: ClientInsight }) {
-  const secondaryAction =
-    insight.nextAction.href === "/app/resumes"
-      ? { href: "/app/job-preferences", label: "Preferences", icon: SlidersHorizontal }
-      : { href: "/app/resumes", label: "CV Studio", icon: FileText };
-  const SecondaryIcon = secondaryAction.icon;
+function NextActionCard({ data }: { data: DashboardData }) {
+  const action = data.setup.hasAnalyzedCv
+    ? {
+        title: "Add your job preferences",
+        body: "Tell JobScraper which roles, locations, and skills matter before choosing public job sources.",
+        cta: "Open Preferences",
+        href: "/app/job-preferences",
+        icon: SlidersHorizontal
+      }
+    : {
+        title: "Start with your CV",
+        body: "Upload and analyze your CV so JobScraper can extract skills and prepare more accurate job matches.",
+        cta: "Open CV Studio",
+        href: "/app/resumes",
+        icon: FileText
+      };
+  const ActionIcon = action.icon;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">What to do next</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">{insight.nextAction.title}</h2>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{action.title}</h2>
         </div>
         <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <ListChecks className="h-5 w-5" aria-hidden="true" />
         </span>
       </div>
-      <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{insight.nextAction.body}</p>
+      <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{action.body}</p>
       <div className="mt-5 flex flex-wrap gap-2">
         <Link
-          href={insight.nextAction.href}
+          href={action.href}
           className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
         >
-          {insight.nextAction.cta}
+          <ActionIcon className="h-4 w-4" aria-hidden="true" />
+          {action.cta}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-        <Link
-          href={secondaryAction.href}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold transition hover:bg-muted"
-        >
-          <SecondaryIcon className="h-4 w-4" aria-hidden="true" />
-          {secondaryAction.label}
         </Link>
       </div>
     </section>
@@ -111,14 +116,14 @@ function NextActionCard({ insight }: { insight: ClientInsight }) {
 function ChecklistCard({ data }: { data: DashboardData }) {
   const rows = [
     {
-      label: "Job preferences added",
-      done: Boolean(data.listings.length || data.sources.length),
-      href: "/app/job-preferences"
+      label: "CV analyzed",
+      done: data.setup.hasAnalyzedCv,
+      href: "/app/resumes"
     },
     {
-      label: "CV analyzed",
-      done: data.listings.some((listing) => listing.matchScore > 0),
-      href: "/app/resumes"
+      label: "Job preferences added",
+      done: data.setup.hasPreferences,
+      href: "/app/job-preferences"
     },
     {
       label: "Sources connected",
@@ -126,7 +131,7 @@ function ChecklistCard({ data }: { data: DashboardData }) {
       href: "/app/sources"
     },
     {
-      label: "Applications tracked",
+      label: "Applications connected",
       done: data.applications.length > 0,
       href: "/app/applications"
     }
@@ -227,7 +232,6 @@ type ClientInsight = {
   applyRate: number;
   topJobs: JobListing[];
   stageCounts: Record<ApplicationStage, number>;
-  nextAction: { title: string; body: string; cta: string; href: string };
 };
 
 function buildClientInsight(data: DashboardData): ClientInsight {
@@ -252,56 +256,7 @@ function buildClientInsight(data: DashboardData): ClientInsight {
     responseCount: stageCounts.interview + stageCounts.offer,
     applyRate: percent(appliedCount, totalListings),
     topJobs,
-    stageCounts,
-    nextAction: nextAction(data, { totalListings, highFitCount, stageCounts })
-  };
-}
-
-function nextAction(
-  data: DashboardData,
-  metrics: {
-    totalListings: number;
-    highFitCount: number;
-    stageCounts: Record<ApplicationStage, number>;
-  }
-) {
-  if (!data.sources.length) {
-    return {
-      title: "Start with your CV",
-      body: "Upload your CV so JobScraper can score it, extract useful skills, and help complete the required preferences before source selection.",
-      cta: "Open CV Studio",
-      href: "/app/resumes"
-    };
-  }
-  if (!metrics.totalListings) {
-    return {
-      title: "Run your first scrape",
-      body: "Sources are connected, but no jobs are in your inbox yet. Run scraping from the Sources page.",
-      cta: "Open sources",
-      href: "/app/sources"
-    };
-  }
-  if (metrics.highFitCount > 0 && metrics.stageCounts.applied === 0) {
-    return {
-      title: "Apply to the strongest matches",
-      body: "You have jobs that look compatible with your CV. Open the listing inbox, review the best fits, and mark the ones you apply to.",
-      cta: "Review listings",
-      href: "/app/listings"
-    };
-  }
-  if (metrics.stageCounts.saved > metrics.stageCounts.applied) {
-    return {
-      title: "Move saved jobs forward",
-      body: "Some jobs are saved but not applied. Pick the strongest ones and move them into Applied once you submit.",
-      cta: "Open pipeline",
-      href: "/app/applications"
-    };
-  }
-  return {
-    title: "Keep tracking responses",
-    body: "Update jobs when you get a reply. The tracker becomes more useful when applied, interview, offer, and rejection statuses stay current.",
-    cta: "Open pipeline",
-    href: "/app/applications"
+    stageCounts
   };
 }
 

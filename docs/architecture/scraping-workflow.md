@@ -49,6 +49,17 @@ The scraper uses [fetchers.py](A:/codeProjects/Jobscraper/services/scraper/app/j
 3. `StealthyFetcher` only when a source is explicitly configured for it and legally acceptable.
 4. Captchas, login pages, paywalls, fake accounts, and private APIs are not bypassed.
 
+The repository pins Scrapling `0.4.8`, whose static request API is `Fetcher.get()`. The wrapper also detects newer releases that expose `Fetcher.fetch()`, so the service stays compatible with both the pinned deployment and the newer submodule README.
+
+The current working public-feed parsers are:
+
+- Greenhouse Job Board API
+- Lever Postings API
+- Ashby public Job Postings API
+- SmartRecruiters Posting API
+
+These parsers read JSON through Scrapling, normalize each job, preserve the public application URL, rank keyword/location relevance, and return no listing when a feed is empty. They never manufacture a fallback job from a provider homepage.
+
 ## Deduplication
 
 Deduplication should be layered:

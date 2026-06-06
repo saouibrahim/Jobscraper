@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Globe2, LoaderCircle, Search, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, Crown, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from "lucide-react";
+import Link from "next/link";
 
 import {
   discoverJobSources,
@@ -42,6 +43,7 @@ export function SourceRecommendations({
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
+  const [showPlanDialog, setShowPlanDialog] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -189,7 +191,7 @@ export function SourceRecommendations({
         return current.filter((item) => item !== source.id);
       }
       if (current.length >= selectionLimit) {
-        setStatus({ type: "info", message: `Choose up to ${selectionLimit} source(s) on your ${planName} plan.` });
+        setShowPlanDialog(true);
         return current;
       }
       setStatus(null);
@@ -198,6 +200,7 @@ export function SourceRecommendations({
   }
 
   return (
+    <>
     <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
         <div className={`overflow-hidden transition-all duration-500 ease-out ${isSetupCollapsed ? "max-h-28" : "max-h-[720px]"}`}>
@@ -252,11 +255,6 @@ export function SourceRecommendations({
           <p className="mt-3 text-xs text-muted-foreground">
             {planName} can search {selectionLimit} source(s). You currently have {existingSourceCount} saved source(s). Free users can change selected sources every 3 hours; Pro users can change them anytime.
           </p>
-          {!preferencesReady ? (
-            <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-              Required preferences are missing. Complete target titles, locations, and skills before finding sources.
-            </p>
-          ) : null}
           {isSetupCollapsed ? (
             <button
               type="button"
@@ -275,6 +273,14 @@ export function SourceRecommendations({
               <p className="mt-1 text-xs text-muted-foreground">{selected.length} selected</p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPlanDialog(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+              >
+                <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                Source limits
+              </button>
               {sources.length ? (
                 <button
                   type="button"
@@ -295,28 +301,37 @@ export function SourceRecommendations({
                 const isSelected = selected.includes(source.id);
                 const disabled = !isSelectable(source);
                 return (
-                  <button
+                  <article
                     key={source.id}
-                    type="button"
-                    onClick={() => toggle(source)}
                     className={`min-h-36 rounded-lg border p-4 text-left transition active:scale-[0.98] ${
                       isSelected ? "border-primary bg-primary/10" : "border-border bg-background/70 hover:border-primary/50"
                     } ${disabled ? "opacity-60" : ""}`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{source.name}</p>
-                        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">{source.type.replace("_", " ")}</p>
+                    <button type="button" onClick={() => toggle(source)} className="w-full text-left">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold">{source.name}</p>
+                          <p className="mt-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">{source.type.replace("_", " ")}</p>
+                        </div>
+                        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                          {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                        </span>
                       </div>
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-                        {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <p className="mt-3 text-sm text-muted-foreground">{source.reason}</p>
+                      <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${availabilityClass(source.availability_status)}`}>
+                        {availabilityLabel(source.availability_status)}
                       </span>
-                    </div>
-                    <p className="mt-3 text-sm text-muted-foreground">{source.reason}</p>
-                    <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${availabilityClass(source.availability_status)}`}>
-                      {availabilityLabel(source.availability_status)}
-                    </span>
-                  </button>
+                    </button>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                    >
+                      Open public source
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </article>
                 );
               })
             ) : (
@@ -334,6 +349,33 @@ export function SourceRecommendations({
         </p>
       ) : null}
     </section>
+    {showPlanDialog ? (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="source-plan-title">
+        <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
+              <Crown className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <button type="button" onClick={() => setShowPlanDialog(false)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label="Close">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <h2 id="source-plan-title" className="mt-4 text-lg font-semibold">Choose more job sources with Pro</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Your {planName} plan can use {selectionLimit} source(s) per search. Pro accounts can choose up to 10 public sources and add custom company career pages.
+          </p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setShowPlanDialog(false)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
+              Continue with {selectionLimit}
+            </button>
+            <Link href="/pricing" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              View Pro plan
+            </Link>
+          </div>
+        </section>
+      </div>
+    ) : null}
+    </>
   );
 }
 

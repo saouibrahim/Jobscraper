@@ -103,6 +103,7 @@ class Settings(BaseSettings):
         env_prefix="JOBSCRAPER_API_",
         env_file=(".env", "../../.env"),
         env_file_encoding="utf-8",
+        extra="ignore",
     )
 
 

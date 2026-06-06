@@ -26,6 +26,7 @@ export function JobPreferencesForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [preferences, setPreferences] = useState<JobSearchPreferences | null>(null);
+  const [isFirstSave, setIsFirstSave] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -36,6 +37,7 @@ export function JobPreferencesForm() {
         }
         setProfile(profileData);
         setPreferences(preferenceData);
+        setIsFirstSave(!hasRequiredPreferences(preferenceData));
       })
       .catch((error) => {
         if (!mounted) {
@@ -71,6 +73,7 @@ export function JobPreferencesForm() {
 
     try {
       await updateProfile({
+        phone: optionalString(form.get("phone")),
         current_title: optionalString(form.get("current_title")),
         location: optionalString(form.get("location")),
         years_experience: optionalNumber(form.get("years_experience")),
@@ -95,9 +98,14 @@ export function JobPreferencesForm() {
       setToast({
         type: "success",
         title: "Preferences saved",
-        message: "Your job search profile was updated."
+        message: isFirstSave
+          ? "Your profile is ready. Choose the public sources you want to search."
+          : "Your job search profile was updated."
       });
-      router.push("/app/sources");
+      if (isFirstSave) {
+        setIsFirstSave(false);
+        router.push("/app/sources");
+      }
     } catch (error) {
       setToast({
         type: "error",
@@ -130,6 +138,7 @@ export function JobPreferencesForm() {
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft md:grid-cols-2">
           <Input name="current_title" label="Current title" defaultValue={profile?.current_title ?? ""} />
           <Input name="location" label="Location" defaultValue={profile?.location ?? ""} />
+          <Input name="phone" label="Phone" defaultValue={profile?.phone ?? ""} />
           <Input name="years_experience" label="Years experience" defaultValue={profile?.years_experience?.toString() ?? ""} type="number" />
           <Input name="work_authorization" label="Work authorization" defaultValue={profile?.work_authorization ?? ""} />
           <Input name="linkedin_url" label="LinkedIn URL" defaultValue={profile?.linkedin_url ?? ""} placeholder="https://linkedin.com/in/..." />
@@ -163,11 +172,8 @@ export function JobPreferencesForm() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : "Save and choose sources"}
+            {isSubmitting ? "Saving..." : "Save"}
           </button>
-          <Link className="h-11 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold" href="/app/resumes">
-            CV Studio
-          </Link>
         </div>
       </form>
     </>
@@ -307,4 +313,12 @@ function isValidUrl(value: string) {
   } catch {
     return false;
   }
+}
+
+function hasRequiredPreferences(preferences: JobSearchPreferences) {
+  return Boolean(
+    preferences.target_titles.length &&
+      preferences.target_locations.length &&
+      preferences.skills.length
+  );
 }

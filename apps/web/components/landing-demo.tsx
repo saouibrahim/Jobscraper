@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock3, ExternalLink, Filter, Globe2, Search, Sparkles } from "lucide-react";
+
+import { demoJobLinks } from "@/lib/demo-job-links";
 
 type JobType = "Product Engineer" | "Data Analyst" | "Marketing Manager" | "UX Designer";
 type Country = "France" | "United States" | "United Kingdom" | "Germany";
@@ -398,10 +400,16 @@ export function LandingDemo() {
   const sources = countrySources[country];
   const discoveredCount = useMemo(() => jobs.reduce((sum, job) => sum + job.score, 0) + sources.length * 17, [jobs, sources]);
 
+  useEffect(() => {
+    jobs.forEach((job) => {
+      void fetch(`/api/demo-link-health?company=${encodeURIComponent(job.company)}`);
+    });
+  }, [jobs]);
+
   return (
     <section id="demo" className="border-y border-border bg-card">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
-        <div className="flex flex-col justify-center">
+      <div className="mx-auto grid min-w-0 max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
+        <div className="flex min-w-0 flex-col justify-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Live scraping preview</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">Try the discovery flow before signing up.</h2>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
@@ -441,7 +449,7 @@ export function LandingDemo() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-border bg-background shadow-panel">
+        <div className="min-w-0 rounded-lg border border-border bg-background shadow-panel">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold">{discoveredCount} listings discovered</p>
@@ -476,13 +484,15 @@ export function LandingDemo() {
                       {job.company} · {job.location}
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  <a
+                    href={demoJobLinks[job.company]}
+                    target="_blank"
+                    rel="noreferrer"
                     className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold transition hover:bg-muted"
                   >
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    View
-                  </button>
+                    View careers
+                  </a>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {job.tags.map((tag) => (

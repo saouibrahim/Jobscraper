@@ -32,6 +32,7 @@ Required JWT claims:
 | `GET` | `/v1/sources` | List job sources |
 | `POST` | `/v1/sources` | Create source |
 | `PATCH` | `/v1/sources/{source_id}` | Update source config |
+| `DELETE` | `/v1/sources/{source_id}` | Delete one source in the authenticated user's tenant |
 | `POST` | `/v1/job-search/discover-sources` | Discover legal public sources for a country, city/state, and keywords |
 | `POST` | `/v1/job-search/start` | Create a progressive job-search scrape run from selected source IDs |
 | `GET` | `/v1/job-search/runs/{run_id}/listings` | Poll progressive run status and jobs found so far |
@@ -95,6 +96,8 @@ GET /v1/job-search/runs/{run_id}/listings
 ```
 
 This polling endpoint returns `running`, `completed`, `completed_with_errors`, or `failed`, the current source name, jobs found, and saved job records with `ai_score` when CV compatibility could be computed.
+
+Source reads and mutations are tenant-scoped. In production, `JOBSCRAPER_API_AUTH_REQUIRED=true` rejects unauthenticated source deletion, and a source ID owned by another tenant resolves as not found.
 
 ## GraphQL Read Models
 

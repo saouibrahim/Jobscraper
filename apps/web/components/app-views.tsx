@@ -69,17 +69,6 @@ export function ApplicationsView({ initialDashboard }: { initialDashboard: Dashb
   );
 }
 
-export function AnalyticsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
-
-  return (
-    <AppFrame title="Dashboard" eyebrow="Job search progress">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <AnalyticsInsights data={dashboard.data} />
-    </AppFrame>
-  );
-}
-
 function useLiveDashboardData(initialDashboard: DashboardResult) {
   const [dashboard, setDashboard] = useState(() => appInitialDashboard(initialDashboard));
   const [isRefreshing, setIsRefreshing] = useState(false);
