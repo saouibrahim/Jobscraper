@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { demoJobLinks } from "@/lib/demo-job-links";
+import { fetchLiveDemoJobs } from "@/lib/live-demo-jobs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -11,11 +11,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
   }
 
+  const searches = await Promise.all(
+    [
+      ["Product Engineer", "France"],
+      ["Product Engineer", "United States"],
+      ["Data Analyst", "United Kingdom"],
+      ["UX Designer", "Germany"]
+    ].map(([role, country]) => fetchLiveDemoJobs(role, country, 4))
+  );
+  const jobs = Array.from(
+    new Map(searches.flatMap((search) => search.jobs).map((job) => [job.applyUrl, job])).values()
+  );
   const results = await Promise.all(
-    Object.entries(demoJobLinks).map(async ([company, url]) => ({
-      company,
-      url,
-      available: await isAvailable(url)
+    jobs.map(async (job) => ({
+      company: job.company,
+      title: job.title,
+      url: job.applyUrl,
+      available: await isAvailable(job.applyUrl)
     }))
   );
   const unavailable = results.filter((result) => !result.available);
@@ -27,6 +39,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     checked_at: new Date().toISOString(),
     checked: results.length,
+    feeds_available: Math.max(...searches.map((search) => search.feedsAvailable), 0),
     unavailable
   });
 }

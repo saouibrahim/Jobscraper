@@ -278,7 +278,7 @@ export function SourceRecommendations({
                 onClick={() => setShowPlanDialog(true)}
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
-                <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              <Crown className="h-4 w-4 text-accent" aria-hidden="true" />
                 Source limits
               </button>
               {sources.length ? (
@@ -353,7 +353,7 @@ export function SourceRecommendations({
       <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="source-plan-title">
         <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
               <Crown className="h-5 w-5" aria-hidden="true" />
             </div>
             <button type="button" onClick={() => setShowPlanDialog(false)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label="Close">
@@ -432,20 +432,20 @@ function availabilityLabel(status: JobSourceChoice["availability_status"]) {
 
 function availabilityClass(status: JobSourceChoice["availability_status"]) {
   if (status === "available") {
-    return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "bg-accent/10 text-accent";
   }
   if (status === "requires_api_config_or_available" || status === "requires_configuration") {
-    return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "bg-primary/10 text-primary";
   }
-  return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "bg-danger/10 text-danger";
 }
 
 function statusClass(type: "success" | "error" | "info") {
   if (type === "success") {
-    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-accent/30 bg-accent/10 text-accent";
   }
   if (type === "error") {
-    return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "border-danger/30 bg-danger/10 text-danger";
   }
   return "border-border bg-background text-muted-foreground";
 }

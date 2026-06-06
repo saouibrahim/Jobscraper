@@ -197,8 +197,8 @@ export function BillingSettingsPanel() {
         <div
           className={`mt-4 flex gap-2 rounded-lg border p-3 text-sm ${
             notice.type === "error"
-              ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          ? "border-danger/30 bg-danger/10 text-danger"
+          : "border-accent/30 bg-accent/10 text-accent"
           }`}
         >
           {notice.type === "error" ? (
@@ -226,7 +226,7 @@ export function BillingSettingsPanel() {
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">{plan.description}</p>
                 </div>
                 {isCurrent ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Current
                   </span>

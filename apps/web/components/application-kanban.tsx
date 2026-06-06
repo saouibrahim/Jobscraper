@@ -18,10 +18,10 @@ const stages: Array<{
   icon: LucideIcon;
   accent: string;
 }> = [
-  { id: "saved", label: "Saved", icon: CircleDot, accent: "text-cyan-600 dark:text-cyan-300" },
-  { id: "applied", label: "Applied", icon: SendHorizontal, accent: "text-emerald-600 dark:text-emerald-300" },
-  { id: "interview", label: "Interview", icon: Clock3, accent: "text-amber-600 dark:text-amber-300" },
-  { id: "offer", label: "Offer", icon: Handshake, accent: "text-rose-600 dark:text-rose-300" }
+  { id: "saved", label: "Saved", icon: CircleDot, accent: "text-primary" },
+  { id: "applied", label: "Applied", icon: SendHorizontal, accent: "text-accent" },
+  { id: "interview", label: "Interview", icon: Clock3, accent: "text-deep-blue" },
+  { id: "offer", label: "Offer", icon: Handshake, accent: "text-accent" }
 ];
 
 export function ApplicationKanban({ applications, onChanged }: ApplicationKanbanProps) {

@@ -46,6 +46,12 @@ class ResumePdfSafetyTests(unittest.TestCase):
         with self.assertRaises(ResumeExtractionError):
             _scan_pdf(self._pdf_bytes(add_action))
 
+    def test_embedded_attachment_without_executable_action_is_allowed(self) -> None:
+        def add_safe_attachment(writer) -> None:
+            writer.add_attachment("canva-design-metadata.txt", b"Harmless export metadata")
+
+        _scan_pdf(self._pdf_bytes(add_safe_attachment))
+
 
 if __name__ == "__main__":
     unittest.main()

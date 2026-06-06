@@ -1,5 +1,6 @@
-import { Building2 } from "lucide-react";
 import Link from "next/link";
+
+import { BrandMark } from "@/components/brand-mark";
 
 const productLinks = [
   { href: "/pricing", label: "Pricing" },
@@ -8,8 +9,10 @@ const productLinks = [
 ];
 
 const legalLinks = [
+  { href: "/legal-notice", label: "Legal notice" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
+  { href: "/cookies", label: "Cookies" },
   { href: "/refund-policy", label: "Refunds" }
 ];
 
@@ -20,12 +23,12 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-background">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:px-6 md:grid-cols-[1.2fr_0.8fr_0.8fr] lg:px-8">
         <div>
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <Building2 className="h-4 w-4" aria-hidden="true" />
-            JobScraper
+          <div className="flex items-center gap-3 font-semibold text-foreground">
+            <BrandMark compact />
+            <span>JobScraper</span>
           </div>
           <p className="mt-3 max-w-md leading-6 text-muted-foreground">
-            AI job search automation, CV analysis, source discovery, and application tracking for serious job seekers.
+            Find, organize, and act on job opportunities automatically, with intelligent matching helping you prioritize the best ones.
           </p>
           <a className="mt-3 inline-block font-semibold text-primary" href={`mailto:${supportEmail}`}>
             {supportEmail}

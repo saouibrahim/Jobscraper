@@ -108,7 +108,7 @@ export function AccountSettingsPanel() {
       </div>
 
       {status ? (
-        <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">
+          <p className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {status}
         </p>
       ) : null}
@@ -206,10 +206,10 @@ function DeleteAccountControl({ afterDataDeleted }: { afterDataDeleted: () => Pr
   }
 
   return (
-    <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4">
+      <div className="rounded-lg border border-danger/30 bg-danger/10 p-4">
       {isDeleting ? <LoadingOverlay message="Deleting your account" /> : null}
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-300">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger/15 text-danger">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
         </div>
         <div>
@@ -224,18 +224,18 @@ function DeleteAccountControl({ afterDataDeleted }: { afterDataDeleted: () => Pr
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
           placeholder="Type DELETE"
-          className="h-11 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10"
+            className="h-11 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-danger focus:ring-4 focus:ring-danger/10"
         />
         <button
           type="button"
           onClick={deleteAccount}
           disabled={!canDelete || isDeleting}
-          className="h-11 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition disabled:opacity-60"
+            className="h-11 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
         >
           Delete account
         </button>
       </div>
-      {status ? <p className="mt-3 text-sm text-rose-700 dark:text-rose-300">{status}</p> : null}
+        {status ? <p className="mt-3 text-sm text-danger">{status}</p> : null}
     </div>
   );
 }

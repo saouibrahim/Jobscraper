@@ -199,7 +199,7 @@ function Input({
     <label className="grid gap-2 text-sm font-medium">
       <span>
         {label}
-        {required ? <span className="text-rose-600"> *</span> : null}
+        {required ? <span className="text-danger"> *</span> : null}
       </span>
       <input
         name={name}
@@ -221,8 +221,8 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
   const Icon = toast.type === "error" ? AlertCircle : CheckCircle2;
   const classes =
     toast.type === "error"
-      ? "border-rose-500/30 bg-rose-50 text-rose-950 dark:bg-rose-950 dark:text-rose-50"
-      : "border-emerald-500/30 bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50";
+      ? "border-danger/30 bg-danger/10 text-danger"
+      : "border-accent/30 bg-accent/10 text-accent";
 
   return (
     <div className={`fixed right-4 top-4 z-50 flex max-w-sm gap-3 rounded-lg border p-4 shadow-soft ${classes}`}>

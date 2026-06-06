@@ -71,7 +71,7 @@ def _scan_pdf(content: bytes) -> None:
         if getattr(reader, "is_encrypted", False):
             raise ResumeExtractionError("Encrypted PDFs cannot be analyzed.")
         if _pdf_contains_active_content(reader):
-            raise ResumeExtractionError("This PDF contains active or embedded content and cannot be analyzed safely.")
+            raise ResumeExtractionError("This PDF contains executable actions and cannot be analyzed safely.")
     except ResumeExtractionError:
         raise
     except Exception as exc:
@@ -84,7 +84,7 @@ def _pdf_contains_active_content(reader) -> bool:
         return True
 
     names = _resolve_pdf_object(root.get("/Names"))
-    if isinstance(names, dict) and any(key in names for key in ("/JavaScript", "/EmbeddedFiles")):
+    if isinstance(names, dict) and "/JavaScript" in names:
         return True
 
     if _unsafe_pdf_action(root.get("/OpenAction")) or _unsafe_pdf_action(root.get("/AA")):
@@ -98,7 +98,7 @@ def _pdf_contains_active_content(reader) -> bool:
             annotation_object = _resolve_pdf_object(annotation)
             if not isinstance(annotation_object, dict):
                 continue
-            if annotation_object.get("/Subtype") in {"/FileAttachment", "/RichMedia"}:
+            if annotation_object.get("/Subtype") == "/RichMedia":
                 return True
             if _unsafe_pdf_action(annotation_object.get("/A")) or _unsafe_pdf_action(annotation_object.get("/AA")):
                 return True
@@ -141,21 +141,59 @@ def _scan_docx(content: bytes) -> None:
 
 
 def _extract_pdf(content: bytes) -> str:
+    candidates: list[str] = []
     try:
         from pypdf import PdfReader
 
         reader = PdfReader(BytesIO(content))
         if getattr(reader, "is_encrypted", False):
             raise ResumeExtractionError("Encrypted PDFs cannot be analyzed.")
-        text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+        for extraction_mode in ("layout", None):
+            try:
+                text = "\n".join(
+                    (
+                        page.extract_text(extraction_mode=extraction_mode)
+                        if extraction_mode
+                        else page.extract_text()
+                    )
+                    or ""
+                    for page in reader.pages
+                ).strip()
+                if text:
+                    candidates.append(text)
+            except (TypeError, ValueError):
+                continue
     except ResumeExtractionError:
         raise
     except Exception as exc:
         raise ResumeExtractionError("Could not extract text from this PDF.") from exc
 
+    try:
+        import fitz
+
+        with fitz.open(stream=content, filetype="pdf") as document:
+            pymupdf_text = "\n".join(page.get_text("text", sort=True) for page in document).strip()
+            if pymupdf_text:
+                candidates.append(pymupdf_text)
+    except Exception:
+        pass
+
+    text = max(candidates, key=_text_quality, default="")
     if not text:
-        raise ResumeExtractionError("This PDF did not contain readable text. Try exporting it as text or DOCX.")
+        raise ResumeExtractionError(
+            "This PDF did not contain readable text. Export it from Canva with selectable text, or upload a DOCX file."
+        )
     return text
+
+
+def _text_quality(text: str) -> tuple[int, int, int]:
+    words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][\wÀ-ÖØ-öø-ÿ.+#/-]*", text)
+    resume_markers = sum(
+        marker in text.lower()
+        for marker in ("experience", "education", "skills", "projects", "employment", "certifications")
+    )
+    readable_lines = sum(1 for line in text.splitlines() if len(line.strip()) >= 3)
+    return resume_markers, len(words), readable_lines
 
 
 def _extract_docx(content: bytes) -> str:

@@ -1,8 +1,10 @@
 "use client";
 
-import { BriefcaseBusiness, LogIn, Menu, Rocket, X } from "lucide-react";
+import { LogIn, Menu, Rocket, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+
+import { BrandMark } from "@/components/brand-mark";
 
 const navItems = [
   { href: "/pricing", label: "Pricing" },
@@ -18,12 +20,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-border bg-background/92 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label="JobScraper home">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandMark />
           <span>
             <span className="block text-sm font-semibold">JobScraper</span>
-            <span className="block text-xs text-muted-foreground">AI job search CRM</span>
+            <span className="block text-xs text-muted-foreground">Powerful job search automation</span>
           </span>
         </Link>
 
@@ -45,7 +45,7 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/signup"
-            className="hidden h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:opacity-90 sm:inline-flex"
+            className="hidden h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary-hover sm:inline-flex"
           >
             <Rocket className="h-4 w-4" aria-hidden="true" />
             Start free

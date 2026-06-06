@@ -578,10 +578,10 @@ function DetailPill({ label, value }: { label: string; value: string }) {
 function stageClass(stage: JobListingStage) {
   const classes: Record<JobListingStage, string> = {
     new: "bg-muted text-muted-foreground",
-    saved: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
-    applied: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    interview: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    offer: "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+    saved: "bg-primary/10 text-primary",
+    applied: "bg-accent/10 text-accent",
+    interview: "bg-deep-blue/10 text-deep-blue",
+    offer: "bg-accent/10 text-accent"
   };
   return classes[stage];
 }

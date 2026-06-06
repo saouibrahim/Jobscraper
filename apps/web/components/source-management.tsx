@@ -39,12 +39,12 @@ const statusMeta: Record<
 > = {
   healthy: {
     label: "Healthy",
-    className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    className: "bg-accent/10 text-accent",
     icon: CheckCircle2
   },
   degraded: {
     label: "Degraded",
-    className: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    className: "bg-primary/10 text-primary",
     icon: TriangleAlert
   },
   paused: {
@@ -146,7 +146,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
               <button
                 type="button"
                 onClick={() => setSourceToDelete(source)}
-                className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-muted-foreground transition hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-600 active:scale-[0.98]"
+                      className="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-muted-foreground transition hover:border-danger/50 hover:bg-danger/10 hover:text-danger active:scale-[0.98]"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Delete
@@ -163,7 +163,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-source-title">
           <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
                 <Trash2 className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -186,7 +186,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
                 type="button"
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
               >
                 {isDeleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
                 {isDeleting ? "Deleting..." : "Delete source"}

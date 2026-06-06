@@ -14,9 +14,13 @@ const config: Config = {
         card: "hsl(var(--card) / <alpha-value>)",
         "card-foreground": "hsl(var(--card-foreground) / <alpha-value>)",
         primary: "hsl(var(--primary) / <alpha-value>)",
+        "primary-hover": "hsl(var(--primary-hover) / <alpha-value>)",
         "primary-foreground": "hsl(var(--primary-foreground) / <alpha-value>)",
         accent: "hsl(var(--accent) / <alpha-value>)",
-        "accent-foreground": "hsl(var(--accent-foreground) / <alpha-value>)"
+        "accent-foreground": "hsl(var(--accent-foreground) / <alpha-value>)",
+        navy: "hsl(var(--navy) / <alpha-value>)",
+        "deep-blue": "hsl(var(--deep-blue) / <alpha-value>)",
+        danger: "hsl(var(--danger) / <alpha-value>)"
       },
       boxShadow: {
         soft: "0 18px 50px rgba(15, 23, 42, 0.08)",

@@ -161,11 +161,12 @@ The web flow is the same: go to Sources, enter location and keywords, find sourc
 
 The default selectable ATS examples are live public feeds for Greenhouse, 360Learning on Lever, Ashby, and SmartRecruiters. Future adapter stubs are shown as unavailable and cannot be selected.
 
-The landing-page discovery demo uses real public company careers URLs. Its
-`/api/demo-link-health` route checks displayed links with a 24-hour cache. On
-Vercel, `apps/web/vercel.json` also runs `/api/cron/demo-links` daily at 05:00
-UTC and logs unavailable examples. Add a strong random `CRON_SECRET` to the
-Vercel Production environment so only Vercel Cron can invoke that route.
+The landing-page discovery demo reads current jobs from public ATS feeds and
+opens the returned job-detail URL, not a company careers homepage. The
+`/api/demo-jobs` route caches source responses for one hour. On Vercel,
+`apps/web/vercel.json` also runs `/api/cron/demo-links` daily at 05:00 UTC and
+checks current detail links. Add a strong random `CRON_SECRET` to the Vercel
+Production environment so only Vercel Cron can invoke that route.
 
 ## Scraper Verification
 
@@ -203,6 +204,22 @@ Then restart the app services:
 ```
 
 The root `.env` file is ignored by git and should not be committed.
+
+Public legal pages read the following frontend variables. Set them in Vercel
+before commercial launch so the Legal Notice and Terms identify the real
+operator:
+
+```env
+NEXT_PUBLIC_LEGAL_ENTITY_NAME=
+NEXT_PUBLIC_LEGAL_ADDRESS=
+NEXT_PUBLIC_LEGAL_REGISTRATION=
+NEXT_PUBLIC_LEGAL_JURISDICTION=
+NEXT_PUBLIC_HOSTING_PROVIDER=Vercel and Railway
+```
+
+Have a qualified lawyer review the final policies for the countries where the
+service is sold. Generated policy text does not replace jurisdiction-specific
+legal advice.
 
 ## Optional Official Source API Keys
 

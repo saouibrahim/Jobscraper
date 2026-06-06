@@ -149,7 +149,7 @@ function ChecklistCard({ data }: { data: DashboardData }) {
             className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm transition hover:bg-muted"
           >
             <span>{row.label}</span>
-            <span className={row.done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground"}>
+                  <span className={row.done ? "text-accent" : "text-muted-foreground"}>
               {row.done ? "Done" : "To do"}
             </span>
           </Link>

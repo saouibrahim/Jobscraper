@@ -241,8 +241,8 @@ export function AIProviderSettingsPanel() {
           <div
             className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
               notice.type === "success"
-                ? "border-emerald-500/30 bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50"
-                : "border-rose-500/30 bg-rose-50 text-rose-950 dark:bg-rose-950 dark:text-rose-50"
+          ? "border-accent/30 bg-accent/10 text-accent"
+          : "border-danger/30 bg-danger/10 text-danger"
             }`}
           >
             {notice.type === "success" ? (

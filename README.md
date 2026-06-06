@@ -76,9 +76,9 @@ The optional compose profiles are:
 - `app`: builds and runs `api` on port `8000`, `scraper` on port `8010`, and `ai` on port `8020`.
 - `web`: builds and starts the Next.js app on port `3000`.
 
-The public discovery demo links to real careers pages. Vercel checks all demo
-links daily through the protected `/api/cron/demo-links` route when
-`CRON_SECRET` is configured.
+The public discovery demo reads real jobs from public ATS feeds and opens
+job-detail pages. Vercel checks current demo links daily through the protected
+`/api/cron/demo-links` route when `CRON_SECRET` is configured.
 
 Build the Python service images directly with:
 

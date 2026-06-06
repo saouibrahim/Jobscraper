@@ -26,18 +26,18 @@ const metrics = [
 const capabilities = [
   {
     icon: Radar,
-    title: "Country-aware sourcing",
-    body: "Choose public job sources by country, city, or state, including public ATS boards, official APIs, local job boards, and company career pages."
+    title: "Smart source discovery",
+    body: "Find real job sources for your target role and location, including public ATS boards, official APIs, local job boards, and company career pages."
   },
   {
     icon: Sparkles,
-    title: "CV-first ranking",
-    body: "Every listing can be matched against the user's CV, preferences, skills, seniority, and location constraints."
+    title: "CV-to-job matching",
+    body: "See which jobs fit you best, then put the strongest opportunities first based on your CV, preferences, skills, seniority, and location."
   },
   {
     icon: KanbanSquare,
-    title: "Application CRM",
-    body: "Save roles, open the original apply link, mark applications, and track replies without losing opportunities across tabs and spreadsheets."
+    title: "Application assistant",
+    body: "Save roles, prepare tailored application messages, open the original job, and track replies without losing opportunities across tabs."
   },
   {
     icon: ShieldCheck,
@@ -51,7 +51,7 @@ export default function Home() {
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
 
-      <section className="relative min-h-[82svh] overflow-hidden border-b border-border bg-background">
+      <section className="relative min-h-[82svh] overflow-hidden border-b border-navy bg-navy text-white">
         <HeroCrawlerScene />
         <div className="hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-12 w-[1120px] max-w-[92vw] -translate-x-1/2 rounded-lg border border-border bg-card shadow-panel">
@@ -66,10 +66,10 @@ export default function Home() {
                 </div>
               </div>
               <div className="hidden items-center gap-2 md:flex">
-                <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
                   182 new roles
                 </span>
-                <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                   17 high matches
                 </span>
               </div>
@@ -124,24 +124,24 @@ export default function Home() {
 
         <div className="relative mx-auto flex min-h-[82svh] max-w-7xl flex-col justify-center px-4 pb-16 pt-20 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">AI-native job search automation</p>
-            <h1 className="mt-4 text-5xl font-semibold tracking-normal text-foreground sm:text-6xl lg:text-7xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Powerful job search automation</p>
+            <h1 className="mt-4 text-5xl font-semibold tracking-normal text-white sm:text-6xl lg:text-7xl">
               JobScraper
             </h1>
-            <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">
-              A job search CRM that finds roles, ranks them against a CV, tracks applications, and keeps the whole process moving without spreadsheets.
+            <p className="mt-5 max-w-2xl text-lg leading-8 text-white/75">
+              Stop wasting hours searching job boards. JobScraper finds relevant jobs, checks real sources, organizes listings, and helps you apply faster.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/signup"
-                className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft transition hover:opacity-90"
+                className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary-hover"
               >
                 Start free
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="#demo"
-                className="inline-flex h-12 items-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-semibold transition hover:bg-muted"
+                className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-5 text-sm font-semibold text-white transition hover:bg-white/10"
               >
                 Try the demo
               </Link>
@@ -150,9 +150,9 @@ export default function Home() {
 
           <div className="mt-12 grid max-w-2xl gap-3 sm:grid-cols-3">
             {metrics.map((metric) => (
-              <div key={metric.label} className="border-l-2 border-primary bg-background/80 px-4 py-3">
+              <div key={metric.label} className="border-l-2 border-accent bg-white/5 px-4 py-3 backdrop-blur">
                 <p className="text-2xl font-semibold">{metric.value}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{metric.label}</p>
+                <p className="mt-1 text-xs text-white/65">{metric.label}</p>
               </div>
             ))}
           </div>
@@ -164,10 +164,10 @@ export default function Home() {
       <section className="bg-background">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Built for real job search operations</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">From CV upload to response tracking.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Less searching, more progress</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">Find, organize, and act on opportunities automatically.</h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Most job seekers waste hours checking the same sites, losing saved links, and guessing which roles fit their CV. JobScraper keeps sourcing, matching, and follow-up in one focused workspace.
+              JobScraper saves time, reduces manual work, and helps you reach better opportunities faster. Intelligent assistance fills your profile, ranks jobs, and helps prepare tailored applications.
             </p>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">

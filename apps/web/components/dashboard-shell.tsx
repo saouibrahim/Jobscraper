@@ -42,28 +42,28 @@ export function DashboardShell({ dashboard }: DashboardShellProps) {
       value: numberFormatter.format(data.analytics.activeListings),
       delta: "+18%",
       icon: BriefcaseBusiness,
-      accentClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      accentClass: "bg-accent/10 text-accent"
     },
     {
       label: "New matches",
       value: numberFormatter.format(data.analytics.newMatches),
       delta: "+11%",
       icon: Sparkles,
-      accentClass: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+      accentClass: "bg-primary/10 text-primary"
     },
     {
       label: "Applied this week",
       value: numberFormatter.format(data.analytics.appliedThisWeek),
       delta: "+6%",
       icon: Zap,
-      accentClass: "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+      accentClass: "bg-deep-blue/10 text-deep-blue"
     },
     {
       label: "Response rate",
       value: `${data.analytics.responseRate}%`,
       delta: "+4 pts",
       icon: Activity,
-      accentClass: "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+      accentClass: "bg-accent/10 text-accent"
     }
   ];
 
@@ -131,7 +131,7 @@ function StatCard({ label, value, delta, icon: Icon, accentClass }: StatCardProp
         </div>
       </div>
       <div className="mt-4 flex items-center gap-2 text-xs">
-        <span className="rounded-full bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
+        <span className="rounded-full bg-accent/10 px-2 py-1 font-semibold text-accent">
           {delta}
         </span>
         <span className="text-muted-foreground">vs last week</span>
@@ -147,12 +147,12 @@ function ApiStatus({ dashboard }: { dashboard: DashboardResult }) {
     <div
       className={`inline-flex min-w-fit items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
         isApi
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+          ? "border-accent/30 bg-accent/10 text-accent"
+          : "border-primary/30 bg-primary/10 text-primary"
       }`}
       title={dashboard.error}
     >
-      <span className={`h-2 w-2 rounded-full ${isApi ? "bg-emerald-500" : "bg-amber-500"}`} />
+      <span className={`h-2 w-2 rounded-full ${isApi ? "bg-accent" : "bg-primary"}`} />
       {isApi ? "Live API" : "Connection issue"}
     </div>
   );

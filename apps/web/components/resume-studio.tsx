@@ -253,7 +253,7 @@ export function ResumeStudio() {
           {isSubmitting ? "Analyzing..." : "Analyze CV"}
         </button>
         {resumes.length >= 3 ? (
-          <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+          <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
             CV limit reached. Delete one saved CV before uploading another.
           </p>
         ) : null}
@@ -403,7 +403,7 @@ function SavedCvPanel({
                   type="button"
                   onClick={() => onDelete(resume)}
                   disabled={isMutatingResume}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/10 disabled:opacity-55 dark:text-rose-300"
+                              className="inline-flex h-9 items-center gap-2 rounded-lg border border-danger/30 px-3 text-xs font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-55"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Delete
@@ -459,7 +459,7 @@ function ConfirmDeleteResumeDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm">
       <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-300">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
             <Trash2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -482,7 +482,7 @@ function ConfirmDeleteResumeDialog({
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
           >
             {isDeleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
             {isDeleting ? "Deleting..." : "Delete CV"}
@@ -521,7 +521,10 @@ function resumeUploadErrorMessage(error: unknown) {
     detail.includes("CV") ||
     detail.includes("resume") ||
     detail.includes("macro") ||
-    detail.includes("encrypted")
+    detail.includes("encrypted") ||
+    detail.includes("executable") ||
+    detail.includes("readable text") ||
+    detail.includes("selectable text")
   ) {
     return detail;
   }
@@ -531,9 +534,9 @@ function resumeUploadErrorMessage(error: unknown) {
 function StatusMessage({ kind, message }: { kind: "info" | "success" | "error"; message: string }) {
   const className =
     kind === "error"
-      ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+      ? "border-danger/30 bg-danger/10 text-danger"
       : kind === "success"
-        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        ? "border-accent/30 bg-accent/10 text-accent"
         : "border-border bg-background text-muted-foreground";
 
   return <p className={`mt-3 rounded-lg border p-3 text-sm ${className}`}>{message}</p>;

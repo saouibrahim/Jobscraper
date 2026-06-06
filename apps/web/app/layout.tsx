@@ -3,8 +3,12 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "JobScraper | AI job search automation",
-  description: "AI-powered job search CRM with source discovery, scraping automation, CV analysis, and application tracking."
+  title: "JobScraper | Powerful job search automation",
+  description: "Find relevant jobs, check real sources, organize listings, rank opportunities, and manage applications faster.",
+  icons: {
+    icon: "/brand/jobscraper-mark.png",
+    apple: "/brand/jobscraper-mark.png"
+  }
 };
 
 export default function RootLayout({

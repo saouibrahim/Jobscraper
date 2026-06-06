@@ -20,7 +20,7 @@ const plans = [
     cta: "Choose Pro",
     href: "/signup",
     highlighted: true,
-    features: ["10 selected sources", "Change sources anytime", "AI job scoring", "Custom sources", "Priority support"]
+    features: ["10 selected sources", "Change sources anytime", "CV-to-job scoring", "Custom sources", "Priority support"]
   },
   {
     name: "Enterprise Solutions",
@@ -75,7 +75,7 @@ export default function PricingPage() {
                 href={plan.href}
                 className={`mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${
                   plan.highlighted
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-primary text-primary-foreground hover:bg-primary-hover"
                     : "border border-border bg-background text-foreground"
                 }`}
               >

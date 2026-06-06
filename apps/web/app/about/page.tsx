@@ -12,8 +12,8 @@ const values = [
   },
   {
     icon: Bot,
-    title: "AI should be practical",
-    body: "The AI layer exists to score CV fit, summarize listings, suggest cover letters, and reduce repeated work."
+    title: "Intelligence should be practical",
+    body: "Matching and generation should answer useful questions: which jobs fit best, what should come first, and how can each application improve?"
   },
   {
     icon: Workflow,
@@ -35,12 +35,12 @@ export default function AboutPage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">About JobScraper</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-normal sm:text-5xl">A CRM for serious job searching.</h1>
+            <h1 className="mt-3 text-4xl font-semibold tracking-normal sm:text-5xl">A powerful automation tool for serious job searching.</h1>
             <p className="mt-5 text-base leading-7 text-muted-foreground">
-              JobScraper is built for people who want a systematic job search instead of a scattered browser-tab mess. It combines source scraping, AI CV analysis, job matching, and application tracking into one workflow.
+              JobScraper is built for people who want a systematic search instead of a scattered browser-tab mess. It finds relevant jobs, checks real sources, ranks opportunities against your CV, and keeps applications moving in one workflow.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/signup" className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              <Link href="/signup" className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">
                 Start free
               </Link>
               <Link href="/contact" className="inline-flex h-11 items-center rounded-lg border border-border bg-background px-4 text-sm font-semibold">
@@ -52,7 +52,7 @@ export default function AboutPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               ["Listings", "Deduplicated jobs from selected sources"],
-              ["CV score", "AI feedback that turns into search strategy"],
+              ["CV score", "Clear feedback that turns your CV into a stronger search strategy"],
               ["Pipeline", "Applications, interviews, offers, and reminders"],
               ["Responsible sourcing", "Public career pages and accessible job sources only"]
             ].map(([label, body]) => (

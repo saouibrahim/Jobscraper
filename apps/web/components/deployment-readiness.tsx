@@ -50,8 +50,8 @@ export function DeploymentReadinessPanel() {
           <span
             className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
               readiness.ready
-                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        ? "bg-accent/10 text-accent"
+        : "bg-primary/10 text-primary"
             }`}
           >
             <ServerCog className="h-3.5 w-3.5" aria-hidden="true" />
@@ -60,7 +60,7 @@ export function DeploymentReadinessPanel() {
         ) : null}
       </div>
 
-      {error ? <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</p> : null}
+      {error ? <p className="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p> : null}
 
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         {(readiness?.checks ?? []).map((check) => {
@@ -68,7 +68,7 @@ export function DeploymentReadinessPanel() {
           return (
             <article key={check.key} className="rounded-lg border border-border bg-background p-4">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <Icon className={`h-4 w-4 ${check.ready ? "text-emerald-600" : "text-amber-600"}`} aria-hidden="true" />
+            <Icon className={`h-4 w-4 ${check.ready ? "text-accent" : "text-primary"}`} aria-hidden="true" />
                 {check.label}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{check.detail}</p>

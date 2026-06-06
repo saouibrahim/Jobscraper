@@ -105,8 +105,8 @@ export function ContactForm() {
         <div
           className={`mt-4 flex items-start gap-2 rounded-lg border p-3 text-sm ${
             statusKind === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+          ? "border-accent/30 bg-accent/10 text-accent"
+          : "border-danger/30 bg-danger/10 text-danger"
           }`}
         >
           {statusKind === "success" ? (

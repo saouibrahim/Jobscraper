@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
+import { BrandMark } from "@/components/brand-mark";
 
 const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -35,15 +36,13 @@ export function AppMenuBar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/94 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-navy text-white shadow-soft">
       <div className="flex min-h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Link href="/app" className="flex shrink-0 items-center gap-3" aria-label="JobScraper dashboard">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandMark />
           <span className="hidden sm:block">
             <span className="block text-sm font-semibold">JobScraper</span>
-            <span className="block text-xs text-muted-foreground">Job search CRM</span>
+            <span className="block text-xs text-white/65">Job search workspace</span>
           </span>
         </Link>
 
@@ -58,7 +57,7 @@ export function AppMenuBar() {
                 className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition ${
                   active
                     ? "bg-primary text-primary-foreground shadow-soft"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -72,7 +71,7 @@ export function AppMenuBar() {
           <Link
             href="/app/profile"
             className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
-              isActive(pathname, "/app/profile") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              isActive(pathname, "/app/profile") ? "bg-primary text-primary-foreground" : "border-white/15 text-white/70 hover:bg-white/10 hover:text-white"
             }`}
             aria-label="Profile"
             title="Profile"
@@ -82,7 +81,7 @@ export function AppMenuBar() {
           <Link
             href="/app/settings"
             className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
-              isActive(pathname, "/app/settings") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              isActive(pathname, "/app/settings") ? "bg-primary text-primary-foreground" : "border-white/15 text-white/70 hover:bg-white/10 hover:text-white"
             }`}
             aria-label="Settings"
             title="Settings"
@@ -93,7 +92,7 @@ export function AppMenuBar() {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((current) => !current)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border text-muted-foreground md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-white/75 md:hidden"
             aria-label={isMobileMenuOpen ? "Close application menu" : "Open application menu"}
             aria-expanded={isMobileMenuOpen}
           >
@@ -102,7 +101,7 @@ export function AppMenuBar() {
         </div>
       </div>
       {isMobileMenuOpen ? (
-        <nav className="border-t border-border bg-background p-3 md:hidden" aria-label="Mobile application menu">
+        <nav className="border-t border-white/10 bg-navy p-3 md:hidden" aria-label="Mobile application menu">
           <div className="grid grid-cols-2 gap-2">
             {[...navItems, { href: "/app/profile", label: "Profile", icon: UserRound }, { href: "/app/settings", label: "Settings", icon: Settings }].map((item) => {
               const Icon = item.icon;
@@ -113,7 +112,7 @@ export function AppMenuBar() {
                   href={item.href}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
-                    active ? "bg-primary text-primary-foreground" : "border border-border bg-card text-foreground"
+                    active ? "bg-primary text-primary-foreground" : "border border-white/15 bg-white/5 text-white"
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
@@ -192,7 +191,7 @@ function LogoutControl({ onClick }: { onClick: () => void | Promise<void> }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white"
       aria-label="Log out"
       title="Log out"
     >
