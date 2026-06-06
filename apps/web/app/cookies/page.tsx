@@ -27,8 +27,8 @@ export default function CookiesPage() {
         {
           title: "3. Analytics and Diagnostics",
           body: [
-            "If enabled, analytics and diagnostic providers may measure page usage, feature performance, errors, and reliability.",
-            "Non-essential analytics will be configured according to applicable consent requirements. The deployed provider list may change as the service evolves."
+            "With your permission, JobScraper uses Google Analytics to measure traffic, page usage, campaign performance, and product adoption.",
+            "Google Analytics is not loaded until you accept analytics in the consent banner. You can withdraw consent by clearing JobScraper site data in your browser and choosing Essential only on your next visit."
           ]
         },
         {

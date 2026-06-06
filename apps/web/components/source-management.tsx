@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import type { JobSource, SourceStatus } from "@/lib/api";
+import { useAppFeedback } from "@/components/app-feedback";
 import { deleteSource } from "@/lib/client-api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -62,6 +63,7 @@ const sourceIcons: Record<JobSource["sourceType"], typeof ServerCog> = {
 };
 
 export function SourceManagement({ sources, onComplete }: SourceManagementProps) {
+  const { notify } = useAppFeedback();
   const [sourceToDelete, setSourceToDelete] = useState<JobSource | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -75,6 +77,11 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
     try {
       await deleteSource(sourceToDelete.id);
       setStatus(`${sourceToDelete.name} was deleted.`);
+      notify({
+        kind: "success",
+        title: "Source deleted",
+        message: `${sourceToDelete.name} will no longer be used for future searches.`
+      });
       setSourceToDelete(null);
       await onComplete?.();
     } catch (error) {
@@ -86,13 +93,18 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
         context: { sourceId: sourceToDelete.id, sourceName: sourceToDelete.name }
       });
       setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "Source not deleted",
+        message: customerSafeErrorMessage
+      });
     } finally {
       setIsDeleting(false);
     }
   }
 
   return (
-    <section className="rounded-lg border border-border bg-card shadow-soft">
+    <section id="saved-sources" className="scroll-mt-24 rounded-lg border border-border bg-card shadow-soft">
       <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Sources</p>

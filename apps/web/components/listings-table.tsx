@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, Play, X } from "lucide-react";
+import { ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
 
-import { createApplication, createBookmark, createScrapeRun, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
+import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
+import { createApplication, createBookmark, createScrapeRunsBatch, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
+import { useAppFeedback } from "@/components/app-feedback";
 import type { ApplicationStage, JobListing, JobListingStage, JobSource } from "@/lib/api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -45,6 +47,7 @@ const filters: Array<{ label: string; value: FilterStage }> = [
 ];
 
 export function ListingsTable({ listings, sources, activeRunId, onChanged }: ListingsTableProps) {
+  const { notify } = useAppFeedback();
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
@@ -125,7 +128,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
   );
   const activeSources = useMemo(() => sources.filter((source) => source.enabled), [sources]);
 
-  async function startScraper() {
+  async function startScraper(rewardedAdCredit: string | null) {
     if (!activeSources.length) {
       setStatus("Choose and save job sources first, then come back here to start scraping.");
       return;
@@ -138,46 +141,51 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
     let failed = 0;
 
     try {
-      await Promise.all(
-        activeSources.map(async (source) => {
-          try {
-            const run = await createScrapeRun({ source_id: source.id, limit: 25 });
-            if (run.status === "succeeded") {
-              discovered += run.jobs_discovered;
-            } else {
-              failed += 1;
-              void reportSupportEvent({
-                type: "error",
-                title: "Listing page scrape failed",
-                message: run.error ?? "Scrape failed.",
-                severity: "medium",
-                context: { sourceId: source.id, sourceName: source.name }
-              });
-            }
-          } catch (error) {
-            failed += 1;
-            void reportSupportEvent({
-              type: "error",
-              title: "Listing page scrape request failed",
-              message: errorDetail(error),
-              severity: "medium",
-              context: { sourceId: source.id, sourceName: source.name }
-            });
-          } finally {
-            setScrapeProgress((current) => ({
-              ...current,
-              completed: current.completed + 1,
-              discovered
-            }));
-          }
-        })
-      );
+      const runs = await createScrapeRunsBatch({
+        source_ids: activeSources.map((source) => source.id),
+        limit: 25,
+        rewarded_ad_credit: rewardedAdCredit
+      });
+      runs.forEach((run) => {
+        if (run.status === "succeeded") {
+          discovered += run.jobs_discovered;
+        } else {
+          failed += 1;
+          const source = activeSources.find((item) => item.id === run.source_id);
+          void reportSupportEvent({
+            type: "error",
+            title: "Listing page scrape failed",
+            message: run.error ?? "Scrape failed.",
+            severity: "medium",
+            context: { sourceId: run.source_id, sourceName: source?.name }
+          });
+        }
+      });
+      setScrapeProgress({
+        total: activeSources.length,
+        completed: activeSources.length,
+        discovered
+      });
       await onChanged?.();
       setStatus(
         failed
           ? `Scraping finished with ${failed} source(s) needing attention. ${discovered} new listing(s) were added.`
           : `Scraping finished. ${discovered} new listing(s) were added.`
       );
+    } catch (error) {
+      void reportSupportEvent({
+        type: "error",
+        title: "Listing page scrape request failed",
+        message: errorDetail(error),
+        severity: "medium",
+        context: { sourceIds: activeSources.map((source) => source.id) }
+      });
+      setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "Scraping could not start",
+        message: customerSafeErrorMessage
+      });
     } finally {
       setIsScraping(false);
     }
@@ -204,6 +212,11 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       ]);
       updateListingStage(listing.id, "saved");
       setStatus(`${listing.title} saved. It is now in your pipeline.`);
+      notify({
+        kind: "success",
+        title: "Job saved",
+        message: `${listing.title} is now in your pipeline.`
+      });
       onChanged?.();
     } catch (error) {
       void reportSupportEvent({
@@ -214,6 +227,11 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
         context: { jobId: listing.id, title: listing.title }
       });
       setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "Job not saved",
+        message: customerSafeErrorMessage
+      });
     } finally {
       setBusyJobId(null);
     }
@@ -233,6 +251,11 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       });
       updateListingStage(listing.id, "applied");
       setStatus(`${listing.title} moved to Applied. I will track follow-up status from the pipeline.`);
+      notify({
+        kind: "success",
+        title: "Application updated",
+        message: `${listing.title} was moved to Applied.`
+      });
       setOpenedListing(null);
       onChanged?.();
     } catch (error) {
@@ -265,15 +288,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={startScraper}
-            disabled={isScraping || activeSources.length === 0}
+          <RewardedScrapeButton
+            onUnlocked={startScraper}
+            disabled={activeSources.length === 0}
+            busy={isScraping}
+            label="Start scraper"
+            busyLabel="Scraping..."
             className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition disabled:opacity-60"
-          >
-            {isScraping ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-            {isScraping ? "Scraping..." : "Start scraper"}
-          </button>
+          />
           {filters.map((filter) => (
             <button
               key={filter.value}
@@ -340,8 +362,13 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="text-xs text-muted-foreground">Scraped job summary</p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{detailsListing.description || "No description extracted yet."}</p>
+                  <p className="text-xs text-muted-foreground">Quick summary</p>
+                  <p className="mt-2 text-sm leading-6 text-foreground">
+                    {summarizeJobDescription(detailsListing.description)}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Open the original listing for the full responsibilities and requirements.
+                  </p>
                 </div>
               </div>
               <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
@@ -396,7 +423,101 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
 
       {status ? <p className="border-b border-border p-4 text-sm text-muted-foreground">{status}</p> : null}
 
-      <div className="overflow-x-auto">
+      <div className="divide-y divide-border lg:hidden">
+        {filteredListings.map((listing) => (
+          <article key={listing.id} className="p-4">
+            <div className="flex items-start gap-3">
+              <button
+                type="button"
+                onClick={() => saveListing(listing)}
+                disabled={busyJobId === listing.id}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition disabled:opacity-60 ${
+                  listing.stage === "saved"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border text-muted-foreground"
+                }`}
+                aria-label={`Save ${listing.title}`}
+              >
+                <Bookmark className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setDetailsListing(listing)}
+                  className="text-left text-sm font-semibold text-card-foreground"
+                >
+                  {listing.title}
+                </button>
+                <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
+                {stageLabels[listing.stage]}
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <p className="text-muted-foreground">Location</p>
+                <p className="mt-1 font-medium text-foreground">{listing.location}</p>
+                {listing.remote ? <p className="mt-1 text-primary">Remote eligible</p> : null}
+              </div>
+              <div>
+                <p className="text-muted-foreground">Source</p>
+                <p className="mt-1 font-medium text-foreground">{listing.source}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Salary</p>
+                <p className="mt-1 font-medium text-foreground">{listing.salary}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Posted</p>
+                <p className="mt-1 font-medium text-foreground">{listing.postedAt}</p>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-muted-foreground">CV compatibility</span>
+                <span className="font-semibold">{listing.matchScore}%</span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${listing.matchScore}%` }} />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {listing.tags.slice(0, 4).map((tag) => (
+                <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDetailsListing(listing)}
+                className="h-9 rounded-lg border border-border bg-background text-sm font-semibold"
+              >
+                View details
+              </button>
+              <button
+                type="button"
+                onClick={() => openOriginalListing(listing)}
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              >
+                Open job
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </article>
+        ))}
+        {filteredListings.length === 0 ? (
+          <p className="p-5 text-sm text-muted-foreground">No listings match this filter yet.</p>
+        ) : null}
+      </div>
+
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[980px] border-collapse text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
             <tr>
@@ -437,9 +558,8 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                         {listing.title}
                       </button>
                       <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
-                      <p className="mt-2 max-w-xl text-xs text-muted-foreground">{listing.description}</p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {listing.tags.map((tag) => (
+                        {listing.tags.slice(0, 4).map((tag) => (
                           <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                             {tag}
                           </span>
@@ -588,4 +708,46 @@ function stageClass(stage: JobListingStage) {
 
 function isActiveRunStatus(status: JobSearchRunStatus) {
   return status === "queued" || status === "running";
+}
+
+function summarizeJobDescription(description: string) {
+  const cleaned = description
+    .replace(/<br\s*\/?>/gi, ". ")
+    .replace(/<\/?(?:p|li|ul|ol|div|section|h[1-6])[^>]*>/gi, ". ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#(?:39|x27);/gi, "'")
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, " ")
+    .replace(/[•●▪◦◆■►→]+/g, ". ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+\./g, ".")
+    .trim();
+
+  if (!cleaned) {
+    return "A detailed summary is not available yet. Open the original listing to review the role.";
+  }
+
+  const overview = cleaned
+    .split(/\b(?:requirements?|qualifications?|what you(?:'ll| will) do|responsibilities|bonus points?|you should(?:n't| not) apply|benefits?)\b\s*:?\s*/i)[0]
+    .trim();
+  const source = overview.length >= 90 ? overview : cleaned;
+  const sentences = source.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [source];
+  const summary = sentences
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 24)
+    .slice(0, 3)
+    .join(" ");
+
+  return truncateAtWord(summary || source, 420);
+}
+
+function truncateAtWord(value: string, maximumLength: number) {
+  if (value.length <= maximumLength) {
+    return value;
+  }
+  const shortened = value.slice(0, maximumLength + 1);
+  const lastSpace = shortened.lastIndexOf(" ");
+  return `${shortened.slice(0, lastSpace > maximumLength * 0.7 ? lastSpace : maximumLength).trim()}...`;
 }

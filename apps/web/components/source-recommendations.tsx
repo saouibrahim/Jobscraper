@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Crown, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from "lucide-react";
+import { Check, CheckCircle2, CircleAlert, Crown, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 
+import { useAppFeedback } from "@/components/app-feedback";
+import { trackAnalyticsEvent } from "@/components/google-analytics";
+import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import {
   discoverJobSources,
   getPreferences,
@@ -27,6 +30,7 @@ export function SourceRecommendations({
   onComplete?: () => void;
 }) {
   const router = useRouter();
+  const { notify } = useAppFeedback();
   const [country, setCountry] = useState("France");
   const [city, setCity] = useState("Paris");
   const [region, setRegion] = useState("");
@@ -43,7 +47,8 @@ export function SourceRecommendations({
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
-  const [showPlanDialog, setShowPlanDialog] = useState(false);
+  const [sourceDialog, setSourceDialog] = useState<"limits" | "full" | null>(null);
+  const [savedRunId, setSavedRunId] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -68,13 +73,10 @@ export function SourceRecommendations({
         }
         const preferredLocation = preferences?.target_locations?.[0];
         if (preferredLocation) {
-          const parts = preferredLocation.split(",").map((part) => part.trim()).filter(Boolean);
-          if (parts[0]) {
-            setCity(parts[0]);
-          }
-          if (parts[1]) {
-            setCountry(parts[1]);
-          }
+          const location = parsePreferredLocation(preferences.target_locations);
+          setCountry(location.country || "France");
+          setCity(location.city);
+          setRegion(location.region);
         }
         if (preferences?.target_titles?.length) {
           setKeywords(preferences.target_titles.slice(0, 3).join(", "));
@@ -91,6 +93,8 @@ export function SourceRecommendations({
 
   const parsedKeywords = useMemo(() => parseKeywords(keywords), [keywords]);
   const selectedSources = useMemo(() => sources.filter((source) => selected.includes(source.id)), [sources, selected]);
+  const availableSourceSlots = Math.max(0, selectionLimit - existingSourceCount);
+  const savedSourceLimitReached = existingSourceCount >= selectionLimit;
 
   async function findSources() {
     if (!preferencesReady) {
@@ -116,13 +120,19 @@ export function SourceRecommendations({
       setSelected(
         result.sources
           .filter((source) => source.recommended && isSelectable(source))
-          .slice(0, selectionLimit)
+          .slice(0, availableSourceSlots)
           .map((source) => source.id)
       );
       setIsSetupCollapsed(true);
       setStatus({
-        type: "success",
-        message: `Found ${result.sources.length} public source option(s). Choose up to ${selectionLimit} on your ${planName} plan.`
+        type: availableSourceSlots ? "success" : "info",
+        message: availableSourceSlots
+          ? `Found ${result.sources.length} public source option(s). You can save ${availableSourceSlots} more on your ${planName} plan.`
+          : `Found ${result.sources.length} public source option(s), but your ${planName} plan is at its saved-source limit. Delete one below before adding another.`
+      });
+      trackAnalyticsEvent("source_discovery_completed", {
+        source_count: result.sources.length,
+        available_slots: availableSourceSlots
       });
     } catch (error) {
       void reportSupportEvent({
@@ -138,13 +148,17 @@ export function SourceRecommendations({
     }
   }
 
-  async function startSelectedScrape() {
-    if (!selected.length) {
-      setStatus({ type: "info", message: "Select at least one source to start scraping." });
+  async function startSelectedScrape(rewardedAdCredit: string | null) {
+    if (selected.length > availableSourceSlots) {
+      setSourceDialog("full");
       return;
     }
-    if (planName === "Free" && !freePlanCanChangeSources()) {
-      setStatus({ type: "info", message: "Free plan sources can be changed every 3 hours. Pro users can change sources anytime." });
+    if (!selected.length) {
+      if (availableSourceSlots === 0) {
+        setSourceDialog("full");
+        return;
+      }
+      setStatus({ type: "info", message: "Select at least one source to start scraping." });
       return;
     }
     setIsStarting(true);
@@ -157,16 +171,25 @@ export function SourceRecommendations({
         keywords: parsedKeywords,
         remote_allowed: remoteAllowed,
         selected_sources: selected,
-        cv_profile_id: cvProfileId || null
+        cv_profile_id: cvProfileId || null,
+        rewarded_ad_credit: rewardedAdCredit
       });
-      window.localStorage.setItem("jobscraper.sourcesLastSavedAt", String(Date.now()));
       window.localStorage.setItem("jobscraper.activeJobSearchRunId", run.scrape_run_id);
       window.localStorage.setItem(
         "jobscraper.activeJobSearchLabel",
         JSON.stringify({ country, city, region, keywords: parsedKeywords, selectedSources: selectedSources.map((source) => source.name) })
       );
       onComplete?.();
-      router.push(`/app/listings?run=${encodeURIComponent(run.scrape_run_id)}`);
+      setSavedRunId(run.scrape_run_id);
+      notify({
+        kind: "success",
+        title: "Sources saved",
+        message: `${selected.length} source${selected.length === 1 ? "" : "s"} saved. Your search is starting now.`
+      });
+      trackAnalyticsEvent("job_search_started", {
+        source_count: selected.length,
+        plan: planName.toLowerCase()
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -190,8 +213,8 @@ export function SourceRecommendations({
       if (current.includes(source.id)) {
         return current.filter((item) => item !== source.id);
       }
-      if (current.length >= selectionLimit) {
-        setShowPlanDialog(true);
+      if (availableSourceSlots === 0 || current.length >= availableSourceSlots) {
+        setSourceDialog("full");
         return current;
       }
       setStatus(null);
@@ -247,13 +270,17 @@ export function SourceRecommendations({
               {isDiscovering ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
               {isDiscovering ? "Finding..." : "Find sources"}
             </button>
-            <button type="button" onClick={startSelectedScrape} disabled={isStarting || selected.length === 0} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60">
-              {isStarting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              {isStarting ? "Saving..." : "Save sources and start scraping"}
-            </button>
+            <RewardedScrapeButton
+              onUnlocked={startSelectedScrape}
+              disabled={selected.length === 0}
+              busy={isStarting}
+              label="Save sources and start scraping"
+              busyLabel="Saving..."
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60"
+            />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            {planName} can search {selectionLimit} source(s). You currently have {existingSourceCount} saved source(s). Free users can change selected sources every 3 hours; Pro users can change them anytime.
+            {planName} includes {selectionLimit} saved source(s). You currently have {existingSourceCount}, leaving {availableSourceSlots} available slot(s).
           </p>
           {isSetupCollapsed ? (
             <button
@@ -275,22 +302,21 @@ export function SourceRecommendations({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowPlanDialog(true)}
+                onClick={() => setSourceDialog("limits")}
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
               <Crown className="h-4 w-4 text-accent" aria-hidden="true" />
                 Source limits
               </button>
               {sources.length ? (
-                <button
-                  type="button"
-                  onClick={startSelectedScrape}
-                  disabled={isStarting || selected.length === 0}
+                <RewardedScrapeButton
+                  onUnlocked={startSelectedScrape}
+                  disabled={selected.length === 0}
+                  busy={isStarting}
+                  label="Save sources"
+                  busyLabel="Saving..."
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-                >
-                  {isStarting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-                  {isStarting ? "Saving..." : "Save sources"}
-                </button>
+                />
               ) : null}
               <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
@@ -349,28 +375,92 @@ export function SourceRecommendations({
         </p>
       ) : null}
     </section>
-    {showPlanDialog ? (
+    {sourceDialog ? (
       <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="source-plan-title">
         <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
           <div className="flex items-start justify-between gap-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
-              <Crown className="h-5 w-5" aria-hidden="true" />
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${sourceDialog === "full" ? "bg-danger/10 text-danger" : "bg-accent/10 text-accent"}`}>
+              {sourceDialog === "full" ? <CircleAlert className="h-5 w-5" aria-hidden="true" /> : <Crown className="h-5 w-5" aria-hidden="true" />}
             </div>
-            <button type="button" onClick={() => setShowPlanDialog(false)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label="Close">
+            <button type="button" onClick={() => setSourceDialog(null)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label="Close">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <h2 id="source-plan-title" className="mt-4 text-lg font-semibold">Choose more job sources with Pro</h2>
+          <h2 id="source-plan-title" className="mt-4 text-lg font-semibold">
+            {sourceDialog === "full"
+              ? savedSourceLimitReached
+                ? "Saved-source limit reached"
+                : "Source selection is full"
+              : "Source limits"}
+          </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your {planName} plan can use {selectionLimit} source(s) per search. Pro accounts can choose up to 10 public sources and add custom company career pages.
+            {sourceDialog === "full"
+              ? savedSourceLimitReached
+                ? `Your ${planName} plan already has ${existingSourceCount} saved source(s). Delete one of your saved sources before adding a new one. Nothing will be replaced automatically.`
+                : `You have selected every available source slot on your ${planName} plan. Deselect one of the current choices before adding a different source.`
+              : `Your ${planName} plan includes ${selectionLimit} saved source(s). Pro accounts can save up to 10 public sources and add custom company career pages.`}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setShowPlanDialog(false)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
-              Continue with {selectionLimit}
+            {sourceDialog === "full" && savedSourceLimitReached ? (
+              <>
+                <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSourceDialog(null);
+                    document.getElementById("saved-sources")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Manage saved sources
+                </button>
+              </>
+            ) : sourceDialog === "full" ? (
+              <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                Review selection
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
+                  Close
+                </button>
+                <Link href="/pricing" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                  View Pro plan
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+    ) : null}
+    {savedRunId ? (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sources-saved-title">
+        <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent/10 text-accent">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 id="sources-saved-title" className="mt-4 text-lg font-semibold">Sources saved successfully</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            JobScraper is checking your selected sources now. New jobs will appear progressively, so you can review early results while the search continues.
+          </p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setSavedRunId(null)}
+              className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
+            >
+              Stay on sources
             </button>
-            <Link href="/pricing" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
-              View Pro plan
-            </Link>
+            <button
+              type="button"
+              onClick={() => router.push(`/app/listings?run=${encodeURIComponent(savedRunId)}`)}
+              className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              View live listings
+            </button>
           </div>
         </section>
       </div>
@@ -399,20 +489,104 @@ function planLabel(plan: TenantPlan) {
   return "Free";
 }
 
-function freePlanCanChangeSources() {
-  const lastSaved = Number(window.localStorage.getItem("jobscraper.sourcesLastSavedAt") ?? "0");
-  if (!lastSaved) {
-    return true;
-  }
-  return Date.now() - lastSaved >= 3 * 60 * 60 * 1000;
-}
-
 function parseKeywords(value: string) {
   return value
     .split(/[,;\n]/)
     .map((item) => item.trim())
     .filter(Boolean)
     .slice(0, 12);
+}
+
+const knownCountries = new Set([
+  "austria",
+  "belgium",
+  "canada",
+  "china",
+  "czech republic",
+  "denmark",
+  "finland",
+  "france",
+  "germany",
+  "india",
+  "indonesia",
+  "ireland",
+  "italy",
+  "japan",
+  "luxembourg",
+  "malaysia",
+  "netherlands",
+  "philippines",
+  "poland",
+  "portugal",
+  "qatar",
+  "saudi arabia",
+  "singapore",
+  "south korea",
+  "spain",
+  "sweden",
+  "switzerland",
+  "taiwan",
+  "thailand",
+  "uae",
+  "united arab emirates",
+  "united kingdom",
+  "united states",
+  "united states of america",
+  "vietnam"
+]);
+
+const usStates = new Set([
+  "california",
+  "colorado",
+  "florida",
+  "georgia",
+  "illinois",
+  "massachusetts",
+  "new york",
+  "north carolina",
+  "texas",
+  "virginia",
+  "washington"
+]);
+
+function parsePreferredLocation(locations: string[]) {
+  const first = locations[0]?.trim() ?? "";
+  let parts = first.split(",").map((part) => part.trim()).filter(Boolean);
+  const legacyParts = locations.slice(0, 3).map((part) => part.trim()).filter(Boolean);
+
+  if (
+    parts.length === 1 &&
+    legacyParts.length > 1 &&
+    knownCountries.has(legacyParts[legacyParts.length - 1].toLowerCase())
+  ) {
+    parts = legacyParts;
+  }
+
+  if (parts.length >= 3) {
+    return {
+      city: parts[0],
+      region: parts.slice(1, -1).join(", "),
+      country: parts[parts.length - 1]
+    };
+  }
+
+  if (parts.length === 2) {
+    const [firstPart, secondPart] = parts;
+    if (isUnitedStates(secondPart) && usStates.has(firstPart.toLowerCase())) {
+      return { city: "", region: firstPart, country: secondPart };
+    }
+    return { city: firstPart, region: "", country: secondPart };
+  }
+
+  if (parts.length === 1 && knownCountries.has(parts[0].toLowerCase())) {
+    return { city: "", region: "", country: parts[0] };
+  }
+
+  return { city: first === "Remote" ? "" : first, region: "", country: "" };
+}
+
+function isUnitedStates(value: string) {
+  return ["united states", "united states of america", "usa", "us"].includes(value.toLowerCase());
 }
 
 function isSelectable(source: JobSourceChoice) {

@@ -218,6 +218,13 @@ class ScrapeRunStatus(str, Enum):
 class ScrapeRunCreate(BaseModel):
     source_id: str
     limit: int = Field(default=25, ge=1, le=100)
+    rewarded_ad_credit: str | None = Field(default=None, max_length=160)
+
+
+class ScrapeRunBatchCreate(BaseModel):
+    source_ids: list[str] = Field(min_length=1, max_length=24)
+    limit: int = Field(default=25, ge=1, le=100)
+    rewarded_ad_credit: str | None = Field(default=None, max_length=160)
 
 
 class ScrapeRunRead(BaseModel):
@@ -248,11 +255,50 @@ class JobSearchStartRequest(BaseModel):
     selected_sources: list[str] = Field(min_length=1, max_length=12)
     cv_profile_id: str | None = None
     remote_allowed: bool = True
+    rewarded_ad_credit: str | None = Field(default=None, max_length=160)
 
 
 class JobSearchStartResponse(BaseModel):
     scrape_run_id: str
     status: JobSearchRunStatus
+
+
+class RewardedAdSessionStatus(str, Enum):
+    pending = "pending"
+    granted = "granted"
+    consumed = "consumed"
+    expired = "expired"
+
+
+class RewardedAdSessionRecord(BaseModel):
+    id: str
+    user_id: str
+    tenant_id: str
+    status: RewardedAdSessionStatus
+    credit_token: str | None = None
+    outcome: str | None = None
+    created_at: datetime
+    expires_at: datetime
+    granted_at: datetime | None = None
+    consumed_at: datetime | None = None
+
+
+class RewardedAdSessionRead(BaseModel):
+    session_id: str
+    ad_required: bool
+    status: RewardedAdSessionStatus
+    expires_at: datetime
+    allow_no_fill: bool = False
+
+
+class RewardedAdGrantRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=160)
+    outcome: str = Field(pattern="^(rewarded|no_fill)$")
+
+
+class RewardedAdCreditRead(BaseModel):
+    credit_token: str
+    expires_at: datetime
 
 
 class JobSearchRunRead(BaseModel):

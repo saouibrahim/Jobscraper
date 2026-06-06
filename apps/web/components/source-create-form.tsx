@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
+import { useAppFeedback } from "@/components/app-feedback";
 import { createSource, getProfile, getTenant, type SourceCreatePayload } from "@/lib/client-api";
 import { canManageSources } from "@/lib/permissions";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
@@ -14,6 +15,7 @@ export function SourceCreateForm({
   existingSourceCount: number;
   onComplete?: () => void;
 }) {
+  const { notify } = useAppFeedback();
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingAccess, setIsCheckingAccess] = useState(true);
@@ -63,11 +65,16 @@ export function SourceCreateForm({
         name: String(form.get("name") ?? ""),
         type: String(form.get("type") ?? "company_site") as SourceCreatePayload["type"],
         url: String(form.get("url") ?? ""),
-        cadence_minutes: Number(form.get("cadence_minutes") || 300),
+        cadence_minutes: Number(form.get("cadence_minutes") || 180),
         tags: splitList(String(form.get("tags") ?? "")),
         is_active: form.get("is_active") === "on"
       });
       setStatus(`${source.name} saved. It will be available for scraping from Listings.`);
+      notify({
+        kind: "success",
+        title: "Source saved",
+        message: `${source.name} is ready to use from Listings.`
+      });
       event.currentTarget.reset();
       onComplete?.();
     } catch (error) {
@@ -78,6 +85,11 @@ export function SourceCreateForm({
         severity: "medium"
       });
       setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "Source not saved",
+        message: customerSafeErrorMessage
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -125,7 +137,7 @@ export function SourceCreateForm({
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Cadence
-          <input name="cadence_minutes" type="number" min="15" defaultValue="300" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
+          <input name="cadence_minutes" type="number" min="15" defaultValue="180" className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
         </label>
         <button className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" disabled={isSubmitting}>
           <Plus className="h-4 w-4" aria-hidden="true" />

@@ -15,10 +15,12 @@ import {
   type ResumeAnalysis,
   type ResumeRecord
 } from "@/lib/client-api";
+import { useAppFeedback } from "@/components/app-feedback";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function ResumeStudio() {
   const router = useRouter();
+  const { notify } = useAppFeedback();
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [preferences, setPreferences] = useState<JobSearchPreferences | null>(null);
@@ -105,6 +107,11 @@ export function ResumeStudio() {
           ? "CV analyzed and saved. You can review preferences or choose sources next."
           : "CV analyzed and saved. Complete the required preferences before choosing sources."
       );
+      notify({
+        kind: "success",
+        title: "CV analyzed and saved",
+        message: `${response.resume.label} is ready for job matching.`
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -119,6 +126,11 @@ export function ResumeStudio() {
       });
       setStatusKind("error");
       setStatus(resumeUploadErrorMessage(error));
+      notify({
+        kind: "error",
+        title: "CV analysis failed",
+        message: resumeUploadErrorMessage(error)
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -146,6 +158,11 @@ export function ResumeStudio() {
       setAnalysis(updated.analysis ?? null);
       setStatusKind("success");
       setStatus(`${updated.label} will now be used for scraping recommendations and listing compatibility.`);
+      notify({
+        kind: "success",
+        title: "Default CV updated",
+        message: `${updated.label} will be used for job matching.`
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -156,6 +173,11 @@ export function ResumeStudio() {
       });
       setStatusKind("error");
       setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "CV selection not saved",
+        message: customerSafeErrorMessage
+      });
     } finally {
       setIsMutatingResume(false);
     }
@@ -175,6 +197,11 @@ export function ResumeStudio() {
       setResumePendingDelete(null);
       setStatusKind("success");
       setStatus("Saved CV deleted.");
+      notify({
+        kind: "success",
+        title: "CV deleted",
+        message: `${resume.label} and its saved analysis were removed.`
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -185,6 +212,11 @@ export function ResumeStudio() {
       });
       setStatusKind("error");
       setStatus(customerSafeErrorMessage);
+      notify({
+        kind: "error",
+        title: "CV not deleted",
+        message: customerSafeErrorMessage
+      });
       setResumePendingDelete(null);
     } finally {
       setIsMutatingResume(false);

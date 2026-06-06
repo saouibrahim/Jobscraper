@@ -32,6 +32,8 @@ from app.models import (
     ResumeMetadataCreate,
     ResumeMetadataRead,
     ResumeMetadataUpdate,
+    RewardedAdSessionRecord,
+    RewardedAdSessionStatus,
     SavedSearchCreate,
     SavedSearchRead,
     SavedSearchUpdate,
@@ -81,6 +83,7 @@ class InMemoryRepository:
         self.saved_searches: dict[str, SavedSearchRead] = {}
         self.applications: dict[str, ApplicationRead] = {}
         self.resumes: dict[str, ResumeMetadataRead] = {}
+        self.rewarded_ad_sessions: dict[str, RewardedAdSessionRecord] = {}
         self.profiles: dict[str, UserProfile] = {}
         self.preferences_by_user: dict[str, JobSearchPreferences] = {}
         self.demo_sessions: dict[str, str] = {}
@@ -140,6 +143,7 @@ class InMemoryRepository:
                 "saved_searches": _dump_collection(self.saved_searches),
                 "applications": _dump_collection(self.applications),
                 "resumes": _dump_collection(self.resumes),
+                "rewarded_ad_sessions": _dump_collection(self.rewarded_ad_sessions),
                 "profiles": _dump_collection(self.profiles),
                 "preferences_by_user": _dump_collection(self.preferences_by_user),
             }
@@ -161,6 +165,10 @@ class InMemoryRepository:
             self.saved_searches = _load_collection(payload.get("saved_searches"), SavedSearchRead)
             self.applications = _load_collection(payload.get("applications"), ApplicationRead)
             self.resumes = _load_collection(payload.get("resumes"), ResumeMetadataRead)
+            self.rewarded_ad_sessions = _load_collection(
+                payload.get("rewarded_ad_sessions"),
+                RewardedAdSessionRecord,
+            )
             self.profiles = _load_collection(payload.get("profiles"), UserProfile)
             self.preferences_by_user = _load_collection(payload.get("preferences_by_user"), JobSearchPreferences)
             self.profile = self.profiles.get(DEMO_USER_ID, self.profile)
@@ -427,6 +435,8 @@ class InMemoryRepository:
                 source
                 for source in self.sources.values()
                 if source.is_active
+                and self.tenants.get(source.tenant_id) is not None
+                and self.tenants[source.tenant_id].plan in {TenantPlan.growth, TenantPlan.scale}
                 and (
                     source.last_run_at is None
                     or now - source.last_run_at >= timedelta(minutes=source.cadence_minutes)
@@ -436,6 +446,122 @@ class InMemoryRepository:
             due_sources,
             key=lambda source: source.last_run_at or source.created_at,
         )[:max_sources]
+
+    def create_rewarded_ad_session(
+        self,
+        user_id: str,
+        tenant_id: str,
+        ttl_minutes: int,
+    ) -> RewardedAdSessionRecord:
+        now = _now()
+        session = RewardedAdSessionRecord(
+            id=_new_id("reward"),
+            user_id=user_id,
+            tenant_id=tenant_id,
+            status=RewardedAdSessionStatus.pending,
+            created_at=now,
+            expires_at=now + timedelta(minutes=max(1, ttl_minutes)),
+        )
+        with self._lock:
+            self.rewarded_ad_sessions = {
+                session_id: item
+                for session_id, item in self.rewarded_ad_sessions.items()
+                if item.expires_at > now - timedelta(days=1)
+            }
+            self.rewarded_ad_sessions[session.id] = session
+        return session
+
+    def has_recent_no_fill_credit(self, user_id: str, tenant_id: str) -> bool:
+        cutoff = _now() - timedelta(days=1)
+        with self._lock:
+            return any(
+                item.user_id == user_id
+                and item.tenant_id == tenant_id
+                and item.outcome == "no_fill"
+                and item.created_at >= cutoff
+                for item in self.rewarded_ad_sessions.values()
+            )
+
+    def count_recent_rewarded_credits(self, user_id: str, tenant_id: str) -> int:
+        cutoff = _now() - timedelta(days=1)
+        with self._lock:
+            return sum(
+                1
+                for item in self.rewarded_ad_sessions.values()
+                if item.user_id == user_id
+                and item.tenant_id == tenant_id
+                and item.granted_at is not None
+                and item.granted_at >= cutoff
+            )
+
+    def grant_rewarded_ad_credit(
+        self,
+        session_id: str,
+        user_id: str,
+        tenant_id: str,
+        outcome: str,
+    ) -> RewardedAdSessionRecord:
+        with self._lock:
+            session = self._get(self.rewarded_ad_sessions, "rewarded ad session", session_id)
+            now = _now()
+            if session.user_id != user_id or session.tenant_id != tenant_id:
+                raise NotFoundError("rewarded ad session", session_id)
+            if session.expires_at <= now:
+                expired = _copy_model(
+                    session,
+                    update={"status": RewardedAdSessionStatus.expired},
+                )
+                self.rewarded_ad_sessions[session_id] = expired
+                return expired
+            if session.status == RewardedAdSessionStatus.granted:
+                return session
+            if session.status != RewardedAdSessionStatus.pending:
+                return session
+
+            granted = _copy_model(
+                session,
+                update={
+                    "status": RewardedAdSessionStatus.granted,
+                    "credit_token": f"scrape_credit_{uuid4().hex}",
+                    "outcome": outcome,
+                    "granted_at": now,
+                },
+            )
+            self.rewarded_ad_sessions[session_id] = granted
+            return granted
+
+    def consume_rewarded_ad_credit(
+        self,
+        credit_token: str,
+        user_id: str,
+        tenant_id: str,
+    ) -> bool:
+        with self._lock:
+            now = _now()
+            session = next(
+                (
+                    item
+                    for item in self.rewarded_ad_sessions.values()
+                    if item.credit_token == credit_token
+                    and item.user_id == user_id
+                    and item.tenant_id == tenant_id
+                ),
+                None,
+            )
+            if (
+                session is None
+                or session.status != RewardedAdSessionStatus.granted
+                or session.expires_at <= now
+            ):
+                return False
+            self.rewarded_ad_sessions[session.id] = _copy_model(
+                session,
+                update={
+                    "status": RewardedAdSessionStatus.consumed,
+                    "consumed_at": now,
+                },
+            )
+            return True
 
     def create_source(
         self, payload: SourceCreate, tenant_id: str | None = None
@@ -463,6 +589,15 @@ class InMemoryRepository:
         self, payload: SourceCreate, tenant_id: str | None = None
     ) -> SourceRead:
         target_tenant = tenant_id or _current_tenant_id.get()
+        existing = self.find_source(payload, tenant_id=target_tenant)
+        if existing is not None:
+            return existing
+        return self.create_source(payload, tenant_id=target_tenant)
+
+    def find_source(
+        self, payload: SourceCreate, tenant_id: str | None = None
+    ) -> SourceRead | None:
+        target_tenant = tenant_id or _current_tenant_id.get()
         adapter_tag = next((tag for tag in payload.tags if tag.startswith("adapter:")), None)
         country_tag = next((tag for tag in payload.tags if tag.startswith("country:")), None)
         city_tag = next((tag for tag in payload.tags if tag.startswith("city:")), None)
@@ -475,7 +610,19 @@ class InMemoryRepository:
                     return source
                 if _normalize_url(str(source.url)) == _normalize_url(str(payload.url)) and source.name == payload.name:
                     return source
-        return self.create_source(payload, tenant_id=target_tenant)
+        return None
+
+    def activate_sources(self, tenant_id: str, source_ids: list[str]) -> None:
+        active = set(source_ids)
+        with self._lock:
+            for source_id in active:
+                source = self.sources.get(source_id)
+                if source is None or source.tenant_id != tenant_id or source.is_active:
+                    continue
+                self.sources[source_id] = _copy_model(
+                    source,
+                    update={"is_active": True, "updated_at": _now()},
+                )
 
     def set_active_job_search_sources(self, tenant_id: str, active_source_ids: list[str]) -> None:
         active = set(active_source_ids)

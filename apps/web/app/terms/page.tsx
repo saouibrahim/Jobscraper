@@ -61,6 +61,7 @@ export default function TermsPage() {
           title: "7. Plans, Billing, and Taxes",
           body: [
             "Paid plans, billing intervals, usage limits, and prices are shown at checkout. Subscriptions renew automatically until cancelled unless checkout states otherwise.",
+            "Free-plan manual scraping may require a voluntary rewarded advertisement. Automatic monitoring cadence, source limits, advertising requirements, and fair-use limits may differ by plan and are shown in the product or pricing page.",
             "You authorize our payment provider to charge applicable fees and taxes. Failed payment may result in restricted or suspended access.",
             "Cancellation and refund rules are described in the Refund and Cancellation Policy and do not limit mandatory consumer rights."
           ]

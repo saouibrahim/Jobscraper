@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useAppFeedback } from "@/components/app-feedback";
 import {
   getPreferences,
   getProfile,
@@ -14,15 +14,9 @@ import {
   type UserProfile
 } from "@/lib/client-api";
 
-type ToastState = {
-  type: "success" | "error";
-  title: string;
-  message: string;
-} | null;
-
 export function JobPreferencesForm() {
   const router = useRouter();
-  const [toast, setToast] = useState<ToastState>(null);
+  const { notify } = useAppFeedback();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [preferences, setPreferences] = useState<JobSearchPreferences | null>(null);
@@ -43,8 +37,8 @@ export function JobPreferencesForm() {
         if (!mounted) {
           return;
         }
-        setToast({
-          type: "error",
+        notify({
+          kind: "error",
           title: "Profile unavailable",
           message: friendlyError(error)
         });
@@ -52,18 +46,16 @@ export function JobPreferencesForm() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [notify]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setIsSubmitting(true);
-    setToast(null);
-
     const validationError = validateForm(form);
     if (validationError) {
-      setToast({
-        type: "error",
+      notify({
+        kind: "error",
         title: "Incorrect information",
         message: validationError
       });
@@ -85,7 +77,7 @@ export function JobPreferencesForm() {
       });
       await updatePreferences({
         target_titles: splitList(String(form.get("target_titles") ?? "")),
-        target_locations: splitList(String(form.get("target_locations") ?? "")),
+        target_locations: splitLocations(String(form.get("target_locations") ?? "")),
         remote_preference: String(form.get("remote_preference") ?? "remote"),
         seniority: String(form.get("seniority") ?? "mid_senior"),
         salary_min: optionalNumber(form.get("salary_min")),
@@ -95,8 +87,8 @@ export function JobPreferencesForm() {
         excluded_keywords: splitList(String(form.get("excluded_keywords") ?? "")),
         visa_sponsorship_required: form.get("visa_sponsorship_required") === "on"
       });
-      setToast({
-        type: "success",
+      notify({
+        kind: "success",
         title: "Preferences saved",
         message: isFirstSave
           ? "Your profile is ready. Choose the public sources you want to search."
@@ -107,8 +99,8 @@ export function JobPreferencesForm() {
         router.push("/app/sources");
       }
     } catch (error) {
-      setToast({
-        type: "error",
+      notify({
+        kind: "error",
         title: "Incorrect information",
         message: friendlyError(error)
       });
@@ -118,9 +110,7 @@ export function JobPreferencesForm() {
   }
 
   return (
-    <>
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
-      <form onSubmit={submit} className="grid gap-5" noValidate key={`${profile?.id ?? "loading"}-${preferences?.updated_at ?? "pending"}`}>
+    <form onSubmit={submit} className="grid gap-5" noValidate key={`${profile?.id ?? "loading"}-${preferences?.updated_at ?? "pending"}`}>
         <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
@@ -149,11 +139,17 @@ export function JobPreferencesForm() {
 
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft md:grid-cols-2">
           <Input name="target_titles" label="Target titles" defaultValue={preferences?.target_titles.join(", ") ?? ""} required />
-          <Input name="target_locations" label="Target locations" defaultValue={preferences?.target_locations.join(", ") ?? ""} required />
+          <Input
+            name="target_locations"
+            label="Target locations"
+            defaultValue={preferences?.target_locations.join("; ") ?? ""}
+            placeholder="Austin, Texas, United States; Paris, France"
+            required
+          />
           <Input name="remote_preference" label="Remote preference" defaultValue={preferences?.remote_preference ?? "hybrid_or_remote"} required />
           <Input name="seniority" label="Seniority" defaultValue={preferences?.seniority ?? "mid_senior"} required />
           <Input name="salary_min" label="Minimum salary" defaultValue={preferences?.salary_min?.toString() ?? ""} placeholder="Optional" type="number" />
-          <Input name="salary_currency" label="Currency" defaultValue={preferences?.salary_currency ?? "EUR"} required />
+          <CurrencySelect defaultValue={preferences?.salary_currency ?? "EUR"} />
           <Input name="industries" label="Industries" defaultValue={preferences?.industries.join(", ") ?? ""} />
           <Input name="skills" label="Skills" defaultValue={preferences?.skills.join(", ") ?? ""} required />
           <label className="md:col-span-2 grid gap-2 text-sm font-medium">
@@ -175,8 +171,7 @@ export function JobPreferencesForm() {
             {isSubmitting ? "Saving..." : "Save"}
           </button>
         </div>
-      </form>
-    </>
+    </form>
   );
 }
 
@@ -213,28 +208,64 @@ function Input({
   );
 }
 
-function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void }) {
-  if (!toast) {
-    return null;
-  }
+const currencies = [
+  ["EUR", "Euro"],
+  ["USD", "US dollar"],
+  ["GBP", "British pound"],
+  ["CHF", "Swiss franc"],
+  ["CAD", "Canadian dollar"],
+  ["AUD", "Australian dollar"],
+  ["NZD", "New Zealand dollar"],
+  ["JPY", "Japanese yen"],
+  ["CNY", "Chinese yuan"],
+  ["HKD", "Hong Kong dollar"],
+  ["SGD", "Singapore dollar"],
+  ["INR", "Indian rupee"],
+  ["KRW", "South Korean won"],
+  ["AED", "UAE dirham"],
+  ["SAR", "Saudi riyal"],
+  ["QAR", "Qatari riyal"],
+  ["SEK", "Swedish krona"],
+  ["NOK", "Norwegian krone"],
+  ["DKK", "Danish krone"],
+  ["PLN", "Polish zloty"],
+  ["CZK", "Czech koruna"],
+  ["HUF", "Hungarian forint"],
+  ["RON", "Romanian leu"],
+  ["BRL", "Brazilian real"],
+  ["MXN", "Mexican peso"],
+  ["ZAR", "South African rand"],
+  ["TWD", "New Taiwan dollar"],
+  ["THB", "Thai baht"],
+  ["MYR", "Malaysian ringgit"],
+  ["IDR", "Indonesian rupiah"],
+  ["PHP", "Philippine peso"],
+  ["VND", "Vietnamese dong"]
+] as const;
 
-  const Icon = toast.type === "error" ? AlertCircle : CheckCircle2;
-  const classes =
-    toast.type === "error"
-      ? "border-danger/30 bg-danger/10 text-danger"
-      : "border-accent/30 bg-accent/10 text-accent";
+function CurrencySelect({ defaultValue }: { defaultValue: string }) {
+  const normalizedValue = defaultValue.toUpperCase();
+  const hasLegacyValue = currencies.some(([code]) => code === normalizedValue);
 
   return (
-    <div className={`fixed right-4 top-4 z-50 flex max-w-sm gap-3 rounded-lg border p-4 shadow-soft ${classes}`}>
-      <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="text-sm font-semibold">{toast.title}</p>
-        <p className="mt-1 text-sm opacity-80">{toast.message}</p>
-      </div>
-      <button type="button" onClick={onDismiss} className="ml-auto h-6 w-6 shrink-0" aria-label="Dismiss">
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
+    <label className="grid gap-2 text-sm font-medium">
+      <span>
+        Salary currency<span className="text-danger"> *</span>
+      </span>
+      <select
+        name="salary_currency"
+        defaultValue={normalizedValue}
+        required
+        className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+      >
+        {!hasLegacyValue ? <option value={normalizedValue}>{normalizedValue}</option> : null}
+        {currencies.map(([code, name]) => (
+          <option key={code} value={code}>
+            {code} - {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -292,6 +323,13 @@ function friendlyError(error: unknown) {
 function splitList(value: string) {
   return value
     .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function splitLocations(value: string) {
+  return value
+    .split(/[;\n]/)
     .map((item) => item.trim())
     .filter(Boolean);
 }

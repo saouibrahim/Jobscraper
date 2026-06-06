@@ -11,7 +11,7 @@ const plans = [
     description: "For one job seeker starting a structured search.",
     cta: "Start free",
     href: "/signup",
-    features: ["3 selected sources", "CV analysis", "Listing inbox", "Application pipeline", "Email support"]
+    features: ["3 saved sources", "Change those 3 sources anytime", "3 ad-supported scrape starts per 24 hours", "CV analysis and matching", "Listing inbox and application pipeline"]
   },
   {
     name: "Pro",
@@ -20,7 +20,7 @@ const plans = [
     cta: "Choose Pro",
     href: "/signup",
     highlighted: true,
-    features: ["10 selected sources", "Change sources anytime", "CV-to-job scoring", "Custom sources", "Priority support"]
+    features: ["10 saved sources", "Automatic monitoring every 3 hours", "No advertising", "CV-to-job scoring", "Custom sources and priority support"]
   },
   {
     name: "Enterprise Solutions",
@@ -43,7 +43,7 @@ export default function PricingPage() {
             Start simple, scale when your search gets serious.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-            Pricing is designed around source count, source flexibility, and support. You can start free and upgrade when JobScraper becomes part of your daily search.
+            Free stays genuinely useful for testing and occasional searches. Pro is built for active job seekers who want continuous monitoring and apply to opportunities every day.
           </p>
         </div>
       </section>

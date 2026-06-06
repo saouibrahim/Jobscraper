@@ -221,6 +221,49 @@ Have a qualified lawyer review the final policies for the countries where the
 service is sold. Generated policy text does not replace jurisdiction-specific
 legal advice.
 
+## Google Analytics
+
+Create a GA4 property and web data stream, then add the Measurement ID to the
+Vercel Production environment:
+
+```env
+NEXT_PUBLIC_GOOGLE_ANALYTICS_ID=G-XXXXXXXXXX
+```
+
+The frontend does not load Google Analytics until the visitor accepts analytics
+in the custom consent banner.
+
+## Rewarded Ads For Free Scraping
+
+Create a rewarded web ad unit in Google Ad Manager and copy its complete ad unit
+path. Add these variables to Vercel:
+
+```env
+NEXT_PUBLIC_REWARDED_ADS_ENABLED=true
+NEXT_PUBLIC_ADS_CONSENT_READY=true
+NEXT_PUBLIC_GOOGLE_REWARDED_AD_UNIT_PATH=/YOUR_NETWORK_CODE/YOUR_REWARDED_AD_UNIT
+```
+
+Add these variables to the Railway API service:
+
+```env
+JOBSCRAPER_API_REWARDED_ADS_ENABLED=true
+JOBSCRAPER_API_REWARDED_ADS_ALLOW_NO_FILL=true
+JOBSCRAPER_API_REWARDED_AD_CREDIT_TTL_MINUTES=10
+JOBSCRAPER_API_FREE_REWARDED_SCRAPES_PER_DAY=3
+```
+
+Before setting `NEXT_PUBLIC_ADS_CONSENT_READY=true`, configure and publish a
+Google-certified CMP message in Google Ad Manager under Privacy & messaging.
+This is required for relevant EEA, UK, and Swiss ad traffic. The GPT script used
+by the rewarded button can display the published Google privacy message.
+
+Enable the Vercel and Railway rewarded-ad flags only after the CMP message and
+ad unit are approved and serving. A completed reward grants one short-lived,
+single-use credit for all sources in that scrape click. When Google has no
+inventory, the optional no-fill fallback allows one manual scrape per user
+every 24 hours so the Free plan remains usable.
+
 ## Optional Official Source API Keys
 
 Discovery shows official APIs even when keys are missing, but marks them as needing configuration. Add these only when you want those sources enabled:

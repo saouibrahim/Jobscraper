@@ -11,7 +11,7 @@
 7. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
 8. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
 9. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
-10. Scheduler can later reuse the same source records for recurring checks every three hours by default.
+10. Pro and Enterprise sources are eligible for recurring checks every three hours by default. Free users can change their three saved sources at any time and start manual runs through the rewarded-ad flow.
 
 ## Worker Types
 
@@ -91,6 +91,8 @@ Recommended canonical record:
 ## Scheduling
 
 - Use per-source schedules with jitter.
+- Free: three saved sources, freely replaceable, manual scraping after a rewarded ad, no automatic three-hour monitoring.
+- Pro: ten saved sources, no ads, automatic monitoring every three hours.
 - Add freshness windows per job category and geography.
 - Pause unhealthy sources automatically.
 - Apply plan-based quotas before queueing tasks.

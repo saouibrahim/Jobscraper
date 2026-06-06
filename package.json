@@ -2,7 +2,7 @@
   "name": "jobscraper",
   "private": true,
   "version": "0.1.0",
-  "description": "AI-powered job listing CRM SaaS platform.",
+  "description": "Powerful job search automation and application CRM SaaS platform.",
   "engines": {
     "node": "^20.19.0 || >=22.13.0",
     "npm": ">=10.0.0"

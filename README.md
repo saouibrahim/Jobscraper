@@ -1,6 +1,6 @@
 # JobScraper
 
-JobScraper is the foundation for an AI-powered job listing CRM: a multi-tenant SaaS platform for aggregating job listings, managing applications, tracking outreach, and powering AI-assisted job matching.
+JobScraper is a powerful job search automation platform: a multi-tenant SaaS product for finding and organizing job listings, managing applications, tracking outreach, and using AI-assisted matching where it saves users time.
 
 The repository currently uses [Scrapling](https://github.com/D4Vinci/Scrapling) as a Git submodule in [scrapling](A:/codeProjects/Jobscraper/scrapling). The application scaffold keeps Scrapling isolated as the scraping engine and wraps it with a production scraper service that can be queued, monitored, and scaled independently.
 
@@ -25,7 +25,7 @@ The current app flow supports location-based source discovery: users enter a cou
 1. Open the app and go to Sources.
 2. Enter country, city/state, keywords, remote preference, and an optional CV.
 3. Click `Find sources`.
-4. Select up to four public sources on Starter.
+4. Select up to three public sources on Free.
 5. Click `Start scraping`.
 6. The app opens Listings and polls the active run while the API starts selected sources in the background.
 7. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
@@ -35,6 +35,8 @@ The scraper uses Scrapling static fetching first, escalates to dynamic fetching 
 Selectable discovery examples always use real public URLs. The landing-page examples link to real company career sites, and the web health route rechecks each displayed link with a 24-hour cache.
 
 Authenticated app sessions expire after one hour without pointer, keyboard, touch, or scroll activity. Login offers `Remember me`; disabling it keeps the local session in browser-session storage instead of persistent storage.
+
+Free users can replace or reorganize their three saved sources at any time. The three-hour cadence applies to Pro automatic monitoring, not source editing. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours; one short ad unlocks one manual scrape across all selected sources. Pro runs are ad-free.
 
 ## Target Stack
 

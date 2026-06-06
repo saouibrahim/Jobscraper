@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     state_file_path: str | None = None
     platform_admin_emails: str = "demo@jobscraper.local"
     cron_secret: str | None = None
+    rewarded_ads_enabled: bool = False
+    rewarded_ads_allow_no_fill: bool = True
+    rewarded_ad_credit_ttl_minutes: int = 10
+    free_rewarded_scrapes_per_day: int = 3
     discord_error_webhook_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices(

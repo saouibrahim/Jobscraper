@@ -28,34 +28,34 @@ class SourceTemplate:
 ATS_TEMPLATES = [
     SourceTemplate(
         id="greenhouse",
-        name="Greenhouse public careers",
+        name="Greenhouse careers",
         type=SourceType.ats,
         url="https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs?content=true",
-        reason="Live public Greenhouse Job Board API feed, with full job descriptions and application links.",
+        reason="Check roles posted directly by Greenhouse, the company behind this widely used hiring platform.",
         tags=("ats", "greenhouse", "public-careers"),
     ),
     SourceTemplate(
         id="lever",
-        name="Lever public postings (360Learning)",
+        name="360Learning careers",
         type=SourceType.ats,
         url="https://api.lever.co/v0/postings/360learning?mode=json",
-        reason="Live public Lever feed from a technology employer with roles across France, Europe, and remote markets.",
+        reason="Check direct openings from 360Learning, including technology, SaaS, European, and remote roles.",
         tags=("ats", "lever", "public-careers"),
     ),
     SourceTemplate(
         id="ashby",
-        name="Ashby public careers",
+        name="Ashby careers",
         type=SourceType.ats,
         url="https://api.ashbyhq.com/posting-api/job-board/Ashby?includeCompensation=true",
-        reason="Live public Ashby postings API feed with location, workplace, description, and application data.",
+        reason="Check direct openings from Ashby, with useful workplace, location, and compensation details when available.",
         tags=("ats", "ashby", "public-careers"),
     ),
     SourceTemplate(
         id="smartrecruiters",
-        name="SmartRecruiters public careers",
+        name="SmartRecruiters careers",
         type=SourceType.ats,
         url="https://api.smartrecruiters.com/v1/companies/smartrecruiters/postings?limit=100",
-        reason="Live public SmartRecruiters Posting API feed with searchable international roles.",
+        reason="Check direct international openings from SmartRecruiters and its global teams.",
         tags=("ats", "smartrecruiters", "public-careers"),
     ),
     SourceTemplate(
@@ -63,7 +63,7 @@ ATS_TEMPLATES = [
         name="Teamtailor career pages",
         type=SourceType.ats,
         url="https://career.teamtailor.com/jobs",
-        reason="Public Teamtailor company career page, parsed conservatively with Scrapling.",
+        reason="Choose Teamtailor for roles from growing companies that publish openings directly on their own career sites.",
         tags=("ats", "teamtailor", "public-careers"),
     ),
     SourceTemplate(
@@ -71,7 +71,7 @@ ATS_TEMPLATES = [
         name="GitHub company careers",
         type=SourceType.company_site,
         url="https://www.github.careers/careers-home",
-        reason="Real public company career page used by the generic Scrapling career-page parser.",
+        reason="Choose company career pages to catch direct employer listings that may not appear on major job boards.",
         tags=("company-site", "generic-careers", "ats-detection"),
     ),
 ]
@@ -93,7 +93,7 @@ OFFICIAL_TEMPLATES = [
         name="France Travail",
         type=SourceType.api,
         url="https://api.francetravail.io/",
-        reason="Official French public employment source.",
+        reason="Choose France Travail for official French opportunities, including local employers and roles beyond the major private job boards.",
         tags=("official-api", "france", "public-employment"),
         countries=("france",),
         needs_env=("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"),
@@ -103,7 +103,7 @@ OFFICIAL_TEMPLATES = [
         name="USAJOBS API",
         type=SourceType.api,
         url="https://data.usajobs.gov/api/",
-        reason="Official US federal job API.",
+        reason="Choose USAJOBS when you want verified US federal government opportunities and public-sector careers.",
         tags=("official-api", "united-states", "public-employment"),
         countries=("united states", "usa", "us"),
         needs_env=("USAJOBS_API_KEY", "USAJOBS_USER_AGENT"),
@@ -113,7 +113,7 @@ OFFICIAL_TEMPLATES = [
         name="Adzuna jobs API",
         type=SourceType.api,
         url="https://api.adzuna.com/",
-        reason="Public jobs API that can cover multiple countries when configured.",
+        reason="Choose Adzuna to widen your search across multiple job markets from one source.",
         tags=("official-api", "partner-api", "global"),
         needs_env=("ADZUNA_APP_ID", "ADZUNA_APP_KEY"),
         recommended=False,
@@ -126,7 +126,7 @@ REGIONAL_TEMPLATES = [
         name="Welcome to the Jungle",
         type=SourceType.job_board,
         url="https://www.welcometothejungle.com/",
-        reason="Strong European startup and tech listings where public access is allowed.",
+        reason="Choose Welcome to the Jungle for European startup, technology, and company-culture-focused opportunities.",
         tags=("europe", "startup", "job-board"),
         regions=("europe",),
     ),
@@ -135,7 +135,7 @@ REGIONAL_TEMPLATES = [
         name="APEC",
         type=SourceType.job_board,
         url="https://www.apec.fr/candidat/recherche-emploi.html",
-        reason="Useful for French professional and management roles.",
+        reason="Choose APEC for experienced professional, specialist, and management roles in France.",
         tags=("france", "professional", "job-board"),
         countries=("france",),
     ),
@@ -144,7 +144,7 @@ REGIONAL_TEMPLATES = [
         name="Wellfound public startup jobs",
         type=SourceType.job_board,
         url="https://wellfound.com/jobs",
-        reason="Startup-focused source for public jobs in global tech hubs.",
+        reason="Choose Wellfound for startup roles, smaller teams, and early-stage technology companies in global hubs.",
         tags=("startup", "global", "job-board"),
         recommended=False,
     ),
@@ -263,7 +263,7 @@ def source_create_from_choice(choice: JobSourceChoiceRead, payload: JobSourceDis
         url=choice.url,
         is_active=choice.availability_status
         in {SourceAvailabilityStatus.available, SourceAvailabilityStatus.requires_api_config_or_available},
-        cadence_minutes=300,
+        cadence_minutes=180,
         tags=list(dict.fromkeys(tags)),
     )
 
@@ -289,9 +289,9 @@ def _choice_from_template(
 
     reason = template.reason
     if payload.keywords:
-        reason = f"{reason} Search focus: {', '.join(payload.keywords[:3])}."
+        reason = f"{reason} Matches your search for {', '.join(payload.keywords[:3])}."
     if city:
-        reason = f"{reason} Location focus: {payload.city}."
+        reason = f"{reason} Focused on opportunities around {payload.city}."
 
     return JobSourceChoiceRead(
         id=template.id,
@@ -338,7 +338,7 @@ def _stub_templates() -> list[SourceTemplate]:
             name=name,
             type=SourceType.ats,
             url=provider_urls[source_id],
-            reason="Adapter interface is registered for later production support; enable only after source-specific policy review.",
+            reason="This source is not available in JobScraper yet. It will become selectable after reliability and access checks are complete.",
             tags=("ats", "stub", source_id),
             recommended=False,
             availability=SourceAvailabilityStatus.unavailable,

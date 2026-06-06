@@ -137,6 +137,36 @@ class JobSearchWorkflowTests(unittest.TestCase):
         finally:
             reset_request_context(other_context)
 
+    def test_activating_search_sources_does_not_disable_saved_sources(self) -> None:
+        repo = InMemoryRepository()
+        context = set_request_context("user_a", "tenant_a")
+        try:
+            previous = repo.create_source(
+                SourceCreate(
+                    name="Previous source",
+                    type=SourceType.ats,
+                    url="https://previous.example/jobs",
+                    is_active=True,
+                ),
+                tenant_id="tenant_a",
+            )
+            newly_selected = repo.create_source(
+                SourceCreate(
+                    name="New source",
+                    type=SourceType.ats,
+                    url="https://new.example/jobs",
+                    is_active=False,
+                ),
+                tenant_id="tenant_a",
+            )
+
+            repo.activate_sources("tenant_a", [newly_selected.id])
+        finally:
+            reset_request_context(context)
+
+        self.assertTrue(repo.sources[previous.id].is_active)
+        self.assertTrue(repo.sources[newly_selected.id].is_active)
+
     def test_source_delete_requires_authentication_when_auth_is_enforced(self) -> None:
         from app.config import settings
 
@@ -192,6 +222,59 @@ class JobSearchWorkflowTests(unittest.TestCase):
         listings_response = client.get(f"/v1/job-search/runs/{run_id}/listings")
         self.assertEqual(listings_response.status_code, 200)
         self.assertGreaterEqual(listings_response.json()["jobs_found"], 1)
+
+    def test_start_route_rejects_new_source_when_saved_limit_is_full(self) -> None:
+        from fastapi import BackgroundTasks, HTTPException
+
+        from app.api.v1.router import start_job_search
+        from app.models import JobSearchStartRequest
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="source-limit-customer",
+            email="source-limit@example.com",
+            name="Source Limit Customer",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            for index in range(3):
+                repo.create_source(
+                    SourceCreate(
+                        name=f"Saved source {index + 1}",
+                        type=SourceType.ats,
+                        url=f"https://saved-{index + 1}.example/jobs",
+                    ),
+                    tenant_id=profile.tenant_id,
+                )
+            existing_ids = {source.id for source in repo.list_sources(profile.tenant_id)}
+
+            with self.assertRaises(HTTPException) as caught:
+                start_job_search(
+                    JobSearchStartRequest(
+                        country="France",
+                        city="Paris",
+                        keywords=["backend engineer"],
+                        selected_sources=["greenhouse"],
+                    ),
+                    BackgroundTasks(),
+                    repo,
+                )
+        finally:
+            reset_request_context(context)
+
+        customer_sources = {
+            source.id
+            for source in repo.sources.values()
+            if source.tenant_id == profile.tenant_id
+        }
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(customer_sources, existing_ids)
+        self.assertTrue(
+            all(
+                source.is_active
+                for source in repo.sources.values()
+                if source.tenant_id == profile.tenant_id
+            )
+        )
 
     def _test_client(self):
         try:

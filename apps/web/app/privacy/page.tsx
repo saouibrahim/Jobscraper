@@ -55,7 +55,8 @@ export default function PrivacyPage() {
           body: [
             "We may use vetted providers for authentication, hosting, databases, file storage, payments, email, analytics, error monitoring, customer support, and model processing.",
             "Providers receive only the information reasonably needed for their role and are subject to contractual, confidentiality, and security obligations where required.",
-            "Current infrastructure may include Clerk, Vercel, Railway, Supabase, Stripe, and the model provider selected by the JobScraper administrator."
+            "Current infrastructure may include Clerk, Vercel, Railway, Supabase, Stripe, Google Analytics, Google Ad Manager, and the model provider selected by the JobScraper administrator.",
+            "Google Analytics is loaded only after analytics consent. Free users may voluntarily watch a rewarded advertisement to unlock a manual scraping run; ad providers may process device, browser, IP, consent, and interaction data under their own privacy terms."
           ]
         },
         {

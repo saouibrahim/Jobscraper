@@ -12,6 +12,7 @@ import {
   type AIProviderSettings,
   type UserProfile
 } from "@/lib/client-api";
+import { useAppFeedback } from "@/components/app-feedback";
 
 const providerLabels: Record<AIProvider, string> = {
   local: "Local",
@@ -32,6 +33,7 @@ const modelPlaceholders: Record<AIProvider, string> = {
 };
 
 export function AIProviderSettingsPanel() {
+  const { notify } = useAppFeedback();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<AIProviderSettings | null>(null);
   const [provider, setProvider] = useState<AIProvider>("local");
@@ -99,8 +101,18 @@ export function AIProviderSettingsPanel() {
       });
       applySettings(nextSettings);
       setNotice({ type: "success", message: "AI provider updated." });
+      notify({
+        kind: "success",
+        title: "AI provider saved",
+        message: `${providerLabels[nextSettings.provider]} is now configured for approved platform AI features.`
+      });
     } catch (error) {
       setNotice({ type: "error", message: friendlyError(error) });
+      notify({
+        kind: "error",
+        title: "AI provider not saved",
+        message: friendlyError(error)
+      });
     } finally {
       setIsSaving(false);
     }

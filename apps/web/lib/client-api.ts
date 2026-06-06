@@ -186,6 +186,7 @@ export type JobSearchRunStatus = "queued" | "running" | "completed" | "completed
 export type JobSearchStartPayload = JobSourceDiscoveryPayload & {
   selected_sources: string[];
   cv_profile_id?: string | null;
+  rewarded_ad_credit?: string | null;
 };
 
 export type JobSearchStartResponse = {
@@ -199,6 +200,19 @@ export type JobSearchRunListingsResponse = {
   current_source?: string | null;
   selected_sources: string[];
   jobs: ApiJob[];
+};
+
+export type RewardedAdSession = {
+  session_id: string;
+  ad_required: boolean;
+  status: "pending" | "granted" | "consumed" | "expired";
+  expires_at: string;
+  allow_no_fill: boolean;
+};
+
+export type RewardedAdCredit = {
+  credit_token: string;
+  expires_at: string;
 };
 
 export type AIProvider = "local" | "openai" | "anthropic" | "mistral" | "deepseek" | "custom";
@@ -332,8 +346,34 @@ export async function getJobSearchRunListings(runId: string) {
   return apiGet<JobSearchRunListingsResponse>(`/v1/job-search/runs/${runId}/listings`);
 }
 
-export async function createScrapeRun(payload: { source_id: string; limit?: number }) {
+export async function createScrapeRun(payload: {
+  source_id: string;
+  limit?: number;
+  rewarded_ad_credit?: string | null;
+}) {
   return apiPost<ScrapeRun>("/v1/scrape-runs", payload);
+}
+
+export async function createScrapeRunsBatch(payload: {
+  source_ids: string[];
+  limit?: number;
+  rewarded_ad_credit?: string | null;
+}) {
+  return apiPost<ScrapeRun[]>("/v1/scrape-runs/batch", payload);
+}
+
+export async function createRewardedAdSession() {
+  return apiPost<RewardedAdSession>("/v1/ads/rewarded/session", {});
+}
+
+export async function grantRewardedAdSession(
+  sessionId: string,
+  outcome: "rewarded" | "no_fill"
+) {
+  return apiPost<RewardedAdCredit>("/v1/ads/rewarded/grant", {
+    session_id: sessionId,
+    outcome
+  });
 }
 
 export async function getDashboardClientData(): Promise<DashboardResult> {

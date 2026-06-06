@@ -52,10 +52,15 @@ from app.models import (
     ResumeMetadataCreate,
     ResumeMetadataRead,
     ResumeMetadataUpdate,
+    RewardedAdCreditRead,
+    RewardedAdGrantRequest,
+    RewardedAdSessionRead,
+    RewardedAdSessionStatus,
     SavedSearchCreate,
     SavedSearchRead,
     SavedSearchUpdate,
     ScrapeRunCreate,
+    ScrapeRunBatchCreate,
     ScrapeRunRead,
     ScrapeRunStatus,
     SourceCreate,
@@ -354,7 +359,15 @@ def create_source(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You cannot create sources in another workspace.",
         )
-    return repo.create_source(payload, tenant_id=tenant_id if is_platform_admin else None)
+    target_tenant_id = tenant_id if is_platform_admin and tenant_id else user.tenant_id
+    tenant = _or_404(lambda: repo.get_tenant(target_tenant_id))
+    source_limit = _job_search_source_limit(user, getattr(tenant.plan, "value", str(tenant.plan)))
+    if len(repo.list_sources(target_tenant_id)) >= source_limit:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
+        )
+    return repo.create_source(payload, tenant_id=target_tenant_id)
 
 
 @router.get(
@@ -417,7 +430,9 @@ def start_job_search(
         keywords=payload.keywords,
         remote_allowed=payload.remote_allowed,
     )
-    source_ids = []
+    existing_sources = repo.list_sources(user.tenant_id)
+    resolved_sources = []
+    pending_sources = []
     for selected_source in payload.selected_sources:
         choice = source_choice_by_id(selected_source, discovery_payload)
         if choice is None:
@@ -425,13 +440,35 @@ def start_job_search(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Source '{selected_source}' is not available for this search.",
             )
-        source_ids.append(
-            repo.create_or_get_source(
-                source_create_from_choice(choice, discovery_payload),
-                tenant_id=user.tenant_id,
-            ).id
+        source_payload = source_create_from_choice(choice, discovery_payload)
+        existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
+        if existing_source is not None:
+            resolved_sources.append(existing_source)
+        elif not any(
+            str(item.url) == str(source_payload.url) and item.name == source_payload.name
+            for item in pending_sources
+        ):
+            pending_sources.append(source_payload)
+
+    if len(existing_sources) + len(pending_sources) > source_limit:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
         )
-    repo.set_active_job_search_sources(user.tenant_id, source_ids)
+
+    _consume_free_scrape_credit(
+        repo,
+        user,
+        getattr(tenant.plan, "value", str(tenant.plan)),
+        payload.rewarded_ad_credit,
+    )
+
+    resolved_sources.extend(
+        repo.create_source(source_payload, tenant_id=user.tenant_id)
+        for source_payload in pending_sources
+    )
+    source_ids = [source.id for source in resolved_sources]
+    repo.activate_sources(user.tenant_id, source_ids)
 
     run = repo.create_job_search_run(
         country=payload.country,
@@ -452,6 +489,87 @@ def start_job_search(
     return JobSearchStartResponse(scrape_run_id=run.id, status=run.status)
 
 
+@router.post(
+    "/ads/rewarded/session",
+    response_model=RewardedAdSessionRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["ads"],
+)
+def create_rewarded_ad_session(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> RewardedAdSessionRead:
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    tenant_plan = getattr(tenant.plan, "value", str(tenant.plan))
+    ad_required = settings.rewarded_ads_enabled and tenant_plan == "starter"
+    if (
+        ad_required
+        and repo.count_recent_rewarded_credits(user.id, user.tenant_id)
+        >= settings.free_rewarded_scrapes_per_day
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Free includes {settings.free_rewarded_scrapes_per_day} ad-supported scrape starts per 24 hours. Upgrade to Pro for automatic monitoring and more frequent searches.",
+        )
+    session = repo.create_rewarded_ad_session(
+        user.id,
+        user.tenant_id,
+        settings.rewarded_ad_credit_ttl_minutes,
+    )
+    return RewardedAdSessionRead(
+        session_id=session.id,
+        ad_required=ad_required,
+        status=session.status,
+        expires_at=session.expires_at,
+        allow_no_fill=settings.rewarded_ads_allow_no_fill,
+    )
+
+
+@router.post(
+    "/ads/rewarded/grant",
+    response_model=RewardedAdCreditRead,
+    tags=["ads"],
+)
+def grant_rewarded_ad_session(
+    payload: RewardedAdGrantRequest,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> RewardedAdCreditRead:
+    user = repo.get_me()
+    if payload.outcome == "no_fill" and not settings.rewarded_ads_allow_no_fill:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A rewarded ad is required before starting this free search.",
+        )
+    if payload.outcome == "no_fill" and repo.has_recent_no_fill_credit(
+        user.id,
+        user.tenant_id,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="The no-ad fallback was already used in the last 24 hours. Please try again when an ad is available.",
+        )
+    session = _or_404(
+        lambda: repo.grant_rewarded_ad_credit(
+            payload.session_id,
+            user.id,
+            user.tenant_id,
+            payload.outcome,
+        )
+    )
+    if (
+        session.status != RewardedAdSessionStatus.granted
+        or not session.credit_token
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="This rewarded ad session has expired or was already used.",
+        )
+    return RewardedAdCreditRead(
+        credit_token=session.credit_token,
+        expires_at=session.expires_at,
+    )
+
+
 @router.get(
     "/job-search/runs/{scrape_run_id}/listings",
     response_model=JobSearchRunListingsResponse,
@@ -467,6 +585,12 @@ def get_job_search_run_listings(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> JobSearchRunListingsResponse:
     run = _or_404(lambda: repo.get_job_search_run(scrape_run_id))
+    user = repo.get_me()
+    if run.tenant_id != user.tenant_id and "platform:admin" not in user.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"job search run '{scrape_run_id}' was not found",
+        )
     jobs = _or_404(lambda: repo.list_job_search_run_jobs(scrape_run_id))
     return JobSearchRunListingsResponse(
         status=run.status,
@@ -523,7 +647,16 @@ def list_scrape_runs(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ScrapeRunRead]:
-    return repo.list_scrape_runs(tenant_id=tenant_id)
+    user = repo.get_me()
+    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
+    if tenant_id and tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot view scrape runs from another workspace.",
+        )
+    return repo.list_scrape_runs(
+        tenant_id=tenant_id if is_platform_admin and tenant_id else user.tenant_id
+    )
 
 
 @router.post(
@@ -535,9 +668,48 @@ def list_scrape_runs(
 async def create_scrape_run(
     payload: ScrapeRunCreate, repo: InMemoryRepository = Depends(get_repository)
 ) -> ScrapeRunRead:
+    user = repo.get_me()
+    source = _ensure_source_in_current_workspace(repo, user, payload.source_id)
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    _consume_free_scrape_credit(
+        repo,
+        user,
+        getattr(tenant.plan, "value", str(tenant.plan)),
+        payload.rewarded_ad_credit,
+    )
     run = _or_404(lambda: repo.create_scrape_run(payload))
-    source = _or_404(lambda: repo.get_source(run.source_id))
     return await _execute_scrape_run(repo, run, source, payload.limit)
+
+
+@router.post(
+    "/scrape-runs/batch",
+    response_model=list[ScrapeRunRead],
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["scrape runs"],
+)
+async def create_scrape_runs_batch(
+    payload: ScrapeRunBatchCreate,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> list[ScrapeRunRead]:
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    sources = [
+        _ensure_source_in_current_workspace(repo, user, source_id)
+        for source_id in list(dict.fromkeys(payload.source_ids))
+    ]
+    _consume_free_scrape_credit(
+        repo,
+        user,
+        getattr(tenant.plan, "value", str(tenant.plan)),
+        payload.rewarded_ad_credit,
+    )
+    results = []
+    for source in sources:
+        run = repo.create_scrape_run(
+            ScrapeRunCreate(source_id=source.id, limit=payload.limit)
+        )
+        results.append(await _execute_scrape_run(repo, run, source, payload.limit))
+    return results
 
 
 @router.post(
@@ -1098,6 +1270,30 @@ def _job_search_source_limit(user: UserProfile, tenant_plan: str) -> int:
     if tenant_plan == "growth":
         return PRO_SOURCE_LIMIT
     return STARTER_SOURCE_LIMIT
+
+
+def _consume_free_scrape_credit(
+    repo: InMemoryRepository,
+    user: UserProfile,
+    tenant_plan: str,
+    credit_token: str | None,
+) -> None:
+    if (
+        not settings.rewarded_ads_enabled
+        or tenant_plan != "starter"
+        or "platform:admin" in user.permissions
+        or user.email.lower() in _platform_admin_emails()
+    ):
+        return
+    if not credit_token or not repo.consume_rewarded_ad_credit(
+        credit_token,
+        user.id,
+        user.tenant_id,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Watch the short rewarded ad to unlock this free scrape.",
+        )
 
 
 def _ensure_source_in_current_workspace(
