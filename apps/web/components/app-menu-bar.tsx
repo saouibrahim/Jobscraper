@@ -55,6 +55,7 @@ export function AppMenuBar() {
               <Link
                 key={item.href}
                 href={item.href}
+                data-tour={tourId(item.href)}
                 className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition ${
                   active
                     ? "bg-primary text-primary-foreground shadow-soft"
@@ -112,6 +113,7 @@ export function AppMenuBar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-tour={tourId(item.href)}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
                     active ? "bg-primary text-primary-foreground" : "border border-white/15 bg-white/5 text-white"
@@ -137,6 +139,20 @@ function isActive(pathname: string | null, href: string) {
     return pathname === "/app";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function tourId(href: string) {
+  const ids: Record<string, string> = {
+    "/app": "dashboard",
+    "/app/job-preferences": "preferences",
+    "/app/resumes": "cv-studio",
+    "/app/sources": "sources",
+    "/app/listings": "listings",
+    "/app/applications": "pipeline",
+    "/app/profile": "profile",
+    "/app/settings": "settings"
+  };
+  return ids[href];
 }
 
 function LogoutButton() {

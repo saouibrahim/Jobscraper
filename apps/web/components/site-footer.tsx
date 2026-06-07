@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { BrandMark } from "@/components/brand-mark";
+import { CookieSettingsButton } from "@/components/cookie-settings-button";
 
 const productLinks = [
   { href: "/pricing", label: "Pricing" },
@@ -43,6 +44,7 @@ export function SiteFooter() {
                 {item.label}
               </Link>
             ))}
+            <CookieSettingsButton compact />
           </div>
         </div>
 

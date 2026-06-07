@@ -26,6 +26,7 @@ from app.models import (
     JobStatus,
     KanbanBoard,
     KanbanColumn,
+    LegalAcceptanceRead,
     ResumeAnalysisRead,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
@@ -264,6 +265,50 @@ class InMemoryRepository:
             if updated.id == self.profile.id:
                 self.profile = updated
             return updated
+
+    def get_legal_acceptance(
+        self,
+        terms_version: str,
+        privacy_version: str,
+    ) -> LegalAcceptanceRead:
+        profile = self.get_me()
+        return LegalAcceptanceRead(
+            terms_version=terms_version,
+            privacy_version=privacy_version,
+            accepted_at=profile.legal_accepted_at,
+            is_current=bool(
+                profile.legal_accepted_at
+                and profile.terms_version == terms_version
+                and profile.privacy_version == privacy_version
+            ),
+        )
+
+    def accept_legal_terms(
+        self,
+        terms_version: str,
+        privacy_version: str,
+    ) -> LegalAcceptanceRead:
+        with self._lock:
+            user_id = _current_user_id.get()
+            profile = self.profiles.get(user_id, self.profile)
+            accepted_at = _now()
+            updated = _copy_model(
+                profile,
+                update={
+                    "terms_version": terms_version,
+                    "privacy_version": privacy_version,
+                    "legal_accepted_at": accepted_at,
+                },
+            )
+            self.profiles[user_id] = updated
+            if user_id == self.profile.id:
+                self.profile = updated
+            return LegalAcceptanceRead(
+                terms_version=terms_version,
+                privacy_version=privacy_version,
+                accepted_at=accepted_at,
+                is_current=True,
+            )
 
     def get_preferences(self) -> JobSearchPreferences:
         user_id = _current_user_id.get()

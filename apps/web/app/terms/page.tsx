@@ -9,7 +9,7 @@ export default function TermsPage() {
     <LegalPage
       eyebrow="Service agreement"
       title="Terms of Service"
-      updated="June 6, 2026"
+      updated="June 7, 2026"
       intro={`These Terms govern access to JobScraper, a job search automation service operated by ${legalEntity}. By creating an account or using the service, you agree to these Terms.`}
       sections={[
         {
@@ -97,7 +97,15 @@ export default function TermsPage() {
           ]
         },
         {
-          title: "12. Governing Terms and Contact",
+          title: "12. Electronic Acceptance and Changes",
+          body: [
+            "Selecting the acceptance checkbox and continuing creates an electronic record that you accepted the displayed versions of these Terms and the Privacy Policy.",
+            "If we make a material change, we may require you to review and accept a new version before continuing to use the account.",
+            "Translations may be provided for convenience. Unless mandatory local law requires otherwise, the English version controls if translated wording conflicts."
+          ]
+        },
+        {
+          title: "13. Governing Terms and Contact",
           body: [
             `These Terms are governed by the laws of ${jurisdiction}, without overriding mandatory consumer protections that apply in your country.`,
             "Before starting formal proceedings, both parties should attempt in good faith to resolve the issue through support.",

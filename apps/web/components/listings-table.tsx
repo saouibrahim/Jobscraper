@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import { createApplication, createBookmark, createScrapeRunsBatch, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
@@ -30,6 +30,7 @@ type JobSearchProgress = {
 };
 
 type FilterStage = "all" | "saved" | "applied" | "interview";
+type ListingSort = "compatibility_desc" | "compatibility_asc" | "original";
 
 const stageLabels: Record<JobListingStage, string> = {
   new: "New",
@@ -50,6 +51,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
   const { notify } = useAppFeedback();
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
+  const [listingSort, setListingSort] = useState<ListingSort>("compatibility_desc");
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
   const [detailsListing, setDetailsListing] = useState<JobListing | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -113,8 +115,21 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
   );
 
   const filteredListings = useMemo(
-    () => rows.filter((listing) => activeFilter === "all" || listing.stage === activeFilter),
-    [activeFilter, rows]
+    () => {
+      const filtered = rows.filter((listing) => activeFilter === "all" || listing.stage === activeFilter);
+      if (listingSort === "original") {
+        return filtered;
+      }
+      const direction = listingSort === "compatibility_desc" ? -1 : 1;
+      return filtered
+        .map((listing, index) => ({ listing, index }))
+        .sort((left, right) => {
+          const scoreDifference = (left.listing.matchScore - right.listing.matchScore) * direction;
+          return scoreDifference || left.index - right.index;
+        })
+        .map(({ listing }) => listing);
+    },
+    [activeFilter, listingSort, rows]
   );
 
   const counts = useMemo(
@@ -193,7 +208,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
 
   function openOriginalListing(listing: JobListing) {
     setOpenedListing(listing);
-    setDetailsListing(listing);
+    setDetailsListing(null);
     setStatus(null);
     window.open(listing.url, "_blank", "noopener,noreferrer");
   }
@@ -296,6 +311,20 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
             busyLabel="Scraping..."
             className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition disabled:opacity-60"
           />
+          <label className="relative">
+            <span className="sr-only">Sort listings</span>
+            <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <select
+              value={listingSort}
+              onChange={(event) => setListingSort(event.target.value as ListingSort)}
+              className="h-9 rounded-lg border border-border bg-background pl-9 pr-8 text-sm font-medium text-foreground outline-none focus:border-primary"
+              aria-label="Sort listings"
+            >
+              <option value="compatibility_desc">Best match first</option>
+              <option value="compatibility_asc">Lowest match first</option>
+              <option value="original">Original order</option>
+            </select>
+          </label>
           {filters.map((filter) => (
             <button
               key={filter.value}
@@ -317,32 +346,50 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       {isScraping ? <ScrapeLoader progress={scrapeProgress} sources={activeSources.map((source) => source.name)} /> : null}
 
       {openedListing ? (
-        <div className="border-b border-border bg-primary/5 p-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm font-semibold">Did you apply to {openedListing.company}?</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                If you submitted the application on the job site, I will move it into Applied tracking.
-              </p>
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="application-check-title"
+        >
+          <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenedListing(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                aria-label="Close application question"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-            <div className="flex gap-2">
+            <h2 id="application-check-title" className="mt-5 text-xl font-semibold tracking-normal">
+              Did you apply to {openedListing.title} from {openedListing.company}?
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Confirming this moves the job into Applied so JobScraper can help you track replies and next steps.
+            </p>
+            <div className="mt-6 grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => markApplied()}
                 disabled={busyJobId === openedListing.id}
-                className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
               >
-                Yes, applied
+                {busyJobId === openedListing.id ? "Updating..." : "Yes, I applied"}
               </button>
               <button
                 type="button"
                 onClick={() => setOpenedListing(null)}
-                className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
+                className="h-11 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
                 Not yet
               </button>
             </div>
-          </div>
+          </section>
         </div>
       ) : null}
 
@@ -525,7 +572,27 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
               <th className="px-5 py-3 font-semibold">Location</th>
               <th className="px-5 py-3 font-semibold">Source</th>
               <th className="px-5 py-3 font-semibold">Salary</th>
-              <th className="px-5 py-3 font-semibold">CV fit</th>
+              <th className="px-5 py-3 font-semibold">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setListingSort((current) =>
+                      current === "compatibility_desc" ? "compatibility_asc" : "compatibility_desc"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 transition hover:text-foreground"
+                  aria-label={`Sort CV fit ${listingSort === "compatibility_desc" ? "from lowest to highest" : "from highest to lowest"}`}
+                >
+                  CV fit
+                  {listingSort === "compatibility_desc" ? (
+                    <ArrowDown className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : listingSort === "compatibility_asc" ? (
+                    <ArrowUp className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : (
+                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </th>
               <th className="px-5 py-3 font-semibold">Stage</th>
               <th className="px-5 py-3 font-semibold">Posted</th>
               <th className="px-5 py-3 text-right font-semibold">Actions</th>

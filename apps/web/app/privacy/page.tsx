@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Privacy and data protection"
       title="Privacy Policy"
-      updated="June 6, 2026"
+      updated="June 7, 2026"
       intro={`This policy explains how ${legalEntity} collects, uses, stores, and protects personal data when people visit JobScraper or use its job discovery, CV analysis, matching, and application-management services.`}
       sections={[
         {
@@ -56,7 +56,8 @@ export default function PrivacyPage() {
             "We may use vetted providers for authentication, hosting, databases, file storage, payments, email, analytics, error monitoring, customer support, and model processing.",
             "Providers receive only the information reasonably needed for their role and are subject to contractual, confidentiality, and security obligations where required.",
             "Current infrastructure may include Clerk, Vercel, Railway, Supabase, Stripe, Google Analytics, Google Ad Manager, and the model provider selected by the JobScraper administrator.",
-            "Google Analytics is loaded only after analytics consent. Free users may voluntarily watch a rewarded advertisement to unlock a manual scraping run; ad providers may process device, browser, IP, consent, and interaction data under their own privacy terms."
+            "Google Analytics is loaded only after analytics consent. Free users may voluntarily watch a rewarded advertisement to unlock a manual scraping run when that feature is enabled; ad providers may process device, browser, IP, consent, and interaction data under their own privacy terms.",
+            "Accepting the Terms does not opt you into analytics or advertising. Those optional choices are controlled separately through Cookie settings."
           ]
         },
         {
@@ -95,7 +96,14 @@ export default function PrivacyPage() {
           ]
         },
         {
-          title: "12. Policy Changes and Contact",
+          title: "12. Consent and Agreement Records",
+          body: [
+            "We record the account identifier, acceptance time, and versions of the Terms and Privacy Policy accepted through the service.",
+            "Cookie preferences are stored separately in the browser and can be changed at any time through Cookie settings."
+          ]
+        },
+        {
+          title: "13. Policy Changes and Contact",
           body: [
             "We may update this policy when the product, providers, or legal requirements change. Material changes will be communicated through the service or another appropriate channel.",
             `Questions and privacy requests can be sent to ${supportEmail}.`

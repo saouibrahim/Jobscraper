@@ -38,6 +38,17 @@ export type UserProfile = {
   portfolio_url?: string | null;
   work_authorization?: string | null;
   languages: string[];
+  terms_version?: string | null;
+  privacy_version?: string | null;
+  legal_accepted_at?: string | null;
+  product_tour_completed_at?: string | null;
+};
+
+export type LegalAcceptance = {
+  terms_version: string;
+  privacy_version: string;
+  accepted_at?: string | null;
+  is_current: boolean;
 };
 
 export type JobSearchPreferences = {
@@ -309,6 +320,17 @@ export async function updateOwnerTestingPlan(plan: Extract<TenantPlan, "starter"
 
 export async function updateProfile(payload: Partial<UserProfile>) {
   return apiPatch<UserProfile>("/v1/profile", payload);
+}
+
+export async function getLegalAcceptance() {
+  return apiGet<LegalAcceptance>("/v1/profile/legal-acceptance");
+}
+
+export async function acceptLegalTerms() {
+  return apiPost<LegalAcceptance>("/v1/profile/legal-acceptance", {
+    accepted: true,
+    data_processing_acknowledged: true
+  });
 }
 
 export async function deleteAccountData() {

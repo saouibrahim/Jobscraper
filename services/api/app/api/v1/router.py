@@ -49,6 +49,8 @@ from app.models import (
     JobSourceSaveRequest,
     JobSourceSaveResponse,
     KanbanBoard,
+    LegalAcceptanceCreate,
+    LegalAcceptanceRead,
     OwnerTestingPlanUpdate,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
@@ -90,6 +92,8 @@ router = APIRouter(prefix="/v1")
 STARTER_SOURCE_LIMIT = 3
 PRO_SOURCE_LIMIT = 10
 MAX_RESUMES_PER_TENANT = 3
+CURRENT_TERMS_VERSION = "2026-06-07"
+CURRENT_PRIVACY_VERSION = "2026-06-07"
 
 
 def _platform_admin_emails() -> set[str]:
@@ -189,6 +193,40 @@ def update_profile(
     payload: UserProfileUpdate, repo: InMemoryRepository = Depends(get_repository)
 ) -> UserProfile:
     return repo.update_profile(payload)
+
+
+@router.get(
+    "/profile/legal-acceptance",
+    response_model=LegalAcceptanceRead,
+    tags=["profile"],
+)
+def get_legal_acceptance(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> LegalAcceptanceRead:
+    return repo.get_legal_acceptance(
+        CURRENT_TERMS_VERSION,
+        CURRENT_PRIVACY_VERSION,
+    )
+
+
+@router.post(
+    "/profile/legal-acceptance",
+    response_model=LegalAcceptanceRead,
+    tags=["profile"],
+)
+def accept_legal_terms(
+    payload: LegalAcceptanceCreate,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> LegalAcceptanceRead:
+    if not payload.accepted or not payload.data_processing_acknowledged:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Terms, Privacy Policy, and required service data processing must be acknowledged.",
+        )
+    return repo.accept_legal_terms(
+        CURRENT_TERMS_VERSION,
+        CURRENT_PRIVACY_VERSION,
+    )
 
 
 @router.delete(

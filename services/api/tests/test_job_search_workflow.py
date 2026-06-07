@@ -1,12 +1,46 @@
 import unittest
 from unittest.mock import patch
 
-from app.models import JobSourceDiscoveryRequest, SourceCreate, SourceType
+from app.models import JobSourceDiscoveryRequest, LegalAcceptanceCreate, SourceCreate, SourceType, UserProfileUpdate
 from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
 from app.source_discovery import discover_sources, source_create_from_choice
 
 
 class JobSearchWorkflowTests(unittest.TestCase):
+    def test_legal_acceptance_and_product_tour_are_saved_per_user(self) -> None:
+        from app.api.v1.router import accept_legal_terms, get_legal_acceptance
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="legal-customer",
+            email="legal@example.com",
+            name="Legal Customer",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            before = get_legal_acceptance(repo)
+            accepted = accept_legal_terms(
+                LegalAcceptanceCreate(
+                    accepted=True,
+                    data_processing_acknowledged=True,
+                ),
+                repo,
+            )
+            repo.update_profile(
+                UserProfileUpdate(
+                    product_tour_completed_at=accepted.accepted_at,
+                )
+            )
+            after = get_legal_acceptance(repo)
+            updated_profile = repo.get_me()
+        finally:
+            reset_request_context(context)
+
+        self.assertFalse(before.is_current)
+        self.assertTrue(accepted.is_current)
+        self.assertTrue(after.is_current)
+        self.assertIsNotNone(updated_profile.product_tour_completed_at)
+
     def test_source_discovery_includes_location_aware_sources(self) -> None:
         request = JobSourceDiscoveryRequest(
             country="France",

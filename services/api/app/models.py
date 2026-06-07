@@ -28,6 +28,10 @@ class UserProfile(BaseModel):
     portfolio_url: AnyHttpUrl | None = None
     work_authorization: str | None = None
     languages: list[str] = Field(default_factory=list)
+    terms_version: str | None = None
+    privacy_version: str | None = None
+    legal_accepted_at: datetime | None = None
+    product_tour_completed_at: datetime | None = None
 
 
 class AuthSessionCreate(BaseModel):
@@ -54,6 +58,19 @@ class UserProfileUpdate(BaseModel):
     portfolio_url: AnyHttpUrl | None = None
     work_authorization: str | None = Field(default=None, max_length=160)
     languages: list[str] | None = None
+    product_tour_completed_at: datetime | None = None
+
+
+class LegalAcceptanceCreate(BaseModel):
+    accepted: bool
+    data_processing_acknowledged: bool
+
+
+class LegalAcceptanceRead(BaseModel):
+    terms_version: str
+    privacy_version: str
+    accepted_at: datetime | None = None
+    is_current: bool
 
 
 class JobSearchPreferences(BaseModel):

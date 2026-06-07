@@ -2,12 +2,16 @@ import { AccountSettingsPanel } from "@/components/account-settings";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { AppFrame } from "@/components/app-frame";
 import { BillingSettingsPanel } from "@/components/billing-settings";
+import { GuidanceSettings } from "@/components/guidance-settings";
+import { PrivacySettings } from "@/components/privacy-settings";
 
 export default function SettingsPage() {
   return (
     <AppFrame title="Settings" eyebrow="Account preferences">
       <div className="grid gap-4">
         <AppearanceSettings />
+        <GuidanceSettings />
+        <PrivacySettings />
         <AccountSettingsPanel />
         <BillingSettingsPanel />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -137,6 +137,10 @@ function ChecklistCard({ data }: { data: DashboardData }) {
     }
   ];
 
+  if (rows.every((row) => row.done)) {
+    return null;
+  }
+
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Search setup</p>
