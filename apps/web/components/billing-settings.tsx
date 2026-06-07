@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, Receipt, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, FlaskConical, LoaderCircle, Receipt, ShieldCheck } from "lucide-react";
 
+import { useAppFeedback } from "@/components/app-feedback";
 import {
   createBillingCheckout,
   createBillingPortal,
   getProfile,
   getTenant,
+  updateOwnerTestingPlan,
   type TenantPlan,
   type TenantRecord
 } from "@/lib/client-api";
@@ -45,9 +47,11 @@ const statusLabels: Record<string, string> = {
 };
 
 export function BillingSettingsPanel() {
+  const { notify } = useAppFeedback();
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>();
   const [busyPlan, setBusyPlan] = useState<TenantPlan | null>(null);
+  const [testingPlanBusy, setTestingPlanBusy] = useState<"starter" | "growth" | null>(null);
   const [isPortalLoading, setIsPortalLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -149,6 +153,38 @@ export function BillingSettingsPanel() {
     }
   }
 
+  async function switchTestingPlan(plan: "starter" | "growth") {
+    if (testingPlanBusy || tenant?.plan === plan) {
+      return;
+    }
+    setTestingPlanBusy(plan);
+    try {
+      const updated = await updateOwnerTestingPlan(plan);
+      setTenant(updated);
+      notify({
+        kind: "success",
+        title: "Testing plan changed",
+        message: `Your workspace is now using ${plan === "growth" ? "Pro" : "Free"} features. No Stripe payment was created.`
+      });
+    } catch (error) {
+      void reportSupportEvent({
+        type: "error",
+        title: "Owner testing plan switch failed",
+        message: errorDetail(error),
+        severity: "high",
+        userEmail,
+        context: { plan, tenantId: tenant?.id }
+      });
+      notify({
+        kind: "error",
+        title: "Plan could not be changed",
+        message: customerSafeErrorMessage
+      });
+    } finally {
+      setTestingPlanBusy(null);
+    }
+  }
+
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -207,6 +243,43 @@ export function BillingSettingsPanel() {
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           )}
           <span>{notice.message}</span>
+        </div>
+      ) : null}
+
+      {userEmail?.toLowerCase() === "ibrsaou@gmail.com" ? (
+        <div className="mt-5 rounded-lg border border-accent/35 bg-accent/10 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-navy">
+                <FlaskConical className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold">Owner testing controls</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Switch your own workspace between Free and Pro while testing. This does not create, cancel, or modify a Stripe subscription.
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex shrink-0 rounded-lg border border-border bg-card p-1">
+              {(["starter", "growth"] as const).map((plan) => {
+                const active = tenant?.plan === plan;
+                return (
+                  <button
+                    key={plan}
+                    type="button"
+                    onClick={() => switchTestingPlan(plan)}
+                    disabled={testingPlanBusy !== null || active}
+                    className={`inline-flex h-9 min-w-20 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition disabled:cursor-default ${
+                      active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {testingPlanBusy === plan ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                    {plan === "growth" ? "Pro" : "Free"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       ) : null}
 

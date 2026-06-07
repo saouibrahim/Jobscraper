@@ -49,6 +49,7 @@ from app.models import (
     JobSourceSaveRequest,
     JobSourceSaveResponse,
     KanbanBoard,
+    OwnerTestingPlanUpdate,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
     ResumeMetadataCreate,
@@ -71,7 +72,9 @@ from app.models import (
     SourceRead,
     SourceUpdate,
     TenantCreate,
+    TenantPlan,
     TenantRead,
+    TenantStatus,
     TenantUpdate,
     UserProfile,
     UserProfileUpdate,
@@ -90,11 +93,14 @@ MAX_RESUMES_PER_TENANT = 3
 
 
 def _platform_admin_emails() -> set[str]:
-    return {
+    emails = {
         email.strip().lower()
         for email in settings.platform_admin_emails.split(",")
         if email.strip()
     }
+    if settings.platform_owner_email.strip():
+        emails.add(settings.platform_owner_email.strip().lower())
+    return emails
 
 
 def _require_platform_admin(
@@ -106,6 +112,18 @@ def _require_platform_admin(
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Only platform admins can manage the global AI provider.",
+    )
+
+
+def _require_platform_owner(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> UserProfile:
+    user = repo.get_me()
+    if user.email.lower() == settings.platform_owner_email.strip().lower():
+        return user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Only the JobScraper owner can use testing subscription controls.",
     )
 
 
@@ -306,7 +324,10 @@ def get_deployment_readiness(
 
 @router.get("/tenants", response_model=list[TenantRead], tags=["tenants"])
 def list_tenants(repo: InMemoryRepository = Depends(get_repository)) -> list[TenantRead]:
-    return repo.list_tenants()
+    user = repo.get_me()
+    if "platform:admin" in user.permissions:
+        return repo.list_tenants()
+    return [_or_404(lambda: repo.get_tenant(user.tenant_id))]
 
 
 @router.post(
@@ -325,6 +346,12 @@ def create_tenant(
 def get_tenant(
     tenant_id: str, repo: InMemoryRepository = Depends(get_repository)
 ) -> TenantRead:
+    user = repo.get_me()
+    if tenant_id != user.tenant_id and "platform:admin" not in user.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"tenant '{tenant_id}' was not found",
+        )
     return _or_404(lambda: repo.get_tenant(tenant_id))
 
 
@@ -334,7 +361,37 @@ def update_tenant(
     payload: TenantUpdate,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> TenantRead:
+    user = repo.get_me()
+    if tenant_id != user.tenant_id and "platform:admin" not in user.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"tenant '{tenant_id}' was not found",
+        )
     return _or_404(lambda: repo.update_tenant(tenant_id, payload))
+
+
+@router.patch(
+    "/admin/testing-plan",
+    response_model=TenantRead,
+    tags=["admin"],
+)
+def update_owner_testing_plan(
+    payload: OwnerTestingPlanUpdate,
+    owner: UserProfile = Depends(_require_platform_owner),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> TenantRead:
+    if payload.plan not in {TenantPlan.starter, TenantPlan.growth}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Testing controls support only the Free and Pro plans.",
+        )
+    return _or_404(
+        lambda: repo.update_tenant_billing(
+            owner.tenant_id,
+            plan=payload.plan,
+            status=TenantStatus.active,
+        )
+    )
 
 
 @router.get("/sources", response_model=list[SourceRead], tags=["sources"])
@@ -372,7 +429,7 @@ def create_source(
         )
     target_tenant_id = tenant_id if is_platform_admin and tenant_id else user.tenant_id
     tenant = _or_404(lambda: repo.get_tenant(target_tenant_id))
-    source_limit = _job_search_source_limit(user, getattr(tenant.plan, "value", str(tenant.plan)))
+    source_limit = _job_search_source_limit(getattr(tenant.plan, "value", str(tenant.plan)))
     if len(repo.list_sources(target_tenant_id)) >= source_limit:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -421,7 +478,6 @@ def save_job_search_sources(
     user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     source_limit = _job_search_source_limit(
-        user,
         getattr(tenant.plan, "value", str(tenant.plan)),
     )
     if len(payload.selected_sources) > source_limit:
@@ -504,7 +560,7 @@ def start_job_search(
 ) -> JobSearchStartResponse:
     user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
-    source_limit = _job_search_source_limit(user, getattr(tenant.plan, "value", str(tenant.plan)))
+    source_limit = _job_search_source_limit(getattr(tenant.plan, "value", str(tenant.plan)))
     if len(payload.selected_sources) > source_limit:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -597,7 +653,7 @@ def create_rewarded_ad_session(
     user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     tenant_plan = getattr(tenant.plan, "value", str(tenant.plan))
-    ad_required = settings.rewarded_ads_enabled and tenant_plan == "starter"
+    ad_required = _rewarded_ads_active() and tenant_plan == "starter"
     if (
         ad_required
         and repo.count_recent_rewarded_credits(user.id, user.tenant_id)
@@ -1358,9 +1414,7 @@ def _or_404(callback):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
-def _job_search_source_limit(user: UserProfile, tenant_plan: str) -> int:
-    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
-        return 24
+def _job_search_source_limit(tenant_plan: str) -> int:
     if tenant_plan == "scale":
         return 24
     if tenant_plan == "growth":
@@ -1375,7 +1429,7 @@ def _consume_free_scrape_credit(
     credit_token: str | None,
 ) -> None:
     if (
-        not settings.rewarded_ads_enabled
+        not _rewarded_ads_active()
         or tenant_plan != "starter"
         or "platform:admin" in user.permissions
         or user.email.lower() in _platform_admin_emails()
@@ -1390,6 +1444,10 @@ def _consume_free_scrape_credit(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="Watch the short rewarded ad to unlock this free scrape.",
         )
+
+
+def _rewarded_ads_active() -> bool:
+    return settings.rewarded_ads_enabled and settings.rewarded_ads_live
 
 
 def _ensure_source_in_current_workspace(

@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -68,6 +69,7 @@ export function AppMenuBar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
+          <ThemeToggle className="w-10 border-white/15 bg-white/5 px-0 text-white hover:bg-white/10" />
           <Link
             href="/app/profile"
             className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${

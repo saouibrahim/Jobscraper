@@ -303,6 +303,10 @@ export async function getTenant(tenantId: string) {
   return apiGet<TenantRecord>(`/v1/tenants/${tenantId}`);
 }
 
+export async function updateOwnerTestingPlan(plan: Extract<TenantPlan, "starter" | "growth">) {
+  return apiPatch<TenantRecord>("/v1/admin/testing-plan", { plan });
+}
+
 export async function updateProfile(payload: Partial<UserProfile>) {
   return apiPatch<UserProfile>("/v1/profile", payload);
 }

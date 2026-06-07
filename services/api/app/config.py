@@ -17,9 +17,11 @@ class Settings(BaseSettings):
     scraper_url: str = "http://localhost:8010"
     state_database_url: str | None = None
     state_file_path: str | None = None
+    platform_owner_email: str = "ibrsaou@gmail.com"
     platform_admin_emails: str = "demo@jobscraper.local"
     cron_secret: str | None = None
     rewarded_ads_enabled: bool = False
+    rewarded_ads_live: bool = False
     rewarded_ads_allow_no_fill: bool = True
     rewarded_ad_credit_ttl_minutes: int = 10
     free_rewarded_scrapes_per_day: int = 3

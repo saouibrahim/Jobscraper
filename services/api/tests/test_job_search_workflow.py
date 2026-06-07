@@ -344,6 +344,144 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    def test_platform_owner_can_switch_own_testing_plan_without_stripe(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = (
+            settings.auth_required,
+            settings.auth_provider,
+            settings.environment,
+            settings.platform_owner_email,
+        )
+        settings.auth_required = True
+        settings.auth_provider = "demo"
+        settings.environment = "development"
+        settings.platform_owner_email = "ibrsaou@gmail.com"
+        try:
+            session = client.post(
+                "/v1/auth/session",
+                json={"name": "JobScraper Owner", "email": "ibrsaou@gmail.com"},
+            )
+            token = session.json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            upgraded = client.patch(
+                "/v1/admin/testing-plan",
+                json={"plan": "growth"},
+                headers=headers,
+            )
+            restored = client.patch(
+                "/v1/admin/testing-plan",
+                json={"plan": "starter"},
+                headers=headers,
+            )
+        finally:
+            (
+                settings.auth_required,
+                settings.auth_provider,
+                settings.environment,
+                settings.platform_owner_email,
+            ) = previous
+
+        self.assertEqual(upgraded.status_code, 200)
+        self.assertEqual(upgraded.json()["plan"], "growth")
+        self.assertIsNone(upgraded.json()["stripe_subscription_id"])
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(restored.json()["plan"], "starter")
+
+    def test_non_owner_cannot_use_testing_plan_switch(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = (
+            settings.auth_required,
+            settings.auth_provider,
+            settings.environment,
+            settings.platform_owner_email,
+        )
+        settings.auth_required = True
+        settings.auth_provider = "demo"
+        settings.environment = "development"
+        settings.platform_owner_email = "ibrsaou@gmail.com"
+        try:
+            session = client.post(
+                "/v1/auth/session",
+                json={"name": "Regular Customer", "email": "customer@example.com"},
+            )
+            response = client.patch(
+                "/v1/admin/testing-plan",
+                json={"plan": "growth"},
+                headers={"Authorization": f"Bearer {session.json()['access_token']}"},
+            )
+        finally:
+            (
+                settings.auth_required,
+                settings.auth_provider,
+                settings.environment,
+                settings.platform_owner_email,
+            ) = previous
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_cannot_self_upgrade_through_tenant_update(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = (
+            settings.auth_required,
+            settings.auth_provider,
+            settings.environment,
+        )
+        settings.auth_required = True
+        settings.auth_provider = "demo"
+        settings.environment = "development"
+        try:
+            session = client.post(
+                "/v1/auth/session",
+                json={"name": "Plan Bypass Test", "email": "plan-bypass@example.com"},
+            )
+            token = session.json()["access_token"]
+            user = session.json()["user"]
+            response = client.patch(
+                f"/v1/tenants/{user['tenant_id']}",
+                json={"plan": "growth"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        finally:
+            (
+                settings.auth_required,
+                settings.auth_provider,
+                settings.environment,
+            ) = previous
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_rewarded_ads_do_not_gate_scraping_until_live_switch_is_enabled(self) -> None:
+        from fastapi import HTTPException
+
+        from app.api.v1.router import _consume_free_scrape_credit
+        from app.config import settings
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="ads-live-switch-customer",
+            email="ads-live-switch@example.com",
+            name="Ads Live Switch Customer",
+        )
+        previous = (settings.rewarded_ads_enabled, settings.rewarded_ads_live)
+        settings.rewarded_ads_enabled = True
+        settings.rewarded_ads_live = False
+        try:
+            _consume_free_scrape_credit(repo, profile, "starter", None)
+            settings.rewarded_ads_live = True
+            with self.assertRaises(HTTPException) as caught:
+                _consume_free_scrape_credit(repo, profile, "starter", None)
+        finally:
+            settings.rewarded_ads_enabled, settings.rewarded_ads_live = previous
+
+        self.assertEqual(caught.exception.status_code, 402)
+
     def test_start_route_rejects_new_source_when_saved_limit_is_full(self) -> None:
         from fastapi import BackgroundTasks, HTTPException
 

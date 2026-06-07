@@ -1739,11 +1739,14 @@ def _load_collection(payload: dict | None, model_cls) -> dict:
 
 
 def _platform_admin_emails() -> set[str]:
-    return {
+    emails = {
         email.strip().lower()
         for email in settings.platform_admin_emails.split(",")
         if email.strip()
     }
+    if settings.platform_owner_email.strip():
+        emails.add(settings.platform_owner_email.strip().lower())
+    return emails
 
 
 def _with_platform_permissions(profile: UserProfile) -> UserProfile:

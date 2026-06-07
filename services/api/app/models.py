@@ -104,8 +104,11 @@ class TenantCreate(BaseModel):
 
 class TenantUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    plan: TenantPlan | None = None
-    status: TenantStatus | None = None
+    model_config = ConfigDict(extra="forbid")
+
+
+class OwnerTestingPlanUpdate(BaseModel):
+    plan: TenantPlan
 
 
 class TenantRead(BaseModel):

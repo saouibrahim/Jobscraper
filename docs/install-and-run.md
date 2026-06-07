@@ -240,6 +240,7 @@ path. Add these variables to Vercel:
 
 ```env
 NEXT_PUBLIC_REWARDED_ADS_ENABLED=true
+NEXT_PUBLIC_REWARDED_ADS_LIVE=true
 NEXT_PUBLIC_ADS_CONSENT_READY=true
 NEXT_PUBLIC_GOOGLE_REWARDED_AD_UNIT_PATH=/YOUR_NETWORK_CODE/YOUR_REWARDED_AD_UNIT
 ```
@@ -248,6 +249,7 @@ Add these variables to the Railway API service:
 
 ```env
 JOBSCRAPER_API_REWARDED_ADS_ENABLED=true
+JOBSCRAPER_API_REWARDED_ADS_LIVE=true
 JOBSCRAPER_API_REWARDED_ADS_ALLOW_NO_FILL=true
 JOBSCRAPER_API_REWARDED_AD_CREDIT_TTL_MINUTES=10
 JOBSCRAPER_API_FREE_REWARDED_SCRAPES_PER_DAY=3
@@ -257,6 +259,11 @@ Before setting `NEXT_PUBLIC_ADS_CONSENT_READY=true`, configure and publish a
 Google-certified CMP message in Google Ad Manager under Privacy & messaging.
 This is required for relevant EEA, UK, and Swiss ad traffic. The GPT script used
 by the rewarded button can display the published Google privacy message.
+
+Keep both `NEXT_PUBLIC_REWARDED_ADS_LIVE` and
+`JOBSCRAPER_API_REWARDED_ADS_LIVE` set to `false` until the ad unit, consent
+flow, and production reward callback have been tested. The separate live switch
+prevents an older `...ENABLED=true` deployment value from blocking Free scraping.
 
 Enable the Vercel and Railway rewarded-ad flags only after the CMP message and
 ad unit are approved and serving. A completed reward grants one short-lived,

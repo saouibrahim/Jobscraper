@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const navItems = [
   { href: "/pricing", label: "Pricing" },
@@ -36,6 +37,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle className="w-10 px-0" />
           <Link
             href="/login"
             className="hidden h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted sm:inline-flex"

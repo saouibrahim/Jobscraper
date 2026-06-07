@@ -21,6 +21,25 @@
   --danger: 0 84% 60%;
 }
 
+.dark {
+  color-scheme: dark;
+  --background: 219 49% 8%;
+  --foreground: 210 40% 98%;
+  --muted: 217 33% 16%;
+  --muted-foreground: 215 20% 65%;
+  --border: 217 26% 24%;
+  --card: 221 39% 11%;
+  --card-foreground: 210 40% 98%;
+  --primary: 217 91% 60%;
+  --primary-hover: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 173 80% 40%;
+  --accent-foreground: 219 49% 8%;
+  --navy: 219 49% 8%;
+  --deep-blue: 224 64% 33%;
+  --danger: 0 84% 60%;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -43,6 +62,7 @@ body {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 button,

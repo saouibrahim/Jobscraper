@@ -62,7 +62,7 @@ export function SourceRecommendations({
         return;
       }
       if (tenant || profile) {
-        const limit = planLimit(tenant?.plan ?? "starter", profile?.permissions.includes("platform:admin") ?? false);
+        const limit = planLimit(tenant?.plan ?? "starter");
         setSelectionLimit(limit);
         setPlanName(planLabel(tenant?.plan ?? "starter"));
       }
@@ -478,8 +478,8 @@ export function SourceRecommendations({
   );
 }
 
-function planLimit(plan: TenantPlan, isPlatformAdmin: boolean) {
-  if (isPlatformAdmin || plan === "scale") {
+function planLimit(plan: TenantPlan) {
+  if (plan === "scale") {
     return 24;
   }
   if (plan === "growth") {

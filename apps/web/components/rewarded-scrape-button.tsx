@@ -12,6 +12,7 @@ import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib
 
 const rewardedAdsEnabled =
   process.env.NEXT_PUBLIC_REWARDED_ADS_ENABLED === "true" &&
+  process.env.NEXT_PUBLIC_REWARDED_ADS_LIVE === "true" &&
   process.env.NEXT_PUBLIC_ADS_CONSENT_READY === "true";
 const rewardedAdUnitPath = process.env.NEXT_PUBLIC_GOOGLE_REWARDED_AD_UNIT_PATH?.trim();
 
