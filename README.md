@@ -22,13 +22,12 @@ The current app flow supports location-based source discovery: users enter a cou
 
 ## Current MVP Workflow
 
-1. Open the app and go to Sources.
-2. Enter country, city/state, keywords, remote preference, and an optional CV.
-3. Click `Find sources`.
-4. Select up to three public sources on Free.
-5. Click `Start scraping`.
-6. The app opens Listings and polls the active run while the API starts selected sources in the background.
-7. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
+1. Complete CV Studio and Preferences, then open Sources.
+2. Click `Find sources` to discover public sources for the saved location and target roles.
+3. Select up to three public sources on Free and click `Save sources`.
+4. Open Listings and click `Start scraper`. Saving never consumes an ad credit; Free scrape starts may require one rewarded ad.
+5. Listings update while the selected sources continue running in the background.
+6. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
 
 The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. Greenhouse, Lever, Ashby, and SmartRecruiters use their public job-posting JSON feeds; Teamtailor and generic company career pages use the layered HTML fetcher.
 

@@ -34,6 +34,11 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
         elif _is_public_webhook_request(request):
             pass
         elif token and token.startswith("demo_"):
+            if not _demo_auth_enabled():
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Demo authentication is not available.",
+                )
             user_id = repository.user_id_for_demo_session(token)
             if user_id:
                 profile = repository.profiles[user_id]
@@ -56,7 +61,7 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Unsupported authentication token.",
             )
-        elif settings.auth_required and not request.url.path.endswith("/auth/session"):
+        elif settings.auth_required and not _is_demo_auth_session_request(request):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Authentication is required.",
@@ -80,3 +85,17 @@ def _is_valid_cron_request(request: Request) -> bool:
 
 def _is_public_webhook_request(request: Request) -> bool:
     return request.url.path.endswith("/billing/stripe/webhook")
+
+
+def _is_demo_auth_session_request(request: Request) -> bool:
+    return (
+        request.url.path.endswith("/auth/session")
+        and _demo_auth_enabled()
+    )
+
+
+def _demo_auth_enabled() -> bool:
+    return (
+        settings.auth_provider.lower() == "demo"
+        and settings.environment.lower() not in {"production", "prod"}
+    )

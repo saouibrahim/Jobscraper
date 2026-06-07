@@ -207,6 +207,20 @@ class JobSourceDiscoveryResponse(BaseModel):
     sources: list[JobSourceChoiceRead]
 
 
+class JobSourceSaveRequest(BaseModel):
+    country: str = Field(min_length=1, max_length=120)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    keywords: list[str] = Field(default_factory=list, max_length=12)
+    selected_sources: list[str] = Field(min_length=1, max_length=12)
+    remote_allowed: bool = True
+
+
+class JobSourceSaveResponse(BaseModel):
+    saved_count: int
+    sources: list[SourceRead]
+
+
 class ScrapeRunStatus(str, Enum):
     queued = "queued"
     running = "running"

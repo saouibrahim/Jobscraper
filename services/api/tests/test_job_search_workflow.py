@@ -223,6 +223,127 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertEqual(listings_response.status_code, 200)
         self.assertGreaterEqual(listings_response.json()["jobs_found"], 1)
 
+    def test_saving_sources_does_not_require_rewarded_ad_credit(self) -> None:
+        from app.api.v1.router import save_job_search_sources
+        from app.config import settings
+        from app.models import JobSourceSaveRequest
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="save-only-customer",
+            email="save-only@example.com",
+            name="Save Only Customer",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        previous = settings.rewarded_ads_enabled
+        settings.rewarded_ads_enabled = True
+        try:
+            response = save_job_search_sources(
+                JobSourceSaveRequest(
+                    country="France",
+                    city="Paris",
+                    keywords=["backend engineer"],
+                    selected_sources=["greenhouse"],
+                ),
+                repo,
+            )
+        finally:
+            settings.rewarded_ads_enabled = previous
+            reset_request_context(context)
+
+        self.assertEqual(response.saved_count, 1)
+        self.assertEqual(response.sources[0].tenant_id, profile.tenant_id)
+
+    def test_saving_rejects_unavailable_source_when_ui_is_bypassed(self) -> None:
+        from fastapi import HTTPException
+
+        from app.api.v1.router import save_job_search_sources
+        from app.models import JobSourceSaveRequest
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="unavailable-source-customer",
+            email="unavailable-source@example.com",
+            name="Unavailable Source Customer",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            with self.assertRaises(HTTPException) as caught:
+                save_job_search_sources(
+                    JobSourceSaveRequest(
+                        country="France",
+                        city="Paris",
+                        keywords=["backend engineer"],
+                        selected_sources=["workday"],
+                    ),
+                    repo,
+                )
+        finally:
+            reset_request_context(context)
+
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(repo.list_sources(profile.tenant_id), [])
+
+    def test_demo_auth_session_is_closed_in_production_clerk_mode(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = (
+            settings.auth_required,
+            settings.auth_provider,
+            settings.environment,
+        )
+        settings.auth_required = True
+        settings.auth_provider = "clerk"
+        settings.environment = "production"
+        try:
+            response = client.post(
+                "/v1/auth/session",
+                json={"name": "Blocked Demo", "email": "blocked@example.com"},
+            )
+        finally:
+            (
+                settings.auth_required,
+                settings.auth_provider,
+                settings.environment,
+            ) = previous
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_existing_demo_token_is_rejected_in_production_clerk_mode(self) -> None:
+        from app.config import settings
+
+        client = self._test_client()
+        previous = (
+            settings.auth_required,
+            settings.auth_provider,
+            settings.environment,
+        )
+        settings.auth_required = True
+        settings.auth_provider = "demo"
+        settings.environment = "development"
+        session = client.post(
+            "/v1/auth/session",
+            json={"name": "Old Demo", "email": "old-demo@example.com"},
+        )
+        token = session.json()["access_token"]
+
+        settings.auth_provider = "clerk"
+        settings.environment = "production"
+        try:
+            response = client.get(
+                "/v1/profile",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        finally:
+            (
+                settings.auth_required,
+                settings.auth_provider,
+                settings.environment,
+            ) = previous
+
+        self.assertEqual(response.status_code, 401)
+
     def test_start_route_rejects_new_source_when_saved_limit_is_full(self) -> None:
         from fastapi import BackgroundTasks, HTTPException
 

@@ -7,14 +7,13 @@ import Link from "next/link";
 
 import { useAppFeedback } from "@/components/app-feedback";
 import { trackAnalyticsEvent } from "@/components/google-analytics";
-import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import {
   discoverJobSources,
   getPreferences,
   getProfile,
   getTenant,
   listResumes,
-  startJobSearch,
+  saveJobSources,
   type JobSourceChoice,
   type ResumeRecord,
   type TenantPlan
@@ -45,10 +44,10 @@ export function SourceRecommendations({
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [isSetupCollapsed, setIsSetupCollapsed] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
   const [sourceDialog, setSourceDialog] = useState<"limits" | "full" | null>(null);
-  const [savedRunId, setSavedRunId] = useState<string | null>(null);
+  const [sourcesSaved, setSourcesSaved] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -92,7 +91,6 @@ export function SourceRecommendations({
   }, []);
 
   const parsedKeywords = useMemo(() => parseKeywords(keywords), [keywords]);
-  const selectedSources = useMemo(() => sources.filter((source) => selected.includes(source.id)), [sources, selected]);
   const availableSourceSlots = Math.max(0, selectionLimit - existingSourceCount);
   const savedSourceLimitReached = existingSourceCount >= selectionLimit;
 
@@ -135,6 +133,7 @@ export function SourceRecommendations({
         available_slots: availableSourceSlots
       });
     } catch (error) {
+      const message = sourceActionErrorMessage(error);
       void reportSupportEvent({
         type: "error",
         title: "Location source discovery failed",
@@ -142,13 +141,18 @@ export function SourceRecommendations({
         severity: "medium",
         context: { country, city, region, keywords: parsedKeywords }
       });
-      setStatus({ type: "error", message: customerSafeErrorMessage });
+      setStatus(null);
+      notify({
+        kind: "error",
+        title: "Sources could not be found",
+        message
+      });
     } finally {
       setIsDiscovering(false);
     }
   }
 
-  async function startSelectedScrape(rewardedAdCredit: string | null) {
+  async function saveSelectedSources() {
     if (selected.length > availableSourceSlots) {
       setSourceDialog("full");
       return;
@@ -158,49 +162,52 @@ export function SourceRecommendations({
         setSourceDialog("full");
         return;
       }
-      setStatus({ type: "info", message: "Select at least one source to start scraping." });
+      notify({
+        kind: "info",
+        title: "Choose a source",
+        message: "Select at least one available source before saving."
+      });
       return;
     }
-    setIsStarting(true);
+    setIsSaving(true);
     setStatus(null);
     try {
-      const run = await startJobSearch({
+      const result = await saveJobSources({
         country: country.trim(),
         city: city.trim() || null,
         region: region.trim() || null,
         keywords: parsedKeywords,
         remote_allowed: remoteAllowed,
-        selected_sources: selected,
-        cv_profile_id: cvProfileId || null,
-        rewarded_ad_credit: rewardedAdCredit
+        selected_sources: selected
       });
-      window.localStorage.setItem("jobscraper.activeJobSearchRunId", run.scrape_run_id);
-      window.localStorage.setItem(
-        "jobscraper.activeJobSearchLabel",
-        JSON.stringify({ country, city, region, keywords: parsedKeywords, selectedSources: selectedSources.map((source) => source.name) })
-      );
       onComplete?.();
-      setSavedRunId(run.scrape_run_id);
+      setSourcesSaved(true);
       notify({
         kind: "success",
         title: "Sources saved",
-        message: `${selected.length} source${selected.length === 1 ? "" : "s"} saved. Your search is starting now.`
+        message: `${result.saved_count} source${result.saved_count === 1 ? "" : "s"} ready. Start scraping from Listings when you are ready.`
       });
-      trackAnalyticsEvent("job_search_started", {
-        source_count: selected.length,
+      trackAnalyticsEvent("sources_saved", {
+        source_count: result.saved_count,
         plan: planName.toLowerCase()
       });
     } catch (error) {
+      const message = sourceActionErrorMessage(error);
       void reportSupportEvent({
         type: "error",
-        title: "Start job search run failed",
+        title: "Saving job sources failed",
         message: errorDetail(error),
         severity: "high",
         context: { selected, country, city, region, keywords: parsedKeywords }
       });
-      setStatus({ type: "error", message: customerSafeErrorMessage });
+      setStatus(null);
+      notify({
+        kind: "error",
+        title: "Sources were not saved",
+        message
+      });
     } finally {
-      setIsStarting(false);
+      setIsSaving(false);
     }
   }
 
@@ -270,14 +277,15 @@ export function SourceRecommendations({
               {isDiscovering ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
               {isDiscovering ? "Finding..." : "Find sources"}
             </button>
-            <RewardedScrapeButton
-              onUnlocked={startSelectedScrape}
-              disabled={selected.length === 0}
-              busy={isStarting}
-              label="Save sources and start scraping"
-              busyLabel="Saving..."
+            <button
+              type="button"
+              onClick={saveSelectedSources}
+              disabled={isSaving || selected.length === 0}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60"
-            />
+            >
+              {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              {isSaving ? "Saving..." : "Save sources"}
+            </button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
             {planName} includes {selectionLimit} saved source(s). You currently have {existingSourceCount}, leaving {availableSourceSlots} available slot(s).
@@ -309,14 +317,15 @@ export function SourceRecommendations({
                 Source limits
               </button>
               {sources.length ? (
-                <RewardedScrapeButton
-                  onUnlocked={startSelectedScrape}
-                  disabled={selected.length === 0}
-                  busy={isStarting}
-                  label="Save sources"
-                  busyLabel="Saving..."
+                <button
+                  type="button"
+                  onClick={saveSelectedSources}
+                  disabled={isSaving || selected.length === 0}
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-                />
+                >
+                  {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                  {isSaving ? "Saving..." : "Save sources"}
+                </button>
               ) : null}
               <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
@@ -436,7 +445,7 @@ export function SourceRecommendations({
         </section>
       </div>
     ) : null}
-    {savedRunId ? (
+    {sourcesSaved ? (
       <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sources-saved-title">
         <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent/10 text-accent">
@@ -444,22 +453,22 @@ export function SourceRecommendations({
           </div>
           <h2 id="sources-saved-title" className="mt-4 text-lg font-semibold">Sources saved successfully</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            JobScraper is checking your selected sources now. New jobs will appear progressively, so you can review early results while the search continues.
+            Your selected sources are ready. Go to Listings and click Start scraper when you want JobScraper to search them.
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={() => setSavedRunId(null)}
+              onClick={() => setSourcesSaved(false)}
               className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
             >
               Stay on sources
             </button>
             <button
               type="button"
-              onClick={() => router.push(`/app/listings?run=${encodeURIComponent(savedRunId)}`)}
+              onClick={() => router.push("/app/listings")}
               className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
             >
-              View live listings
+              Go to Listings
             </button>
           </div>
         </section>
@@ -622,4 +631,34 @@ function statusClass(type: "success" | "error" | "info") {
       return "border-danger/30 bg-danger/10 text-danger";
   }
   return "border-border bg-background text-muted-foreground";
+}
+
+function sourceActionErrorMessage(error: unknown) {
+  const detail = errorDetail(error);
+  const normalized = detail.toLowerCase();
+
+  if (
+    normalized.includes("saved source") ||
+    normalized.includes("source(s)") ||
+    normalized.includes("delete an existing source")
+  ) {
+    return detail;
+  }
+  if (normalized.includes("authentication") || normalized.includes("session")) {
+    return "Your session has expired. Sign in again, then retry saving your sources.";
+  }
+  if (normalized.includes("preferences")) {
+    return "Complete your target titles, locations, and skills in Preferences before saving sources.";
+  }
+  if (
+    normalized.includes("rewarded ad") ||
+    normalized.includes("ad-supported scrape") ||
+    normalized.includes("no-ad fallback")
+  ) {
+    return detail;
+  }
+  if (normalized.includes("not available for this search")) {
+    return "One of the selected sources is no longer available. Find sources again and choose from the refreshed list.";
+  }
+  return customerSafeErrorMessage;
 }

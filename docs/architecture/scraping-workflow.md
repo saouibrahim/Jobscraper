@@ -4,9 +4,9 @@
 
 1. User enters country, city/state, keywords, and optional CV in the Sources page.
 2. API runs source discovery and returns public ATS adapters, official APIs, and career page options with availability status.
-3. User selects sources and clicks `Start scraping`.
-4. API creates or reuses tenant source records and creates a `job_search_run`.
-5. API starts selected source runs in the background and persists progress after each source.
+3. User selects sources and clicks `Save sources`. Saving never requires an advertisement.
+4. The user opens Listings and clicks `Start scraper`; Free users complete the rewarded-ad step there when it is enabled.
+5. API creates a `job_search_run`, starts selected source runs in the background, and persists progress after each source.
 6. Scraper service receives one source request at a time, validates policy, and uses Scrapling to fetch/extract listings.
 7. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
 8. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.

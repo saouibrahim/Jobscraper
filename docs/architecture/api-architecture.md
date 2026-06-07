@@ -34,6 +34,7 @@ Required JWT claims:
 | `PATCH` | `/v1/sources/{source_id}` | Update source config |
 | `DELETE` | `/v1/sources/{source_id}` | Delete one source in the authenticated user's tenant |
 | `POST` | `/v1/job-search/discover-sources` | Discover legal public sources for a country, city/state, and keywords |
+| `POST` | `/v1/job-search/save-sources` | Save selected sources without starting a scrape or consuming an ad credit |
 | `POST` | `/v1/job-search/start` | Create a progressive job-search scrape run from selected source IDs |
 | `GET` | `/v1/job-search/runs/{run_id}/listings` | Poll progressive run status and jobs found so far |
 | `POST` | `/v1/ads/rewarded/session` | Create a short-lived rewarded-ad session for a Free user |
@@ -102,7 +103,7 @@ This polling endpoint returns `running`, `completed`, `completed_with_errors`, o
 
 Source reads and mutations are tenant-scoped. In production, `JOBSCRAPER_API_AUTH_REQUIRED=true` rejects unauthenticated source deletion, and a source ID owned by another tenant resolves as not found.
 
-Free users may edit or replace their three saved sources at any time. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours, and manual Free scrape endpoints require a short-lived, single-use `rewarded_ad_credit`. Pro and Enterprise plans bypass the ad credit and are eligible for scheduled scraping. The scheduler does not queue Free-plan sources.
+Free users may edit or replace their three saved sources at any time. Saving sources never requires an advertisement. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours, and manual Free scrape endpoints require a short-lived, single-use `rewarded_ad_credit`. Pro and Enterprise plans bypass the ad credit and are eligible for scheduled scraping. The scheduler does not queue Free-plan sources.
 
 ## GraphQL Read Models
 

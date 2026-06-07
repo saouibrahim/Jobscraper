@@ -46,6 +46,8 @@ from app.models import (
     JobSearchStartResponse,
     JobSourceDiscoveryRequest,
     JobSourceDiscoveryResponse,
+    JobSourceSaveRequest,
+    JobSourceSaveResponse,
     KanbanBoard,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
@@ -63,6 +65,7 @@ from app.models import (
     ScrapeRunBatchCreate,
     ScrapeRunRead,
     ScrapeRunStatus,
+    SourceAvailabilityStatus,
     SourceCreate,
     SourceRecommendationRead,
     SourceRead,
@@ -147,6 +150,14 @@ def get_me(repo: InMemoryRepository = Depends(get_repository)) -> UserProfile:
 def create_auth_session(
     payload: AuthSessionCreate, repo: InMemoryRepository = Depends(get_repository)
 ) -> AuthSessionRead:
+    if (
+        settings.auth_provider.lower() != "demo"
+        or settings.environment.lower() in {"production", "prod"}
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo authentication is not available.",
+        )
     return repo.create_auth_session(payload)
 
 
@@ -398,6 +409,83 @@ def discover_job_search_sources(
 
 
 @router.post(
+    "/job-search/save-sources",
+    response_model=JobSourceSaveResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["job search"],
+)
+def save_job_search_sources(
+    payload: JobSourceSaveRequest,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> JobSourceSaveResponse:
+    user = repo.get_me()
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    source_limit = _job_search_source_limit(
+        user,
+        getattr(tenant.plan, "value", str(tenant.plan)),
+    )
+    if len(payload.selected_sources) > source_limit:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Your plan can save up to {source_limit} source(s).",
+        )
+
+    discovery_payload = JobSourceDiscoveryRequest(
+        country=payload.country,
+        city=payload.city,
+        region=payload.region,
+        keywords=payload.keywords,
+        remote_allowed=payload.remote_allowed,
+    )
+    existing_sources = repo.list_sources(user.tenant_id)
+    resolved_sources = []
+    pending_sources = []
+    for selected_source in payload.selected_sources:
+        choice = source_choice_by_id(selected_source, discovery_payload)
+        if choice is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Source '{selected_source}' is not available for this search.",
+            )
+        if choice.availability_status not in {
+            SourceAvailabilityStatus.available,
+            SourceAvailabilityStatus.requires_api_config_or_available,
+        }:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{choice.name} cannot be selected yet. Choose a source marked Available.",
+            )
+        source_payload = source_create_from_choice(choice, discovery_payload)
+        existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
+        if existing_source is not None:
+            resolved_sources.append(existing_source)
+        elif not any(
+            str(item.url) == str(source_payload.url) and item.name == source_payload.name
+            for item in pending_sources
+        ):
+            pending_sources.append(source_payload)
+
+    if len(existing_sources) + len(pending_sources) > source_limit:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
+        )
+
+    resolved_sources.extend(
+        repo.create_source(source_payload, tenant_id=user.tenant_id)
+        for source_payload in pending_sources
+    )
+    repo.activate_sources(
+        user.tenant_id,
+        [source.id for source in resolved_sources],
+    )
+    return JobSourceSaveResponse(
+        saved_count=len(resolved_sources),
+        sources=resolved_sources,
+    )
+
+
+@router.post(
     "/job-search/start",
     response_model=JobSearchStartResponse,
     status_code=status.HTTP_202_ACCEPTED,
@@ -439,6 +527,14 @@ def start_job_search(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Source '{selected_source}' is not available for this search.",
+            )
+        if choice.availability_status not in {
+            SourceAvailabilityStatus.available,
+            SourceAvailabilityStatus.requires_api_config_or_available,
+        }:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{choice.name} cannot be selected yet. Choose a source marked Available.",
             )
         source_payload = source_create_from_choice(choice, discovery_payload)
         existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)

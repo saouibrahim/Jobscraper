@@ -181,6 +181,15 @@ export type JobSourceDiscoveryResponse = {
   sources: JobSourceChoice[];
 };
 
+export type JobSourceSavePayload = JobSourceDiscoveryPayload & {
+  selected_sources: string[];
+};
+
+export type JobSourceSaveResponse = {
+  saved_count: number;
+  sources: SourceRecord[];
+};
+
 export type JobSearchRunStatus = "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled";
 
 export type JobSearchStartPayload = JobSourceDiscoveryPayload & {
@@ -336,6 +345,10 @@ export async function getSourceRecommendations() {
 
 export async function discoverJobSources(payload: JobSourceDiscoveryPayload) {
   return apiPost<JobSourceDiscoveryResponse>("/v1/job-search/discover-sources", payload);
+}
+
+export async function saveJobSources(payload: JobSourceSavePayload) {
+  return apiPost<JobSourceSaveResponse>("/v1/job-search/save-sources", payload);
 }
 
 export async function startJobSearch(payload: JobSearchStartPayload) {
