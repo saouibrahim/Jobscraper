@@ -61,7 +61,7 @@ Required JWT claims:
 
 ## Progressive Job Search API
 
-Source discovery is deterministic and safe by default. It returns sources even when API credentials are missing, but marks those choices as `requires_configuration` or `requires_api_config_or_available` so the UI can explain what is selectable.
+Source discovery is deterministic and safe by default. API-backed sources are only returned when every required credential is configured with a non-empty value. This keeps unavailable integrations out of the customer source picker instead of exposing disabled or owner-facing setup choices. For example, an environment with only `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` configured returns Adzuna where its country coverage applies, while France Travail, USAJOBS, and Jooble remain omitted.
 
 ```http
 POST /v1/job-search/discover-sources

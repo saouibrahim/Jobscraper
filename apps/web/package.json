@@ -17,7 +17,9 @@
   "dependencies": {
     "@clerk/nextjs": "^7.4.2",
     "lucide-react": "^0.468.0",
+    "motion": "^12.40.0",
     "next": "^16.2.6",
+    "next-intl": "^4.13.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

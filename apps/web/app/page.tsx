@@ -12,47 +12,43 @@ import {
   Target
 } from "lucide-react";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 import { LandingDemo } from "@/components/landing-demo";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
-const metrics = [
-  { label: "Sources scanned", value: "40+" },
-  { label: "Refresh cadence", value: "5h" },
-  { label: "AI ranking", value: "CV-aware" }
-];
+export default async function Home() {
+  const t = await getTranslations("Home");
+  const metrics = [
+    { label: t("metrics.sources"), value: "40+" },
+    { label: t("metrics.cadence"), value: "5h" },
+    { label: t("metrics.ranking"), value: t("metrics.cvAware") }
+  ];
+  const capabilities = [
+    { icon: Radar, title: t("capabilities.discoveryTitle"), body: t("capabilities.discoveryBody") },
+    { icon: Sparkles, title: t("capabilities.matchingTitle"), body: t("capabilities.matchingBody") },
+    { icon: KanbanSquare, title: t("capabilities.assistantTitle"), body: t("capabilities.assistantBody") },
+    { icon: ShieldCheck, title: t("capabilities.responsibleTitle"), body: t("capabilities.responsibleBody") }
+  ];
+  const workflow = [
+    t("workflow.step1"),
+    t("workflow.step2"),
+    t("workflow.step3"),
+    t("workflow.step4"),
+    t("workflow.step5")
+  ];
 
-const capabilities = [
-  {
-    icon: Radar,
-    title: "Smart source discovery",
-    body: "Find real job sources for your target role and location, including public ATS boards, official APIs, local job boards, and company career pages."
-  },
-  {
-    icon: Sparkles,
-    title: "CV-to-job matching",
-    body: "See which jobs fit you best, then put the strongest opportunities first based on your CV, preferences, skills, seniority, and location."
-  },
-  {
-    icon: KanbanSquare,
-    title: "Application assistant",
-    body: "Save roles, prepare tailored application messages, open the original job, and track replies without losing opportunities across tabs."
-  },
-  {
-    icon: ShieldCheck,
-    title: "Responsible public sourcing",
-    body: "JobScraper focuses on legally accessible public job pages and does not use private, blocked, login-only, or paywalled channels."
-  }
-];
-
-export default function Home() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
 
       <section className="relative min-h-[82svh] overflow-hidden border-b border-navy bg-navy text-white">
-        <HeroCrawlerScene />
+        <HeroCrawlerScene
+          cvScoreLabel={t("crawler.cvScore")}
+          locationLabel={t("crawler.location")}
+          strongFitsLabel={t("crawler.strongFits")}
+        />
         <div className="hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-12 w-[1120px] max-w-[92vw] -translate-x-1/2 rounded-lg border border-border bg-card shadow-panel">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -124,26 +120,26 @@ export default function Home() {
 
         <div className="relative mx-auto flex min-h-[82svh] max-w-7xl flex-col justify-center px-4 pb-16 pt-20 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Powerful job search automation</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{t("eyebrow")}</p>
             <h1 className="mt-4 text-5xl font-semibold tracking-normal text-white sm:text-6xl lg:text-7xl">
               JobScraper
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-white/75">
-              Stop wasting hours searching job boards. JobScraper finds relevant jobs, checks real sources, organizes listings, and helps you apply faster.
+              {t("description")}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/signup"
                 className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary-hover"
               >
-                Start free
+                {t("startFree")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="#demo"
                 className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-5 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                Try the demo
+                {t("tryDemo")}
               </Link>
             </div>
           </div>
@@ -164,10 +160,10 @@ export default function Home() {
       <section className="bg-background">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Less searching, more progress</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">Find, organize, and act on opportunities automatically.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{t("progressEyebrow")}</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">{t("progressTitle")}</h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-              JobScraper saves time, reduces manual work, and helps you reach better opportunities faster. Intelligent assistance fills your profile, ranks jobs, and helps prepare tailored applications.
+              {t("progressBody")}
             </p>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -190,17 +186,11 @@ export default function Home() {
       <section className="border-t border-border bg-card">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">User flow path</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-normal">A clear workflow from setup to applications.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("workflow.eyebrow")}</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-normal">{t("workflow.title")}</h2>
           </div>
           <div className="grid gap-3">
-            {[
-              "Fill CV or preferences with target roles, locations, and skills",
-              "Find public sources for the selected job market",
-              "Choose sources based on your plan",
-              "Review scraped listings from multiple sources in one inbox",
-              "Open the job link, apply, and track every response"
-            ].map((item) => (
+            {workflow.map((item) => (
               <div key={item} className="flex items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm font-medium">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 {item}
@@ -215,7 +205,15 @@ export default function Home() {
   );
 }
 
-function HeroCrawlerScene() {
+function HeroCrawlerScene({
+  cvScoreLabel,
+  locationLabel,
+  strongFitsLabel
+}: {
+  cvScoreLabel: string;
+  locationLabel: string;
+  strongFitsLabel: string;
+}) {
   const jobCards = [
     { title: "Product Engineer", source: "Company careers", score: "96%", className: "crawler-job-card crawler-job-card-a" },
     { title: "Backend Developer", source: "Welcome to the Jungle", score: "91%", className: "crawler-job-card crawler-job-card-b" },
@@ -265,15 +263,15 @@ function HeroCrawlerScene() {
 
       <div className="crawler-signal signal-a">
         <FileSearch className="h-4 w-4" />
-        CV score 87
+        {cvScoreLabel} 87
       </div>
       <div className="crawler-signal signal-b">
         <MapPin className="h-4 w-4" />
-        Paris + Remote
+        {locationLabel}
       </div>
       <div className="crawler-signal signal-c">
         <Target className="h-4 w-4" />
-        17 strong fits
+        17 {strongFitsLabel}
       </div>
     </div>
   );

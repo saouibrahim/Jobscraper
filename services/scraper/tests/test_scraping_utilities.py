@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from unittest.mock import patch
 
 from jobscraper_scraper.adapters import FakeDemoAdapter, JobSearchQuery, JobSourceAdapter
 from jobscraper_scraper.compatibility import score_compatibility
@@ -108,6 +109,142 @@ class ScrapingUtilityTests(unittest.TestCase):
         runner._fetch = lambda _: JsonPage()
 
         self.assertEqual(runner.scrape_preview(ScrapeRequest(source=source)), [])
+
+    def test_location_match_alone_does_not_admit_irrelevant_role(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.LEVER,
+            url="https://api.lever.co/v0/postings/example?mode=json",
+            metadata={
+                "tags": [
+                    "keyword:Cybersecurity Intern",
+                    "keyword:Penetration Tester",
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                    "remote-allowed",
+                ]
+            },
+        )
+        runner = ScraplingJobRunner()
+        jobs = [
+            runner._raw_api_job(
+                source,
+                title="Technical Consultant",
+                company="Example",
+                location="Paris, France",
+                description="Help customers with business software.",
+                apply_url="https://example.com/consultant",
+                raw={},
+            ),
+            runner._raw_api_job(
+                source,
+                title="Cybersecurity Intern",
+                company="Example",
+                location="Paris, France",
+                description="Support security testing and incident response.",
+                apply_url="https://example.com/security",
+                raw={},
+            ),
+        ]
+
+        filtered = runner._filter_jobs(jobs, source)
+
+        self.assertEqual([job.title for job in filtered], ["Cybersecurity Intern"])
+
+    def test_description_mention_does_not_override_unrelated_title(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.COMPANY_CAREER_PAGE,
+            url="https://example.com/jobs",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                ]
+            },
+        )
+        runner = ScraplingJobRunner()
+        jobs = [
+            runner._raw_api_job(
+                source,
+                title="Account Executive",
+                company="Example",
+                location="Paris, France",
+                description="You will sell software to security analysts.",
+                apply_url="https://example.com/jobs/account-executive",
+                raw={},
+            )
+        ]
+
+        self.assertEqual(runner._filter_jobs(jobs, source), [])
+
+    def test_jooble_api_results_are_normalized_and_filtered(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.JOOBLE,
+            url="https://jooble.org/api/about",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Bangalore",
+                    "country:India",
+                ]
+            },
+        )
+        payload = {
+            "jobs": [
+                {
+                    "title": "Security Analyst",
+                    "company": "Example Security",
+                    "location": "Bangalore, India",
+                    "snippet": "Monitor incidents and investigate threats.",
+                    "link": "https://in.jooble.org/jdp/123",
+                },
+                {
+                    "title": "Sales Manager",
+                    "company": "Example Sales",
+                    "location": "Bangalore, India",
+                    "snippet": "Lead the sales team.",
+                    "link": "https://in.jooble.org/jdp/456",
+                },
+            ]
+        }
+
+        with patch.dict("os.environ", {"JOOBLE_API_KEY": "test-key"}), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            return_value=payload,
+        ):
+            jobs = ScraplingJobRunner().scrape_preview(ScrapeRequest(source=source))
+
+        self.assertEqual([job.title for job in jobs], ["Security Analyst"])
+        self.assertEqual(jobs[0].apply_url, "https://in.jooble.org/jdp/123")
+
+    def test_city_filter_allows_explicit_remote_role(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.ASHBY,
+            url="https://api.ashbyhq.com/posting-api/job-board/example",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                    "remote-allowed",
+                ]
+            },
+        )
+        runner = ScraplingJobRunner()
+        jobs = [
+            runner._raw_api_job(
+                source,
+                title="Security Analyst",
+                company="Example",
+                location="Remote - Europe",
+                description="Monitor and respond to security incidents.",
+                apply_url="https://example.com/remote-security",
+                raw={},
+            )
+        ]
+
+        self.assertEqual(len(runner._filter_jobs(jobs, source)), 1)
 
 
 if __name__ == "__main__":

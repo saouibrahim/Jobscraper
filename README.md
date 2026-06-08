@@ -29,7 +29,17 @@ The current app flow supports location-based source discovery: users enter a cou
 5. Listings update while the selected sources continue running in the background.
 6. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
 
-The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. Greenhouse, Lever, Ashby, and SmartRecruiters use their public job-posting JSON feeds; Teamtailor and generic company career pages use the layered HTML fetcher.
+The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. General source discovery prioritizes regional job sources and configured official APIs. Employer-specific Greenhouse, Lever, Ashby, SmartRecruiters, and Teamtailor feeds are only appropriate when a real company board has been identified; the app no longer presents an ATS vendor's own hiring page as a global job search source.
+
+Official API adapters currently include France Travail, USAJOBS, Adzuna, and
+Jooble. Job titles must match the user's target roles and results must match the
+requested city, region, country, or an allowed remote location before they are
+saved. API-backed sources are omitted from customer source choices until every
+required owner credential is configured.
+
+The website and CRM use `next-intl`. Interface language is independent from job
+search location, and scraped job content remains in the language published by
+the source.
 
 Selectable discovery examples always use real public URLs. The landing-page examples link to real company career sites, and the web health route rechecks each displayed link with a 24-hour cache.
 

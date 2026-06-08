@@ -2,16 +2,18 @@
 
 ## Source Lifecycle
 
-1. User enters country, city/state, keywords, and optional CV in the Sources page.
-2. API runs source discovery and returns public ATS adapters, official APIs, and career page options with availability status.
-3. User selects sources and clicks `Save sources`. Saving never requires an advertisement.
-4. The user opens Listings and clicks `Start scraper`; Free users complete the rewarded-ad step there when it is enabled.
-5. API creates a `job_search_run`, starts selected source runs in the background, and persists progress after each source.
-6. Scraper service receives one source request at a time, validates policy, and uses Scrapling to fetch/extract listings.
-7. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
-8. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
-9. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
-10. Pro and Enterprise sources are eligible for recurring checks every three hours by default. Free users can change their three saved sources at any time and start manual runs through the rewarded-ad flow.
+1. User saves target roles, country/city/state, skills, remote preference, and CV selection in Preferences.
+2. Sources reads that saved search profile; it does not maintain a second set of location or keyword fields.
+3. API runs source discovery and returns regional sources, configured official APIs, and explicitly identified company career pages with availability status.
+4. User selects sources and clicks `Save sources`. Saving never requires an advertisement.
+5. The user opens Listings and clicks `Start scraper`; Free users complete the rewarded-ad step there when it is enabled.
+6. API creates a `job_search_run`, starts selected source runs in the background, and persists progress after each source.
+7. Scraper service receives one source request at a time, validates policy, and uses an official API adapter or Scrapling to fetch/extract listings.
+8. Listings must match a target role in the title and the requested city, region, country, or allowed remote policy before they are saved.
+9. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
+10. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
+11. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
+12. Pro and Enterprise sources are eligible for recurring checks every three hours by default. Free users can change their three saved sources at any time and start manual runs through the rewarded-ad flow.
 
 ## Worker Types
 
@@ -38,7 +40,7 @@ class SourceAdapter:
     async def normalize(self, raw_item): ...
 ```
 
-The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py). Adapter interfaces and registry entries live in [adapters.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/adapters.py) and [source_registry.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/source_registry.py). The current registered production adapters are Greenhouse, Lever, Ashby, SmartRecruiters, Teamtailor, and Generic career page. Workday, Recruitee, Personio, BambooHR, Workable, iCIMS, SuccessFactors, and Oracle Taleo remain discovery stubs until their source-specific policy and parser work is complete.
+The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py). Adapter interfaces and registry entries live in [adapters.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/adapters.py) and [source_registry.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/source_registry.py). Public company-board parsers cover Greenhouse, Lever, Ashby, SmartRecruiters, Teamtailor, and generic career pages when a real employer board is known. Official API adapters cover France Travail, USAJOBS, Adzuna, and Jooble. Unsupported provider stubs are not shown as customer choices.
 
 ## Current Scrapling Fetching Path
 
@@ -57,8 +59,16 @@ The current working public-feed parsers are:
 - Lever Postings API
 - Ashby public Job Postings API
 - SmartRecruiters Posting API
+- France Travail API
+- USAJOBS API
+- Adzuna API
+- Jooble REST API
 
-These parsers read JSON through Scrapling, normalize each job, preserve the public application URL, rank keyword/location relevance, and return no listing when a feed is empty. They never manufacture a fallback job from a provider homepage.
+Company-board parsers read JSON through Scrapling. Official-source adapters use
+their documented HTTP APIs. Both paths normalize each job, preserve the public
+application URL, enforce role/location relevance, and return no listing when a
+source is empty. They never manufacture a fallback job from a provider
+homepage.
 
 ## Deduplication
 

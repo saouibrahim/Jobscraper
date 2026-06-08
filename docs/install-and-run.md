@@ -273,13 +273,51 @@ every 24 hours so the Free plan remains usable.
 
 ## Optional Official Source API Keys
 
-Discovery shows official APIs even when keys are missing, but marks them as needing configuration. Add these only when you want those sources enabled:
+Discovery only shows an API-backed source when all credentials required by that
+source are configured. Empty variables omit the source entirely, so customers
+never see integrations that the JobScraper owner has not enabled.
+
+Add the same credentials to both the Railway `api` service and Railway
+`scraper` service. The API uses them to decide whether a source is selectable;
+the scraper uses them to retrieve jobs.
 
 ```env
 FRANCE_TRAVAIL_CLIENT_ID=
 FRANCE_TRAVAIL_CLIENT_SECRET=
 USAJOBS_API_KEY=
-USAJOBS_USER_AGENT=
+USAJOBS_USER_AGENT=the-email-used-for-your-usajobs-api-request@example.com
 ADZUNA_APP_ID=
 ADZUNA_APP_KEY=
+JOOBLE_API_KEY=
 ```
+
+Current key-backed sources:
+
+| Source | Search market | Credentials |
+| --- | --- | --- |
+| France Travail | France | Developer application client ID and client secret |
+| USAJOBS | United States federal jobs | API key and the email used as the `User-Agent` |
+| Adzuna | Australia, Austria, Brazil, Canada, France, Germany, India, Italy, Netherlands, New Zealand, Poland, Singapore, South Africa, Spain, Switzerland, United Kingdom, United States | App ID and app key |
+| Jooble | Broad international coverage | REST API key |
+
+Registration:
+
+- France Travail API catalogue: https://www.data.gouv.fr/fr/organizations/france-travail/dataservices/
+- USAJOBS developer portal: https://developer.usajobs.gov/
+- Adzuna developer portal: https://developer.adzuna.com/
+- Jooble REST API: https://jooble.org/api/about
+
+No API key is currently required for configured public company career pages or
+public job-board pages. JobScraper does not mark an unsupported source as
+selectable. New country-specific APIs should only be added after their access
+terms, rate limits, and production reliability have been reviewed.
+
+## Interface Languages
+
+The website and CRM use `next-intl`. Users can change the interface language
+from either header without changing the country or city used for job search.
+The selected locale is stored in the `jobscraper.locale` cookie.
+
+Initial interface locales are English, French, Spanish, German, Arabic, and
+Hindi. Scraped job titles and descriptions remain in the language published by
+the source.

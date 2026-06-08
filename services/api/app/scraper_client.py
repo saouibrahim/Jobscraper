@@ -17,6 +17,7 @@ def _scraper_source_type(source: SourceRead) -> str:
         "france_travail",
         "usajobs",
         "adzuna",
+        "jooble",
     }:
         return adapter
     url = str(source.url).lower()

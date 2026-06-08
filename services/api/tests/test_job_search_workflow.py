@@ -1,4 +1,5 @@
 import unittest
+import os
 from unittest.mock import patch
 
 from app.models import JobSourceDiscoveryRequest, LegalAcceptanceCreate, SourceCreate, SourceType, UserProfileUpdate
@@ -47,12 +48,22 @@ class JobSearchWorkflowTests(unittest.TestCase):
             city="Paris",
             keywords=["data scientist", "machine learning engineer"],
         )
-        sources = discover_sources(request)
+        with patch.dict(
+            os.environ,
+            {
+                "FRANCE_TRAVAIL_CLIENT_ID": "test-client",
+                "FRANCE_TRAVAIL_CLIENT_SECRET": "test-secret",
+            },
+            clear=False,
+        ):
+            sources = discover_sources(request)
         source_ids = {source.id for source in sources}
 
-        self.assertIn("greenhouse", source_ids)
-        self.assertIn("lever", source_ids)
         self.assertIn("france_travail", source_ids)
+        self.assertIn("apec", source_ids)
+        self.assertIn("welcome_to_the_jungle", source_ids)
+        self.assertNotIn("greenhouse", source_ids)
+        self.assertNotIn("lever", source_ids)
         self.assertTrue(any(source.recommended for source in sources))
 
     def test_source_create_keeps_search_context_tags(self) -> None:
@@ -62,10 +73,18 @@ class JobSearchWorkflowTests(unittest.TestCase):
             region="California",
             keywords=["backend engineer"],
         )
-        choice = next(source for source in discover_sources(request) if source.id == "greenhouse")
+        with patch.dict(
+            os.environ,
+            {
+                "USAJOBS_API_KEY": "test-key",
+                "USAJOBS_USER_AGENT": "test@example.com",
+            },
+            clear=False,
+        ):
+            choice = next(source for source in discover_sources(request) if source.id == "usajobs")
         payload = source_create_from_choice(choice, request)
 
-        self.assertIn("adapter:greenhouse", payload.tags)
+        self.assertIn("adapter:usajobs", payload.tags)
         self.assertIn("country:United States", payload.tags)
         self.assertIn("city:San Francisco", payload.tags)
         self.assertIn("keyword:backend engineer", payload.tags)
@@ -86,6 +105,52 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertTrue(selectable)
         self.assertTrue(all("example.com" not in str(source.url) for source in selectable))
         self.assertTrue(all(str(source.url).startswith("https://") for source in selectable))
+
+    def test_unconfigured_api_sources_are_omitted(self) -> None:
+        request = JobSourceDiscoveryRequest(
+            country="France",
+            city="Paris",
+            keywords=["security analyst"],
+        )
+        api_variables = {
+            "FRANCE_TRAVAIL_CLIENT_ID": "",
+            "FRANCE_TRAVAIL_CLIENT_SECRET": "",
+            "USAJOBS_API_KEY": "",
+            "USAJOBS_USER_AGENT": "",
+            "ADZUNA_APP_ID": "",
+            "ADZUNA_APP_KEY": "",
+            "JOOBLE_API_KEY": "",
+        }
+
+        with patch.dict(os.environ, api_variables, clear=False):
+            source_ids = {source.id for source in discover_sources(request)}
+
+        self.assertNotIn("france_travail", source_ids)
+        self.assertNotIn("adzuna", source_ids)
+        self.assertNotIn("jooble", source_ids)
+        self.assertIn("apec", source_ids)
+
+    def test_only_configured_api_source_is_returned(self) -> None:
+        request = JobSourceDiscoveryRequest(
+            country="France",
+            city="Paris",
+            keywords=["security analyst"],
+        )
+        api_variables = {
+            "FRANCE_TRAVAIL_CLIENT_ID": "",
+            "FRANCE_TRAVAIL_CLIENT_SECRET": "",
+            "USAJOBS_API_KEY": "",
+            "USAJOBS_USER_AGENT": "",
+            "ADZUNA_APP_ID": "test-app",
+            "ADZUNA_APP_KEY": "test-key",
+            "JOOBLE_API_KEY": "",
+        }
+
+        with patch.dict(os.environ, api_variables, clear=False):
+            sources = discover_sources(request)
+
+        api_source_ids = {source.id for source in sources if source.type == SourceType.api}
+        self.assertEqual(api_source_ids, {"adzuna"})
 
     def test_url_normalization_removes_tracking_params(self) -> None:
         self.assertEqual(
@@ -247,7 +312,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                     "country": "France",
                     "city": "Paris",
                     "keywords": ["data scientist"],
-                    "selected_sources": ["greenhouse"],
+                    "selected_sources": ["apec"],
                 },
             )
 
@@ -277,7 +342,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                     country="France",
                     city="Paris",
                     keywords=["backend engineer"],
-                    selected_sources=["greenhouse"],
+                    selected_sources=["apec"],
                 ),
                 repo,
             )
@@ -315,7 +380,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
         finally:
             reset_request_context(context)
 
-        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(caught.exception.status_code, 400)
         self.assertEqual(repo.list_sources(profile.tenant_id), [])
 
     def test_demo_auth_session_is_closed_in_production_clerk_mode(self) -> None:
@@ -546,7 +611,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                         country="France",
                         city="Paris",
                         keywords=["backend engineer"],
-                        selected_sources=["greenhouse"],
+                        selected_sources=["apec"],
                     ),
                     BackgroundTasks(),
                     repo,

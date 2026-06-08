@@ -16,23 +16,26 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/app/job-preferences", label: "Preferences", icon: SlidersHorizontal },
-  { href: "/app/resumes", label: "CV Studio", icon: FileText },
-  { href: "/app/sources", label: "Sources", icon: DatabaseZap },
-  { href: "/app/listings", label: "Listings", icon: BriefcaseBusiness },
-  { href: "/app/applications", label: "Pipeline", icon: KanbanSquare }
+  { href: "/app", label: "dashboard", icon: LayoutDashboard },
+  { href: "/app/job-preferences", label: "preferences", icon: SlidersHorizontal },
+  { href: "/app/resumes", label: "cvStudio", icon: FileText },
+  { href: "/app/sources", label: "sources", icon: DatabaseZap },
+  { href: "/app/listings", label: "listings", icon: BriefcaseBusiness },
+  { href: "/app/applications", label: "pipeline", icon: KanbanSquare }
 ];
 
 export function AppMenuBar() {
+  const t = useTranslations("AppNavigation");
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -63,13 +66,14 @@ export function AppMenuBar() {
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
               </Link>
             );
           })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
+          <LanguageSwitcher dark />
           <ThemeToggle className="w-10 border-white/15 bg-white/5 px-0 text-white hover:bg-white/10" />
           <Link
             href="/app/profile"
@@ -96,7 +100,7 @@ export function AppMenuBar() {
             type="button"
             onClick={() => setIsMobileMenuOpen((current) => !current)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-white/75 md:hidden"
-            aria-label={isMobileMenuOpen ? "Close application menu" : "Open application menu"}
+            aria-label={isMobileMenuOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
@@ -106,7 +110,7 @@ export function AppMenuBar() {
       {isMobileMenuOpen ? (
         <nav className="border-t border-white/10 bg-navy p-3 md:hidden" aria-label="Mobile application menu">
           <div className="grid grid-cols-2 gap-2">
-            {[...navItems, { href: "/app/profile", label: "Profile", icon: UserRound }, { href: "/app/settings", label: "Settings", icon: Settings }].map((item) => {
+            {[...navItems, { href: "/app/profile", label: "profile", icon: UserRound }, { href: "/app/settings", label: "settings", icon: Settings }].map((item) => {
               const Icon = item.icon;
               const active = isActive(pathname, item.href);
               return (
@@ -120,7 +124,7 @@ export function AppMenuBar() {
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })}

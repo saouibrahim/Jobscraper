@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, CircleAlert, Crown, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Check, CheckCircle2, CircleAlert, Crown, ExternalLink, Globe2, LoaderCircle, MapPin, Search, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 
 import { useAppFeedback } from "@/components/app-feedback";
@@ -12,10 +13,8 @@ import {
   getPreferences,
   getProfile,
   getTenant,
-  listResumes,
   saveJobSources,
   type JobSourceChoice,
-  type ResumeRecord,
   type TenantPlan
 } from "@/lib/client-api";
 import { STARTER_SOURCE_LIMIT } from "@/lib/permissions";
@@ -28,6 +27,7 @@ export function SourceRecommendations({
   existingSourceCount: number;
   onComplete?: () => void;
 }) {
+  const t = useTranslations("Sources");
   const router = useRouter();
   const { notify } = useAppFeedback();
   const [country, setCountry] = useState("France");
@@ -37,12 +37,9 @@ export function SourceRecommendations({
   const [remoteAllowed, setRemoteAllowed] = useState(true);
   const [sources, setSources] = useState<JobSourceChoice[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [resumes, setResumes] = useState<ResumeRecord[]>([]);
-  const [cvProfileId, setCvProfileId] = useState<string>("");
   const [selectionLimit, setSelectionLimit] = useState(STARTER_SOURCE_LIMIT);
   const [planName, setPlanName] = useState("Free");
   const [preferencesReady, setPreferencesReady] = useState(false);
-  const [isSetupCollapsed, setIsSetupCollapsed] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
@@ -52,9 +49,8 @@ export function SourceRecommendations({
   useEffect(() => {
     let mounted = true;
     async function loadSetup() {
-      const [preferences, resumeItems, profile] = await Promise.all([
+      const [preferences, profile] = await Promise.all([
         getPreferences().catch(() => null),
-        listResumes().catch(() => []),
         getProfile().catch(() => null)
       ]);
       const tenant = profile ? await getTenant(profile.tenant_id).catch(() => null) : null;
@@ -67,22 +63,16 @@ export function SourceRecommendations({
         setPlanName(planLabel(tenant?.plan ?? "starter"));
       }
       setPreferencesReady(Boolean(preferences?.target_titles?.length && preferences.target_locations?.length && preferences.skills?.length));
-        if (!mounted) {
-          return;
-        }
-        const preferredLocation = preferences?.target_locations?.[0];
-        if (preferredLocation) {
-          const location = parsePreferredLocation(preferences.target_locations);
-          setCountry(location.country || "France");
-          setCity(location.city);
-          setRegion(location.region);
-        }
-        if (preferences?.target_titles?.length) {
-          setKeywords(preferences.target_titles.slice(0, 3).join(", "));
-        }
-        setRemoteAllowed(preferences?.remote_preference?.includes("remote") ?? true);
-        setResumes(resumeItems);
-        setCvProfileId(resumeItems.find((resume) => resume.is_default)?.id ?? resumeItems[0]?.id ?? "");
+      if (preferences?.target_locations?.[0]) {
+        const location = parsePreferredLocation(preferences.target_locations);
+        setCountry(location.country || "France");
+        setCity(location.city);
+        setRegion(location.region);
+      }
+      if (preferences?.target_titles?.length) {
+        setKeywords(preferences.target_titles.slice(0, 3).join(", "));
+      }
+      setRemoteAllowed(preferences?.remote_preference?.includes("remote") ?? true);
     }
     loadSetup().catch(() => undefined);
     return () => {
@@ -96,11 +86,11 @@ export function SourceRecommendations({
 
   async function findSources() {
     if (!preferencesReady) {
-      setStatus({ type: "info", message: "Complete required preferences first: target titles, target locations, and skills." });
+      setStatus({ type: "info", message: t("preferencesRequired") });
       return;
     }
     if (!country.trim() || !parsedKeywords.length) {
-      setStatus({ type: "info", message: "Add a country and at least one keyword before finding sources." });
+      setStatus({ type: "info", message: t("countryKeywordRequired") });
       return;
     }
 
@@ -121,7 +111,6 @@ export function SourceRecommendations({
           .slice(0, availableSourceSlots)
           .map((source) => source.id)
       );
-      setIsSetupCollapsed(true);
       setStatus({
         type: availableSourceSlots ? "success" : "info",
         message: availableSourceSlots
@@ -164,8 +153,8 @@ export function SourceRecommendations({
       }
       notify({
         kind: "info",
-        title: "Choose a source",
-        message: "Select at least one available source before saving."
+        title: t("chooseSourceTitle"),
+        message: t("chooseAtLeastOne")
       });
       return;
     }
@@ -184,8 +173,8 @@ export function SourceRecommendations({
       setSourcesSaved(true);
       notify({
         kind: "success",
-        title: "Sources saved",
-        message: `${result.saved_count} source${result.saved_count === 1 ? "" : "s"} ready. Start scraping from Listings when you are ready.`
+        title: t("savedToastTitle"),
+        message: t("savedToast", { count: result.saved_count })
       });
       trackAnalyticsEvent("sources_saved", {
         source_count: result.saved_count,
@@ -213,7 +202,7 @@ export function SourceRecommendations({
 
   function toggle(source: JobSourceChoice) {
     if (!isSelectable(source)) {
-      setStatus({ type: "info", message: `${source.name} needs owner API configuration before it can be selected.` });
+      setStatus({ type: "info", message: t("needsConfiguration", { source: source.name }) });
       return;
     }
     setSelected((current) => {
@@ -233,49 +222,35 @@ export function SourceRecommendations({
     <>
     <section className="mb-5 rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
-        <div className={`overflow-hidden transition-all duration-500 ease-out ${isSetupCollapsed ? "max-h-28" : "max-h-[720px]"}`}>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Job search setup</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Find public sources by location</h2>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            These values come from Preferences. Go back to Preferences if you want to change the market or target roles.
+            {t("intro")}
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">
-              Country
-              <input value={country} readOnly className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
-            </label>
-            <label className="block text-sm font-medium">
-              City
-              <input value={city} readOnly className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
-            </label>
-            <label className="block text-sm font-medium">
-              State or region
-              <input value={region} readOnly placeholder="California, Ile-de-France..." className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
-            </label>
-            <label className="block text-sm font-medium">
-              CV for matching
-              <select value={cvProfileId} onChange={(event) => setCvProfileId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 outline-none focus:border-primary">
-                <option value="">No CV selected</option>
-                {resumes.map((resume) => (
-                  <option key={resume.id} value={resume.id}>
-                    {resume.label}{resume.is_default ? " (default)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-medium sm:col-span-2">
-              Keywords
-              <input value={keywords} readOnly placeholder="backend engineer, data scientist" className="mt-1 h-10 w-full rounded-lg border border-border bg-muted px-3 text-muted-foreground outline-none" />
-            </label>
+          <div className="mt-5 grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
+                <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+                {[city, region, country].filter(Boolean).join(", ") || t("locationNotSet")}
+              </span>
+              {parsedKeywords.map((keyword) => (
+                <span key={keyword} className="rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
+                  {keyword}
+                </span>
+              ))}
+              {remoteAllowed ? (
+                <span className="rounded-full bg-accent/10 px-3 py-1.5 text-sm font-semibold text-accent">{t("remoteIncluded")}</span>
+              ) : null}
+            </div>
+            <Link href="/app/job-preferences" className="w-fit text-sm font-semibold text-primary hover:underline">
+              {t("editPreferences")}
+            </Link>
           </div>
-          <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={remoteAllowed} readOnly disabled className="h-4 w-4 accent-primary" />
-            Include remote and hybrid roles
-          </label>
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" onClick={findSources} disabled={isDiscovering} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
               {isDiscovering ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
-              {isDiscovering ? "Finding..." : "Find sources"}
+              {isDiscovering ? t("finding") : t("findSources")}
             </button>
             <button
               type="button"
@@ -284,28 +259,24 @@ export function SourceRecommendations({
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60"
             >
               {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              {isSaving ? "Saving..." : "Save sources"}
+              {isSaving ? t("saving") : t("saveSources")}
             </button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            {planName} includes {selectionLimit} saved source(s). You currently have {existingSourceCount}, leaving {availableSourceSlots} available slot(s).
+            {t("planUsage", {
+              plan: planName,
+              limit: selectionLimit,
+              current: existingSourceCount,
+              remaining: availableSourceSlots
+            })}
           </p>
-          {isSetupCollapsed ? (
-            <button
-              type="button"
-              onClick={() => setIsSetupCollapsed(false)}
-              className="mt-3 text-sm font-semibold text-primary"
-            >
-              Show setup
-            </button>
-          ) : null}
         </div>
 
         <div>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">Source choices</p>
-              <p className="mt-1 text-xs text-muted-foreground">{selected.length} selected</p>
+              <p className="text-sm font-semibold">{t("choices")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("selected", { count: selected.length })}</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -314,7 +285,7 @@ export function SourceRecommendations({
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
               <Crown className="h-4 w-4 text-accent" aria-hidden="true" />
-                Source limits
+                {t("sourceLimits")}
               </button>
               {sources.length ? (
                 <button
@@ -324,7 +295,7 @@ export function SourceRecommendations({
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 >
                   {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-                  {isSaving ? "Saving..." : "Save sources"}
+                  {isSaving ? t("saving") : t("saveSources")}
                 </button>
               ) : null}
               <Globe2 className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -354,7 +325,7 @@ export function SourceRecommendations({
                       </div>
                       <p className="mt-3 text-sm text-muted-foreground">{source.reason}</p>
                       <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${availabilityClass(source.availability_status)}`}>
-                        {availabilityLabel(source.availability_status)}
+                        {availabilityLabel(source.availability_status, t)}
                       </span>
                     </button>
                     <a
@@ -363,7 +334,7 @@ export function SourceRecommendations({
                       rel="noreferrer"
                       className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                     >
-                      Open public source
+                      {t("openPublicSource")}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   </article>
@@ -371,7 +342,7 @@ export function SourceRecommendations({
               })
             ) : (
               <div className="rounded-lg border border-dashed border-border bg-background/70 p-5 text-sm text-muted-foreground md:col-span-2">
-                Complete preferences, then find sources for your selected market.
+                {t("empty")}
               </div>
             )}
           </div>
@@ -391,29 +362,29 @@ export function SourceRecommendations({
           <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${sourceDialog === "full" ? "bg-danger/10 text-danger" : "bg-accent/10 text-accent"}`}>
               {sourceDialog === "full" ? <CircleAlert className="h-5 w-5" aria-hidden="true" /> : <Crown className="h-5 w-5" aria-hidden="true" />}
             </div>
-            <button type="button" onClick={() => setSourceDialog(null)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label="Close">
+            <button type="button" onClick={() => setSourceDialog(null)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border" aria-label={t("close")}>
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           <h2 id="source-plan-title" className="mt-4 text-lg font-semibold">
             {sourceDialog === "full"
               ? savedSourceLimitReached
-                ? "Saved-source limit reached"
-                : "Source selection is full"
-              : "Source limits"}
+                ? t("savedLimitTitle")
+                : t("selectionFullTitle")
+              : t("sourceLimits")}
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {sourceDialog === "full"
               ? savedSourceLimitReached
-                ? `Your ${planName} plan already has ${existingSourceCount} saved source(s). Delete one of your saved sources before adding a new one. Nothing will be replaced automatically.`
-                : `You have selected every available source slot on your ${planName} plan. Deselect one of the current choices before adding a different source.`
-              : `Your ${planName} plan includes ${selectionLimit} saved source(s). Pro accounts can save up to 10 public sources and add custom company career pages.`}
+                ? t("savedLimitBody", { plan: planName, count: existingSourceCount })
+                : t("selectionFullBody", { plan: planName })
+              : t("limitsBody", { plan: planName, count: selectionLimit })}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {sourceDialog === "full" && savedSourceLimitReached ? (
               <>
                 <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="button"
@@ -424,20 +395,20 @@ export function SourceRecommendations({
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Manage saved sources
+                  {t("manageSaved")}
                 </button>
               </>
             ) : sourceDialog === "full" ? (
               <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
-                Review selection
+                {t("reviewSelection")}
               </button>
             ) : (
               <>
                 <button type="button" onClick={() => setSourceDialog(null)} className="h-10 rounded-lg border border-border px-4 text-sm font-semibold">
-                  Close
+                  {t("close")}
                 </button>
                 <Link href="/pricing" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
-                  View Pro plan
+                  {t("viewPro")}
                 </Link>
               </>
             )}
@@ -451,9 +422,9 @@ export function SourceRecommendations({
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 id="sources-saved-title" className="mt-4 text-lg font-semibold">Sources saved successfully</h2>
+          <h2 id="sources-saved-title" className="mt-4 text-lg font-semibold">{t("savedTitle")}</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your selected sources are ready. Go to Listings and click Start scraper when you want JobScraper to search them.
+            {t("savedBody")}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
@@ -461,14 +432,14 @@ export function SourceRecommendations({
               onClick={() => setSourcesSaved(false)}
               className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
             >
-              Stay on sources
+              {t("stay")}
             </button>
             <button
               type="button"
               onClick={() => router.push("/app/listings")}
               className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
             >
-              Go to Listings
+              {t("goToListings")}
             </button>
           </div>
         </section>
@@ -599,16 +570,19 @@ function isUnitedStates(value: string) {
 }
 
 function isSelectable(source: JobSourceChoice) {
-  return source.availability_status === "available" || source.availability_status === "requires_api_config_or_available";
+  return source.availability_status === "available";
 }
 
-function availabilityLabel(status: JobSourceChoice["availability_status"]) {
+function availabilityLabel(
+  status: JobSourceChoice["availability_status"],
+  t: ReturnType<typeof useTranslations<"Sources">>
+) {
   const labels: Record<JobSourceChoice["availability_status"], string> = {
-    available: "Available",
-    requires_configuration: "Needs API setup",
-    requires_api_config_or_available: "May need API setup",
-    restricted: "Restricted",
-    unavailable: "Unavailable"
+    available: t("available"),
+    requires_configuration: t("ownerSetup"),
+    requires_api_config_or_available: t("ownerSetup"),
+    restricted: t("restricted"),
+    unavailable: t("unavailable")
   };
   return labels[status];
 }

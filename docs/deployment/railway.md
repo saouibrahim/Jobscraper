@@ -96,6 +96,14 @@ JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET=whsec_...
 JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID=price_...
 JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID=price_...
 JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID=price_...
+
+FRANCE_TRAVAIL_CLIENT_ID=
+FRANCE_TRAVAIL_CLIENT_SECRET=
+USAJOBS_API_KEY=
+USAJOBS_USER_AGENT=
+ADZUNA_APP_ID=
+ADZUNA_APP_KEY=
+JOOBLE_API_KEY=
 ```
 
 For Supabase, use the pooled connection string and replace `postgresql://` with `postgresql+psycopg://`.
@@ -146,7 +154,18 @@ Set these on `jobscraper-scraper`:
 
 ```env
 ENVIRONMENT=production
+FRANCE_TRAVAIL_CLIENT_ID=
+FRANCE_TRAVAIL_CLIENT_SECRET=
+USAJOBS_API_KEY=
+USAJOBS_USER_AGENT=
+ADZUNA_APP_ID=
+ADZUNA_APP_KEY=
+JOOBLE_API_KEY=
 ```
+
+Use the same official-source credentials on the API and scraper services. The
+API uses them to enable source selection, while the scraper uses them for the
+actual request.
 
 The scraper service uses the pinned `scrapling[fetchers]` Python package. The API sends source URLs and selectors to `jobscraper-scraper`, the scraper uses Scrapling fetchers to extract job cards, and the API normalizes and deduplicates the returned listings.
 

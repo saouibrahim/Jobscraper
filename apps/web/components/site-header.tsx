@@ -2,19 +2,22 @@
 
 import { LogIn, Menu, Rocket, X } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 const navItems = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
-  { href: "/login", label: "Login" }
+  { href: "/pricing", label: "pricing" },
+  { href: "/about", label: "about" },
+  { href: "/contact", label: "contact" },
+  { href: "/login", label: "login" }
 ];
 
 export function SiteHeader() {
+  const t = useTranslations("SiteHeader");
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,39 +27,40 @@ export function SiteHeader() {
           <BrandMark />
           <span>
             <span className="block text-sm font-semibold">JobScraper</span>
-            <span className="block text-xs text-muted-foreground">Powerful job search automation</span>
+            <span className="block text-xs text-muted-foreground">{t("tagline")}</span>
           </span>
         </Link>
 
         <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href} className="transition hover:text-foreground">
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </nav>
 
         <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           <ThemeToggle className="w-10 px-0" />
           <Link
             href="/login"
             className="hidden h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted sm:inline-flex"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
-            Login
+            {t("login")}
           </Link>
           <Link
             href="/signup"
             className="hidden h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary-hover sm:inline-flex"
           >
             <Rocket className="h-4 w-4" aria-hidden="true" />
-            Start free
+            {t("startFree")}
           </Link>
           <button
             type="button"
             onClick={() => setIsOpen((current) => !current)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card md:hidden"
-            aria-label={isOpen ? "Close navigation" : "Open navigation"}
+            aria-label={isOpen ? t("closeNavigation") : t("openNavigation")}
             aria-expanded={isOpen}
           >
             {isOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
@@ -68,12 +72,12 @@ export function SiteHeader() {
           <div className="grid gap-2">
             {navItems.map((item) => (
               <Link key={item.href} href={item.href} onClick={() => setIsOpen(false)} className="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-muted">
-                {item.label}
+                {t(item.label)}
               </Link>
             ))}
             <Link href="/signup" onClick={() => setIsOpen(false)} className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">
               <Rocket className="h-4 w-4" aria-hidden="true" />
-              Start free
+              {t("startFree")}
             </Link>
           </div>
         </nav>

@@ -13,6 +13,7 @@ class SourceType(StrEnum):
     FRANCE_TRAVAIL = "france_travail"
     USAJOBS = "usajobs"
     ADZUNA = "adzuna"
+    JOOBLE = "jooble"
     LINKEDIN = "linkedin"
     INDEED = "indeed"
     JOBTEASER = "jobteaser"

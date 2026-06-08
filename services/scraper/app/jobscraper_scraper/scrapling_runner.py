@@ -1,8 +1,11 @@
 from collections.abc import Iterable
 from html import unescape
+import json
+import os
 import re
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
+from urllib.request import Request, urlopen
 
 from .fetchers import LayeredScraplingFetcher
 from .models import RawJobListing, ScrapeRequest, SourceConfig, SourceType
@@ -12,6 +15,10 @@ class ScraplingJobRunner:
     """Small synchronous runner used by previews and reusable from queue workers."""
 
     def scrape_preview(self, request: ScrapeRequest) -> list[RawJobListing]:
+        official_jobs = self._fetch_official_api_jobs(request.source, request.limit)
+        if official_jobs is not None:
+            return self._filter_jobs(official_jobs, request.source)[: request.limit]
+
         page = self._fetch(request.source)
         api_jobs = self._extract_public_api_jobs(page, request.source)
         if api_jobs is not None:
@@ -132,6 +139,202 @@ class ScraplingJobRunner:
         }
         return parsers[source.source_type](payload, source)
 
+    def _fetch_official_api_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing] | None:
+        if source.source_type == SourceType.FRANCE_TRAVAIL:
+            return self._france_travail_jobs(source, limit)
+        if source.source_type == SourceType.USAJOBS:
+            return self._usajobs_jobs(source, limit)
+        if source.source_type == SourceType.ADZUNA:
+            return self._adzuna_jobs(source, limit)
+        if source.source_type == SourceType.JOOBLE:
+            return self._jooble_jobs(source, limit)
+        return None
+
+    def _france_travail_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        client_id = _required_env("FRANCE_TRAVAIL_CLIENT_ID")
+        client_secret = _required_env("FRANCE_TRAVAIL_CLIENT_SECRET")
+        token_url = os.getenv(
+            "FRANCE_TRAVAIL_TOKEN_URL",
+            "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire",
+        )
+        scope = os.getenv(
+            "FRANCE_TRAVAIL_SCOPE",
+            "api_offresdemploiv2 o2dsoffre",
+        )
+        token_payload = urlencode(
+            {
+                "grant_type": "client_credentials",
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "scope": scope,
+            }
+        ).encode("utf-8")
+        token = _request_json(
+            token_url,
+            method="POST",
+            data=token_payload,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        ).get("access_token")
+        if not token:
+            raise RuntimeError("France Travail authentication did not return an access token.")
+
+        keywords = self._metadata_values(source, "keyword")
+        params = {
+            "motsCles": " ".join(keywords[:3]),
+            "range": "0-149",
+        }
+        endpoint = os.getenv(
+            "FRANCE_TRAVAIL_SEARCH_URL",
+            "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search",
+        )
+        payload = _request_json(
+            f"{endpoint}?{urlencode(params)}",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        )
+        items = payload.get("resultats", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("intitule"),
+                company=((item.get("entreprise") or {}).get("nom") or "Employer"),
+                location=((item.get("lieuTravail") or {}).get("libelle")),
+                description=item.get("description"),
+                apply_url=(
+                    (item.get("origineOffre") or {}).get("urlOrigine")
+                    or (item.get("contact") or {}).get("urlPostulation")
+                    or f"https://candidat.francetravail.fr/offres/recherche/detail/{item.get('id')}"
+                ),
+                raw=item,
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+
+    def _usajobs_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        api_key = _required_env("USAJOBS_API_KEY")
+        user_agent = _required_env("USAJOBS_USER_AGENT")
+        keywords = self._metadata_values(source, "keyword")
+        location = self._preferred_location(source)
+        params = {
+            "Keyword": " ".join(keywords[:3]),
+            "LocationName": location,
+            "ResultsPerPage": str(min(limit, 500)),
+        }
+        endpoint = os.getenv("USAJOBS_SEARCH_URL", "https://data.usajobs.gov/api/Search")
+        payload = _request_json(
+            f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
+            headers={
+                "Host": "data.usajobs.gov",
+                "User-Agent": user_agent,
+                "Authorization-Key": api_key,
+                "Accept": "application/json",
+            },
+        )
+        result = payload.get("SearchResult", {}) if isinstance(payload, dict) else {}
+        items = result.get("SearchResultItems", []) if isinstance(result, dict) else []
+        jobs = []
+        for item in items:
+            descriptor = item.get("MatchedObjectDescriptor", {}) if isinstance(item, dict) else {}
+            details = ((descriptor.get("UserArea") or {}).get("Details") or {})
+            jobs.append(
+                self._raw_api_job(
+                    source,
+                    title=descriptor.get("PositionTitle"),
+                    company=descriptor.get("OrganizationName"),
+                    location=descriptor.get("PositionLocationDisplay"),
+                    description=details.get("JobSummary") or details.get("MajorDuties"),
+                    apply_url=descriptor.get("PositionURI"),
+                    raw=item,
+                )
+            )
+        return jobs
+
+    def _adzuna_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        app_id = _required_env("ADZUNA_APP_ID")
+        app_key = _required_env("ADZUNA_APP_KEY")
+        country = next(iter(self._metadata_values(source, "country")), "")
+        country_code = ADZUNA_COUNTRY_CODES.get(_normalized_text(country))
+        if not country_code:
+            raise RuntimeError(f"Adzuna is not configured for the selected country: {country or 'unknown'}.")
+        keywords = self._metadata_values(source, "keyword")
+        params = {
+            "app_id": app_id,
+            "app_key": app_key,
+            "results_per_page": str(min(limit, 50)),
+            "what": " ".join(keywords[:3]),
+            "where": self._preferred_location(source),
+            "content-type": "application/json",
+        }
+        endpoint = f"https://api.adzuna.com/v1/api/jobs/{country_code}/search/1"
+        payload = _request_json(
+            f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
+            headers={"Accept": "application/json"},
+        )
+        items = payload.get("results", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("title"),
+                company=((item.get("company") or {}).get("display_name") or "Employer"),
+                location=((item.get("location") or {}).get("display_name")),
+                description=item.get("description"),
+                apply_url=item.get("redirect_url"),
+                raw=item,
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+
+    def _jooble_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        api_key = _required_env("JOOBLE_API_KEY")
+        payload = _request_json(
+            f"https://jooble.org/api/{api_key}",
+            method="POST",
+            data=json.dumps(
+                {
+                    "keywords": " ".join(self._metadata_values(source, "keyword")[:3]),
+                    "location": self._preferred_location(source),
+                    "page": 1,
+                    "ResultOnPage": min(limit, 50),
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        items = payload.get("jobs", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("title"),
+                company=item.get("company") or "Employer",
+                location=item.get("location"),
+                description=item.get("snippet"),
+                apply_url=item.get("link"),
+                raw=item,
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+
     def _greenhouse_jobs(self, payload: Any, source: SourceConfig) -> list[RawJobListing]:
         items = payload.get("jobs", []) if isinstance(payload, dict) else []
         return [
@@ -228,36 +431,124 @@ class ScraplingJobRunner:
         return value or None
 
     def _filter_jobs(self, jobs: list[RawJobListing], source: SourceConfig) -> list[RawJobListing]:
-        keywords = [
-            tag.split(":", 1)[1].strip().lower()
+        keywords = self._metadata_values(source, "keyword")
+        cities = self._metadata_values(source, "city")
+        regions = self._metadata_values(source, "region")
+        countries = self._metadata_values(source, "country")
+        remote_allowed = "remote-allowed" in {
+            str(tag).strip().lower()
             for tag in source.metadata.get("tags", [])
-            if isinstance(tag, str) and tag.lower().startswith("keyword:")
-        ]
-        locations = [
-            tag.split(":", 1)[1].strip().lower()
-            for tag in source.metadata.get("tags", [])
-            if isinstance(tag, str) and tag.lower().startswith(("city:", "region:", "country:"))
-        ]
-        if not keywords and not locations:
+        }
+        if not keywords and not cities and not regions and not countries:
             return jobs
 
         ranked = sorted(
             jobs,
-            key=lambda job: self._job_relevance(job, keywords, locations),
+            key=lambda job: self._job_relevance(
+                job,
+                keywords,
+                cities,
+                regions,
+                countries,
+                remote_allowed,
+            ),
             reverse=True,
         )
-        matching = [job for job in ranked if self._job_relevance(job, keywords, locations) > 0]
-        return matching or ranked
+        return [
+            job
+            for job in ranked
+            if self._job_relevance(
+                job,
+                keywords,
+                cities,
+                regions,
+                countries,
+                remote_allowed,
+            )
+            > 0
+        ]
 
-    def _job_relevance(self, job: RawJobListing, keywords: list[str], locations: list[str]) -> int:
-        text = " ".join(
-            part.lower()
-            for part in [job.title, job.description, job.location]
-            if part
+    def _job_relevance(
+        self,
+        job: RawJobListing,
+        keywords: list[str],
+        cities: list[str],
+        regions: list[str],
+        countries: list[str],
+        remote_allowed: bool,
+    ) -> int:
+        title = _normalized_text(job.title or "")
+        description = _normalized_text(job.description or "")
+        location = _normalized_text(job.location or "")
+        keyword_score = max(
+            (self._role_match_score(keyword, title, description) for keyword in keywords),
+            default=1,
         )
-        keyword_score = sum(3 for keyword in keywords if keyword in text)
-        location_score = sum(1 for location in locations if location in text)
+        if keywords and keyword_score <= 0:
+            return 0
+
+        remote_text = f"{location} {description}"
+        is_remote = any(marker in remote_text for marker in REMOTE_MARKERS)
+        location_score = self._location_score(
+            location,
+            cities,
+            regions,
+            countries,
+            remote_allowed and is_remote,
+        )
+        if (cities or regions or countries) and location_score <= 0:
+            return 0
         return keyword_score + location_score
+
+    def _role_match_score(self, keyword: str, title: str, description: str) -> int:
+        phrase = _normalized_text(keyword)
+        if not phrase:
+            return 0
+        if phrase in title:
+            return 20
+        phrase_tokens = _role_tokens(phrase)
+        title_tokens = set(_role_tokens(title))
+        if phrase_tokens:
+            overlap = sum(1 for token in phrase_tokens if token in title_tokens)
+            if overlap == len(phrase_tokens):
+                return 14
+            if len(phrase_tokens) >= 2 and overlap / len(phrase_tokens) >= 0.67:
+                return 10
+        return 0
+
+    def _location_score(
+        self,
+        location: str,
+        cities: list[str],
+        regions: list[str],
+        countries: list[str],
+        remote_match: bool,
+    ) -> int:
+        if remote_match:
+            return 6
+        if cities:
+            return 8 if any(_normalized_text(city) in location for city in cities) else 0
+        if regions:
+            return 5 if any(_normalized_text(region) in location for region in regions) else 0
+        if countries:
+            return 3 if any(_normalized_text(country) in location for country in countries) else 0
+        return 1
+
+    def _metadata_values(self, source: SourceConfig, prefix: str) -> list[str]:
+        marker = f"{prefix.lower()}:"
+        return [
+            tag.split(":", 1)[1].strip()
+            for tag in source.metadata.get("tags", [])
+            if isinstance(tag, str) and tag.lower().startswith(marker)
+        ]
+
+    def _preferred_location(self, source: SourceConfig) -> str:
+        parts = [
+            *self._metadata_values(source, "city")[:1],
+            *self._metadata_values(source, "region")[:1],
+            *self._metadata_values(source, "country")[:1],
+        ]
+        return ", ".join(dict.fromkeys(part for part in parts if part))
 
     def _looks_like_job_card(self, node: Any) -> bool:
         title = self._first_text(node, "h1", "h2", "h3", "a")
@@ -298,6 +589,40 @@ class ScraplingJobRunner:
 
 TAG_RE = re.compile(r"<[^>]+>")
 SPACE_RE = re.compile(r"\s+")
+WORD_RE = re.compile(r"[a-z0-9+#.]+")
+GENERIC_ROLE_TOKENS = {
+    "and",
+    "associate",
+    "intern",
+    "internship",
+    "junior",
+    "lead",
+    "mid",
+    "senior",
+}
+REMOTE_MARKERS = ("remote", "work from home", "home based", "distributed")
+ADZUNA_COUNTRY_CODES = {
+    "australia": "au",
+    "austria": "at",
+    "brazil": "br",
+    "canada": "ca",
+    "france": "fr",
+    "germany": "de",
+    "india": "in",
+    "italy": "it",
+    "netherlands": "nl",
+    "new zealand": "nz",
+    "poland": "pl",
+    "singapore": "sg",
+    "south africa": "za",
+    "spain": "es",
+    "switzerland": "ch",
+    "united kingdom": "gb",
+    "uk": "gb",
+    "united states": "us",
+    "usa": "us",
+    "us": "us",
+}
 
 
 def _clean_extracted_value(value: str) -> str | None:
@@ -305,3 +630,37 @@ def _clean_extracted_value(value: str) -> str | None:
     cleaned = TAG_RE.sub(" ", cleaned)
     cleaned = SPACE_RE.sub(" ", cleaned).strip()
     return cleaned or None
+
+
+def _normalized_text(value: str) -> str:
+    return " ".join(WORD_RE.findall(unescape(value).lower()))
+
+
+def _role_tokens(value: str) -> list[str]:
+    return [
+        token
+        for token in WORD_RE.findall(value.lower())
+        if len(token) >= 3 and token not in GENERIC_ROLE_TOKENS
+    ]
+
+
+def _required_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is required for this official job source.")
+    return value
+
+
+def _request_json(
+    url: str,
+    *,
+    method: str = "GET",
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    request = Request(url, data=data, headers=headers or {}, method=method)
+    with urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Official API returned an unexpected response for {url}.")
+    return payload

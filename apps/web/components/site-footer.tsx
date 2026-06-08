@@ -1,24 +1,24 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 import { BrandMark } from "@/components/brand-mark";
 import { CookieSettingsButton } from "@/components/cookie-settings-button";
 
-const productLinks = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" }
-];
-
-const legalLinks = [
-  { href: "/legal-notice", label: "Legal notice" },
-  { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
-  { href: "/cookies", label: "Cookies" },
-  { href: "/refund-policy", label: "Refunds" }
-];
-
-export function SiteFooter() {
+export async function SiteFooter() {
+  const t = await getTranslations("Footer");
   const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.ai";
+  const productLinks = [
+    { href: "/pricing", label: t("pricing") },
+    { href: "/about", label: t("about") },
+    { href: "/contact", label: t("contact") }
+  ];
+  const legalLinks = [
+    { href: "/legal-notice", label: t("legalNotice") },
+    { href: "/privacy", label: t("privacy") },
+    { href: "/terms", label: t("terms") },
+    { href: "/cookies", label: t("cookies") },
+    { href: "/refund-policy", label: t("refunds") }
+  ];
 
   return (
     <footer className="border-t border-border bg-background">
@@ -29,7 +29,7 @@ export function SiteFooter() {
             <span>JobScraper</span>
           </div>
           <p className="mt-3 max-w-md leading-6 text-muted-foreground">
-            Find, organize, and act on job opportunities automatically, with intelligent matching helping you prioritize the best ones.
+            {t("description")}
           </p>
           <a className="mt-3 inline-block font-semibold text-primary" href={`mailto:${supportEmail}`}>
             {supportEmail}
@@ -37,7 +37,7 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <p className="font-semibold text-foreground">Product</p>
+          <p className="font-semibold text-foreground">{t("product")}</p>
           <div className="mt-3 grid gap-2 text-muted-foreground">
             {productLinks.map((item) => (
               <Link key={item.href} href={item.href} className="hover:text-foreground">
@@ -49,7 +49,7 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <p className="font-semibold text-foreground">Legal</p>
+          <p className="font-semibold text-foreground">{t("legal")}</p>
           <div className="mt-3 grid gap-2 text-muted-foreground">
             {legalLinks.map((item) => (
               <Link key={item.href} href={item.href} className="hover:text-foreground">

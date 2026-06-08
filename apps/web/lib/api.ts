@@ -146,6 +146,7 @@ export type ApiPreferences = {
   target_titles: string[];
   target_locations: string[];
   skills: string[];
+  remote_preference?: string;
 };
 
 export const emptyDashboardData: DashboardData = {
@@ -230,6 +231,9 @@ export function composeDashboardData(
 ): DashboardData {
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
   const jobsById = new Map(jobs.map((job) => [job.id, job]));
+  const relevantJobs = preferences
+    ? jobs.filter((job) => isRelevantToPreferences(job, preferences))
+    : jobs;
   const stageByJobId = new Map<string, ApplicationStage>();
   const selectedResume = selectResumeForMatching(resumes);
   const applications = kanban.columns.flatMap((column) =>
@@ -262,7 +266,7 @@ export function composeDashboardData(
       listingCount: source.total_jobs_discovered,
       successRate: source.is_active ? 96 : 0
     })),
-    listings: jobs.map((job) => ({
+    listings: relevantJobs.map((job) => ({
       id: job.id,
       title: job.title,
       company: job.company,
@@ -297,6 +301,50 @@ export function composeDashboardData(
       trend: buildTrend(analytics)
     }
   };
+}
+
+function isRelevantToPreferences(job: ApiJob, preferences: ApiPreferences): boolean {
+  if (!preferences.target_titles.length) {
+    return true;
+  }
+
+  const title = normalizeText(job.title);
+  const searchable = normalizeText(`${job.title} ${job.description} ${job.tags.join(" ")}`);
+  const titleMatches = preferences.target_titles.some((target) => {
+    const normalizedTarget = normalizeText(target);
+    if (normalizedTarget && title.includes(normalizedTarget)) {
+      return true;
+    }
+    const targetTokens = roleTokens(normalizedTarget);
+    const titleTokens = new Set(roleTokens(title));
+    return targetTokens.length > 0 && targetTokens.every((token) => titleTokens.has(token));
+  });
+  const skillHits = preferences.skills.filter((skill) => containsPhrase(searchable, keywordSet(searchable), skill));
+  const skillInTitle = preferences.skills.some((skill) => containsPhrase(title, keywordSet(title), skill));
+  if (!titleMatches && !(skillInTitle && skillHits.length >= 2)) {
+    return false;
+  }
+
+  if (!preferences.target_locations.length) {
+    return true;
+  }
+  if (job.remote && preferences.remote_preference?.includes("remote")) {
+    return true;
+  }
+  const jobLocation = normalizeText(job.location);
+  return preferences.target_locations.some((targetLocation) => {
+    const parts = targetLocation
+      .split(",")
+      .map((part) => normalizeText(part))
+      .filter(Boolean);
+    const mostSpecificPart = parts[0];
+    return Boolean(mostSpecificPart && jobLocation.includes(mostSpecificPart));
+  });
+}
+
+function roleTokens(value: string): string[] {
+  const generic = new Set(["and", "associate", "intern", "internship", "junior", "lead", "mid", "senior"]);
+  return value.split(" ").filter((token) => token.length >= 3 && !generic.has(token));
 }
 
 function selectResumeForMatching(resumes: ApiResume[]): ApiResume | null {
