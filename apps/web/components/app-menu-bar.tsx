@@ -15,6 +15,7 @@ import {
   X
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
@@ -107,30 +108,39 @@ export function AppMenuBar() {
           </button>
         </div>
       </div>
-      {isMobileMenuOpen ? (
-        <nav className="border-t border-white/10 bg-navy p-3 md:hidden" aria-label="Mobile application menu">
-          <div className="grid grid-cols-2 gap-2">
-            {[...navItems, { href: "/app/profile", label: "profile", icon: UserRound }, { href: "/app/settings", label: "settings", icon: Settings }].map((item) => {
-              const Icon = item.icon;
-              const active = isActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  data-tour={tourId(item.href)}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
-                    active ? "bg-primary text-primary-foreground" : "border border-white/15 bg-white/5 text-white"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {t(item.label)}
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {isMobileMenuOpen ? (
+          <m.nav
+            className="overflow-hidden border-t border-white/10 bg-navy p-3 md:hidden"
+            aria-label="Mobile application menu"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.24 }}
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {[...navItems, { href: "/app/profile", label: "profile", icon: UserRound }, { href: "/app/settings", label: "settings", icon: Settings }].map((item) => {
+                const Icon = item.icon;
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    data-tour={tourId(item.href)}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
+                      active ? "bg-primary text-primary-foreground" : "border border-white/15 bg-white/5 text-white"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {t(item.label)}
+                  </Link>
+                );
+              })}
+            </div>
+          </m.nav>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

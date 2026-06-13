@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
+import { m } from "motion/react";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
+import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
 import { createApplication, createBookmark, createScrapeRunsBatch, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
 import type { ApplicationStage, JobListing, JobListingStage, JobSource } from "@/lib/api";
@@ -345,14 +347,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       {jobSearchProgress && isActiveRunStatus(jobSearchProgress.status) ? <JobSearchLoader progress={jobSearchProgress} /> : null}
       {isScraping ? <ScrapeLoader progress={scrapeProgress} sources={activeSources.map((source) => source.name)} /> : null}
 
-      {openedListing ? (
-        <div
-          className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="application-check-title"
-        >
-          <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft sm:p-6">
+      <MotionDialog
+        open={Boolean(openedListing)}
+        labelledBy="application-check-title"
+        panelClassName="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft sm:p-6"
+        backdropClassName="z-[70]"
+      >
+        {openedListing ? (
+          <>
             <div className="flex items-start justify-between gap-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -389,13 +391,15 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 Not yet
               </button>
             </div>
-          </section>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </MotionDialog>
 
-      {detailsListing ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <section className="max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-soft">
+      <MotionDialog
+        open={Boolean(detailsListing)}
+        panelClassName="max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-soft"
+      >
+        {detailsListing ? (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold">{detailsListing.title}</p>
@@ -405,7 +409,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   <p className="text-xs text-muted-foreground">CV compatibility</p>
                   <p className="mt-1 text-2xl font-semibold text-primary">{detailsListing.matchScore}%</p>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${detailsListing.matchScore}%` }} />
+                    <MotionProgress className="h-full rounded-full bg-primary" value={detailsListing.matchScore} />
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-3">
@@ -464,15 +468,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
               <X className="mx-auto h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          </section>
-        </div>
-      ) : null}
+        ) : null}
+      </MotionDialog>
 
       {status ? <p className="border-b border-border p-4 text-sm text-muted-foreground">{status}</p> : null}
 
       <div className="divide-y divide-border lg:hidden">
         {filteredListings.map((listing) => (
-          <article key={listing.id} className="p-4">
+          <m.article key={listing.id} layout className="p-4">
             <div className="flex items-start gap-3">
               <button
                 type="button"
@@ -557,7 +560,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          </article>
+          </m.article>
         ))}
         {filteredListings.length === 0 ? (
           <p className="p-5 text-sm text-muted-foreground">No listings match this filter yet.</p>
@@ -600,7 +603,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
           </thead>
           <tbody className="divide-y divide-border">
             {filteredListings.map((listing) => (
-              <tr key={listing.id} className="transition hover:bg-muted/30">
+              <m.tr key={listing.id} layout className="transition hover:bg-muted/30">
                 <td className="px-5 py-4">
                   <div className="flex items-start gap-3">
                     <button
@@ -647,7 +650,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-2">
                     <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${listing.matchScore}%` }} />
+                      <MotionProgress className="h-full rounded-full bg-primary" value={listing.matchScore} />
                     </div>
                     <span className="text-xs font-semibold">{listing.matchScore}%</span>
                   </div>
@@ -678,7 +681,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                     </button>
                   </div>
                 </td>
-              </tr>
+              </m.tr>
             ))}
           </tbody>
         </table>
@@ -705,7 +708,7 @@ function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources
             Running {progress.total} source(s) in parallel and filling your listing inbox.
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
+            <MotionProgress className="h-full rounded-full bg-primary" value={percent} />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {sources.slice(0, 6).map((source) => (

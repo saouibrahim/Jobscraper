@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 
 import { AppFeedbackProvider } from "@/components/app-feedback";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { MotionProvider } from "@/components/motion-provider";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 
 const appHomeUrl = "/app";
@@ -11,7 +12,9 @@ const appHomeUrl = "/app";
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
-      <ConfiguredProviders>{children}</ConfiguredProviders>
+      <MotionProvider>
+        <ConfiguredProviders>{children}</ConfiguredProviders>
+      </MotionProvider>
     </ThemeProvider>
   );
 }

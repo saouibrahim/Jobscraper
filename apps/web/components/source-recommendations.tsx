@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Check, CheckCircle2, CircleAlert, Crown, ExternalLink, Globe2, LoaderCircle, MapPin, Search, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
+import { m } from "motion/react";
 
 import { useAppFeedback } from "@/components/app-feedback";
 import { trackAnalyticsEvent } from "@/components/google-analytics";
+import { MotionDialog } from "@/components/motion-primitives";
 import {
   discoverJobSources,
   getPreferences,
@@ -307,8 +309,12 @@ export function SourceRecommendations({
                 const isSelected = selected.includes(source.id);
                 const disabled = !isSelectable(source);
                 return (
-                  <article
+                  <m.article
                     key={source.id}
+                    layout
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    whileHover={disabled ? undefined : { y: -3 }}
                     className={`min-h-36 rounded-lg border p-4 text-left transition active:scale-[0.98] ${
                       isSelected ? "border-primary bg-primary/10" : "border-border bg-background/70 hover:border-primary/50"
                     } ${disabled ? "opacity-60" : ""}`}
@@ -337,7 +343,7 @@ export function SourceRecommendations({
                       {t("openPublicSource")}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                  </article>
+                  </m.article>
                 );
               })
             ) : (
@@ -355,9 +361,11 @@ export function SourceRecommendations({
         </p>
       ) : null}
     </section>
-    {sourceDialog ? (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="source-plan-title">
-        <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+    <MotionDialog
+      open={Boolean(sourceDialog)}
+      labelledBy="source-plan-title"
+      panelClassName="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft"
+    >
           <div className="flex items-start justify-between gap-4">
           <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${sourceDialog === "full" ? "bg-danger/10 text-danger" : "bg-accent/10 text-accent"}`}>
               {sourceDialog === "full" ? <CircleAlert className="h-5 w-5" aria-hidden="true" /> : <Crown className="h-5 w-5" aria-hidden="true" />}
@@ -413,12 +421,12 @@ export function SourceRecommendations({
               </>
             )}
           </div>
-        </section>
-      </div>
-    ) : null}
-    {sourcesSaved ? (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sources-saved-title">
-        <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+    </MotionDialog>
+    <MotionDialog
+      open={sourcesSaved}
+      labelledBy="sources-saved-title"
+      panelClassName="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft"
+    >
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
@@ -442,9 +450,7 @@ export function SourceRecommendations({
               {t("goToListings")}
             </button>
           </div>
-        </section>
-      </div>
-    ) : null}
+    </MotionDialog>
     </>
   );
 }

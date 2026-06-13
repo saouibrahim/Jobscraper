@@ -27,7 +27,7 @@ export function LanguageSwitcher({ dark = false }: { dark?: boolean }) {
 
   return (
     <label
-      className={`relative inline-flex h-10 items-center rounded-lg border ${
+      className={`relative inline-flex h-10 shrink-0 items-center rounded-lg border max-sm:w-10 ${
         dark ? "border-white/15 bg-white/5 text-white" : "border-border bg-card text-foreground"
       }`}
       title={t("label")}
@@ -38,7 +38,7 @@ export function LanguageSwitcher({ dark = false }: { dark?: boolean }) {
         value={locale}
         onChange={(event) => changeLocale(event.target.value)}
         disabled={isChanging}
-        className="h-full appearance-none bg-transparent ps-8 pe-6 text-xs font-semibold outline-none disabled:opacity-60"
+        className="h-full appearance-none bg-transparent ps-8 pe-6 text-xs font-semibold outline-none disabled:opacity-60 max-sm:w-10 max-sm:px-0 max-sm:text-transparent"
         aria-label={t("label")}
       >
         {locales.map((item) => (

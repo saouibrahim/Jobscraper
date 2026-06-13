@@ -12,9 +12,11 @@ import {
   Trash2,
   TriangleAlert
 } from "lucide-react";
+import { m } from "motion/react";
 
 import type { JobSource, SourceStatus } from "@/lib/api";
 import { useAppFeedback } from "@/components/app-feedback";
+import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
 import { deleteSource } from "@/lib/client-api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -122,7 +124,13 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
           const StatusIcon = meta.icon;
           const SourceIcon = sourceIcons[source.sourceType];
           return (
-            <article key={source.id} className="grid gap-4 p-5 md:grid-cols-[minmax(0,1.2fr)_120px_120px_92px_auto] md:items-center">
+            <m.article
+              key={source.id}
+              layout
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="grid gap-4 p-5 md:grid-cols-[minmax(0,1.2fr)_120px_120px_92px_auto] md:items-center"
+            >
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <SourceIcon className="h-5 w-5" aria-hidden="true" />
@@ -146,7 +154,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
                   <p className="text-xs font-semibold">{source.successRate}%</p>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${source.successRate}%` }} />
+                  <MotionProgress className="h-full rounded-full bg-primary" value={source.successRate} />
                 </div>
               </div>
 
@@ -163,7 +171,7 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Delete
               </button>
-            </article>
+            </m.article>
           );
         })}
         {!sources.length ? (
@@ -171,11 +179,15 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
         ) : null}
       </div>
 
-      {sourceToDelete ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-source-title">
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
+      <MotionDialog
+        open={Boolean(sourceToDelete)}
+        labelledBy="delete-source-title"
+        panelClassName="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft"
+      >
+        {sourceToDelete ? (
+          <>
             <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
                 <Trash2 className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -204,9 +216,9 @@ export function SourceManagement({ sources, onComplete }: SourceManagementProps)
                 {isDeleting ? "Deleting..." : "Delete source"}
               </button>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </MotionDialog>
     </section>
   );
 }

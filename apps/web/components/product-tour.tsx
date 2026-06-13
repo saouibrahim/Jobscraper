@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, Compass, X } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -148,8 +149,14 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      <AnimatePresence>
       {isOpen ? (
-        <div className="fixed inset-0 z-[100]">
+        <m.div
+          className="fixed inset-0 z-[100]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
           {highlight ? (
             <div
               className="pointer-events-none fixed rounded-lg border-2 border-primary bg-transparent shadow-[0_0_0_9999px_rgba(3,7,18,0.72)] transition-all duration-200"
@@ -158,11 +165,15 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
           ) : (
             <div className="pointer-events-none fixed inset-0 bg-navy/75" />
           )}
-          <section
+          <m.section
+            key={step.target}
             className="fixed inset-x-4 bottom-4 z-[110] mx-auto w-auto max-w-lg rounded-lg border border-border bg-card p-5 text-card-foreground shadow-soft sm:bottom-7 sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-tour-title"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24 }}
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -210,9 +221,10 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                 </button>
               )}
             </div>
-          </section>
-        </div>
+          </m.section>
+        </m.div>
       ) : null}
+      </AnimatePresence>
     </>
   );
 }

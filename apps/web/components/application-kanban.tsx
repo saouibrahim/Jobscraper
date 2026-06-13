@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CircleDot, Clock3, Handshake, SendHorizontal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { m } from "motion/react";
 
 import { updateApplication } from "@/lib/client-api";
 import type { ApplicationCard, ApplicationStage } from "@/lib/api";
@@ -78,7 +79,11 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
           const stageApplications = cards.filter((application) => application.stage === stage.id);
 
           return (
-            <div key={stage.id} className="min-h-[260px] rounded-lg border border-border bg-card/90 p-3 shadow-soft">
+            <m.div
+              key={stage.id}
+              layout
+              className="min-h-[260px] rounded-lg border border-border bg-card/90 p-3 shadow-soft"
+            >
               <div className="flex items-center justify-between gap-2 px-1 pb-3">
                 <div className="flex items-center gap-2">
                   <StageIcon className={`h-4 w-4 ${stage.accent}`} aria-hidden="true" />
@@ -91,7 +96,15 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
 
               <div className="space-y-3">
                 {stageApplications.map((application) => (
-                  <article key={application.id} className="rounded-lg border border-border bg-background/70 p-3">
+                  <m.article
+                    key={application.id}
+                    layout
+                    layoutId={`application-${application.id}`}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    whileHover={{ y: -2 }}
+                    className="rounded-lg border border-border bg-background/70 p-3"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h4 className="text-sm font-semibold leading-5">{application.role}</h4>
@@ -125,10 +138,10 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
-                  </article>
+                  </m.article>
                 ))}
               </div>
-            </div>
+            </m.div>
           );
         })}
       </div>

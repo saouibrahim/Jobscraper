@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export type FeedbackKind = "success" | "error" | "info";
@@ -49,7 +50,9 @@ export function AppFeedbackProvider({ children }: { children: React.ReactNode })
   return (
     <FeedbackContext.Provider value={value}>
       {children}
-      {feedback ? <FeedbackToast feedback={feedback} onDismiss={dismiss} /> : null}
+      <AnimatePresence>
+        {feedback ? <FeedbackToast feedback={feedback} onDismiss={dismiss} /> : null}
+      </AnimatePresence>
     </FeedbackContext.Provider>
   );
 }
@@ -89,11 +92,15 @@ function FeedbackToast({
         : "bg-primary/10 text-primary";
 
   return (
-    <div
+    <m.div
       key={feedback.id}
       className={`fixed right-4 top-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-lg border p-4 shadow-soft sm:right-6 sm:top-6 ${classes}`}
       role={feedback.kind === "error" ? "alert" : "status"}
       aria-live={feedback.kind === "error" ? "assertive" : "polite"}
+      initial={{ opacity: 0, x: 24, scale: 0.98 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 16, scale: 0.98 }}
+      transition={{ duration: 0.24 }}
     >
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconClasses}`}>
         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -110,6 +117,6 @@ function FeedbackToast({
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
-    </div>
+    </m.div>
   );
 }

@@ -12,6 +12,9 @@ import {
   Search,
   Sparkles
 } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+
+import { MotionCard, MotionReveal } from "@/components/motion-primitives";
 
 type JobType = "Product Engineer" | "Data Analyst" | "Marketing Manager" | "UX Designer";
 type Country = "France" | "United States" | "United Kingdom" | "Germany";
@@ -77,7 +80,7 @@ export function LandingDemo() {
   return (
     <section id="demo" className="border-y border-border bg-card">
       <div className="mx-auto grid min-w-0 max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
-        <div className="flex min-w-0 flex-col justify-center">
+        <MotionReveal className="flex min-w-0 flex-col justify-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Live job discovery</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">
             Open real opportunities, not placeholder links.
@@ -128,9 +131,10 @@ export function LandingDemo() {
           <p className="mt-4 text-xs leading-5 text-muted-foreground">
             Availability changes when employers publish or close roles. JobScraper refreshes these public sources instead of keeping expired job URLs.
           </p>
-        </div>
+        </MotionReveal>
 
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background shadow-panel">
+        <MotionReveal className="min-w-0" delay={0.08}>
+        <div className="overflow-hidden rounded-lg border border-border bg-background shadow-panel">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold">Live public listings</p>
@@ -144,24 +148,42 @@ export function LandingDemo() {
             </div>
           </div>
 
+          <AnimatePresence mode="wait" initial={false}>
           {isLoading ? (
-            <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-center">
+            <m.div
+              key="loading"
+              className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               <LoaderCircle className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold">Checking live job feeds</p>
                 <p className="mt-1 text-xs text-muted-foreground">Looking for current {jobType.toLowerCase()} roles.</p>
               </div>
-            </div>
+            </m.div>
           ) : error ? (
-            <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-center">
+            <m.div
+              key="error"
+              className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-center"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
               <AlertCircle className="h-7 w-7 text-danger" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold">The live preview could not reach its sources</p>
                 <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">{error} Please try again shortly.</p>
               </div>
-            </div>
+            </m.div>
           ) : result?.jobs.length ? (
-            <>
+            <m.div
+              key={`${jobType}-${country}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+            >
               {!result.exactMatch ? (
                 <div className="border-b border-border bg-accent/5 px-4 py-3 text-xs text-muted-foreground">
                   No exact {country} match was available in the responding feeds, so these are the closest live roles.
@@ -169,7 +191,7 @@ export function LandingDemo() {
               ) : null}
               <div className="grid gap-3 p-4">
                 {result.jobs.map((job) => (
-                  <article key={job.id} className="rounded-lg border border-border bg-card p-4">
+                  <MotionCard key={job.id} className="rounded-lg border border-border bg-card p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -213,16 +235,24 @@ export function LandingDemo() {
                         {job.salary}
                       </span>
                     </div>
-                  </article>
+                  </MotionCard>
                 ))}
               </div>
-            </>
+            </m.div>
           ) : (
-            <div className="flex min-h-72 items-center justify-center p-8 text-center text-sm text-muted-foreground">
+            <m.div
+              key="empty"
+              className="flex min-h-72 items-center justify-center p-8 text-center text-sm text-muted-foreground"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               No live listings were returned by the responding feeds. Try another filter.
-            </div>
+            </m.div>
           )}
+          </AnimatePresence>
         </div>
+        </MotionReveal>
       </div>
     </section>
   );

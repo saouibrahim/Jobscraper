@@ -15,6 +15,12 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 import { LandingDemo } from "@/components/landing-demo";
+import {
+  MotionCard,
+  MotionReveal,
+  MotionStagger,
+  MotionStaggerItem
+} from "@/components/motion-primitives";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
@@ -118,8 +124,8 @@ export default async function Home() {
           </div>
         </div>
 
-        <div className="relative mx-auto flex min-h-[82svh] max-w-7xl flex-col justify-center px-4 pb-16 pt-20 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
+        <div className="relative mx-auto flex min-h-[82svh] min-w-0 max-w-7xl flex-col justify-center px-4 pb-16 pt-20 sm:px-6 lg:px-8">
+          <MotionReveal className="w-full min-w-0 max-w-3xl" distance={12} visibleInitially>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{t("eyebrow")}</p>
             <h1 className="mt-4 text-5xl font-semibold tracking-normal text-white sm:text-6xl lg:text-7xl">
               JobScraper
@@ -142,16 +148,18 @@ export default async function Home() {
                 {t("tryDemo")}
               </Link>
             </div>
-          </div>
+          </MotionReveal>
 
-          <div className="mt-12 grid max-w-2xl gap-3 sm:grid-cols-3">
+          <MotionStagger className="mt-12 grid max-w-2xl gap-3 sm:grid-cols-3">
             {metrics.map((metric) => (
-              <div key={metric.label} className="border-l-2 border-accent bg-white/5 px-4 py-3 backdrop-blur">
-                <p className="text-2xl font-semibold">{metric.value}</p>
-                <p className="mt-1 text-xs text-white/65">{metric.label}</p>
-              </div>
+              <MotionStaggerItem key={metric.label}>
+                <div className="border-l-2 border-accent bg-white/5 px-4 py-3 backdrop-blur">
+                  <p className="text-2xl font-semibold">{metric.value}</p>
+                  <p className="mt-1 text-xs text-white/65">{metric.label}</p>
+                </div>
+              </MotionStaggerItem>
             ))}
-          </div>
+          </MotionStagger>
         </div>
       </section>
 
@@ -159,44 +167,48 @@ export default async function Home() {
 
       <section className="bg-background">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
+          <MotionReveal className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{t("progressEyebrow")}</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">{t("progressTitle")}</h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
               {t("progressBody")}
             </p>
-          </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          </MotionReveal>
+          <MotionStagger className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {capabilities.map((item) => {
               const Icon = item.icon;
               return (
-                <article key={item.title} className="rounded-lg border border-border bg-card p-5 shadow-soft">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-4 text-base font-semibold">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p>
-                </article>
+                <MotionStaggerItem key={item.title}>
+                  <MotionCard className="h-full rounded-lg border border-border bg-card p-5 shadow-soft">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-4 text-base font-semibold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p>
+                  </MotionCard>
+                </MotionStaggerItem>
               );
             })}
-          </div>
+          </MotionStagger>
         </div>
       </section>
 
       <section className="border-t border-border bg-card">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
-          <div>
+          <MotionReveal>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("workflow.eyebrow")}</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-normal">{t("workflow.title")}</h2>
-          </div>
-          <div className="grid gap-3">
+          </MotionReveal>
+          <MotionStagger className="grid gap-3">
             {workflow.map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm font-medium">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                {item}
-              </div>
+              <MotionStaggerItem key={item}>
+                <div className="flex items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm font-medium">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  {item}
+                </div>
+              </MotionStaggerItem>
             ))}
-          </div>
+          </MotionStagger>
         </div>
       </section>
 

@@ -11,6 +11,13 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import {
+  MotionCard,
+  MotionProgress,
+  MotionReveal,
+  MotionStagger,
+  MotionStaggerItem
+} from "@/components/motion-primitives";
 import type { ApplicationStage, DashboardData, JobListing } from "@/lib/api";
 
 type AnalyticsInsightsProps = {
@@ -22,22 +29,26 @@ export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Jobs found" value={insight.totalListings.toString()} body="Listings currently in your inbox." icon={BriefcaseBusiness} />
-        <MetricCard label="Strong CV fits" value={insight.highFitCount.toString()} body={`${insight.averageFit}% average CV fit.`} icon={Sparkles} />
-        <MetricCard label="Applied" value={insight.appliedCount.toString()} body={`${insight.applyRate}% of found jobs moved to applied.`} icon={Send} />
-        <MetricCard label="Interviews/offers" value={insight.responseCount.toString()} body="Responses worth preparing for." icon={CheckCircle2} />
-      </section>
+      <MotionStagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MotionStaggerItem><MetricCard label="Jobs found" value={insight.totalListings.toString()} body="Listings currently in your inbox." icon={BriefcaseBusiness} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label="Strong CV fits" value={insight.highFitCount.toString()} body={`${insight.averageFit}% average CV fit.`} icon={Sparkles} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label="Applied" value={insight.appliedCount.toString()} body={`${insight.applyRate}% of found jobs moved to applied.`} icon={Send} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label="Interviews/offers" value={insight.responseCount.toString()} body="Responses worth preparing for." icon={CheckCircle2} /></MotionStaggerItem>
+      </MotionStagger>
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        {!data.setup.hasCompletedScrape ? <NextActionCard data={data} /> : null}
-        <ChecklistCard data={data} />
-      </section>
+      <MotionReveal>
+        <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          {!data.setup.hasCompletedScrape ? <NextActionCard data={data} /> : null}
+          <ChecklistCard data={data} />
+        </section>
+      </MotionReveal>
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <TopJobsCard listings={insight.topJobs} />
-        <PipelineCard insight={insight} />
-      </section>
+      <MotionReveal delay={0.05}>
+        <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <TopJobsCard listings={insight.topJobs} />
+          <PipelineCard insight={insight} />
+        </section>
+      </MotionReveal>
     </div>
   );
 }
@@ -54,7 +65,7 @@ function MetricCard({
   icon: LucideIcon;
 }) {
   return (
-    <article className="rounded-lg border border-border bg-card p-4 shadow-soft">
+    <MotionCard className="h-full rounded-lg border border-border bg-card p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
@@ -65,7 +76,7 @@ function MetricCard({
         </span>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">{body}</p>
-    </article>
+    </MotionCard>
   );
 }
 
@@ -218,7 +229,10 @@ function PipelineCard({ insight }: { insight: ClientInsight }) {
               <span className="text-muted-foreground">{row.count}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max((row.count / max) * 100, row.count ? 8 : 0)}%` }} />
+              <MotionProgress
+                className="h-full rounded-full bg-primary"
+                value={Math.max((row.count / max) * 100, row.count ? 8 : 0)}
+              />
             </div>
           </div>
         ))}

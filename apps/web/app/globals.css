@@ -46,12 +46,16 @@
 
 html {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   scroll-behavior: smooth;
 }
 
 body {
   min-height: 100%;
+  max-width: 100%;
   margin: 0;
+  overflow-x: clip;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   font-family:
@@ -453,7 +457,7 @@ input {
 
 @media (max-width: 900px) {
   .hero-crawler-scene {
-    opacity: 0.45;
+    opacity: 0.34;
   }
 
   .hero-crawler-scene::after {
@@ -461,12 +465,43 @@ input {
   }
 
   .crawler-suitcase {
-    right: -5rem;
-    top: 38%;
+    right: -10rem;
+    top: 57%;
+    transform: scale(0.8) rotate(-2deg);
+    transform-origin: center;
+  }
+
+  .crawler-spider {
+    right: 2rem;
+    top: 56%;
   }
 
   .crawler-job-card,
   .crawler-signal {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .crawler-spider,
+  .crawler-leg,
+  .crawler-thread,
+  .crawler-radar,
+  .crawler-job-card,
+  .crawler-signal {
+    animation: none !important;
   }
 }
