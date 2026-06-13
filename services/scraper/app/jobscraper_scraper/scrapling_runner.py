@@ -3,6 +3,7 @@ from html import unescape
 import json
 import os
 import re
+import unicodedata
 from typing import Any
 from urllib.parse import urlencode, urljoin
 from urllib.request import Request, urlopen
@@ -512,7 +513,7 @@ class ScraplingJobRunner:
             overlap = sum(1 for token in phrase_tokens if token in title_tokens)
             if overlap == len(phrase_tokens):
                 return 14
-            if len(phrase_tokens) >= 2 and overlap / len(phrase_tokens) >= 0.67:
+            if len(phrase_tokens) >= 2 and overlap / len(phrase_tokens) >= 0.66:
                 return 10
         return 0
 
@@ -527,11 +528,11 @@ class ScraplingJobRunner:
         if remote_match:
             return 6
         if cities:
-            return 8 if any(_normalized_text(city) in location for city in cities) else 0
+            return 8 if any(_location_matches(location, city) for city in cities) else 0
         if regions:
-            return 5 if any(_normalized_text(region) in location for region in regions) else 0
+            return 5 if any(_location_matches(location, region) for region in regions) else 0
         if countries:
-            return 3 if any(_normalized_text(country) in location for country in countries) else 0
+            return 3 if any(_location_matches(location, country) for country in countries) else 0
         return 1
 
     def _metadata_values(self, source: SourceConfig, prefix: str) -> list[str]:
@@ -589,7 +590,7 @@ class ScraplingJobRunner:
 
 TAG_RE = re.compile(r"<[^>]+>")
 SPACE_RE = re.compile(r"\s+")
-WORD_RE = re.compile(r"[a-z0-9+#.]+")
+WORD_RE = re.compile(r"[\w+#.]+", flags=re.UNICODE)
 GENERIC_ROLE_TOKENS = {
     "and",
     "associate",
@@ -600,7 +601,52 @@ GENERIC_ROLE_TOKENS = {
     "mid",
     "senior",
 }
-REMOTE_MARKERS = ("remote", "work from home", "home based", "distributed")
+REMOTE_MARKERS = (
+    "remote",
+    "work from home",
+    "home based",
+    "distributed",
+    "teletravail",
+    "a distance",
+    "remoto",
+    "homeoffice",
+    "fernarbeit",
+    "عن بعد",
+    "दूरस्थ",
+)
+ROLE_TOKEN_ALIASES = {
+    "cybersecurity": "security",
+    "cyber": "security",
+    "infosec": "security",
+    "securite": "security",
+    "sicherheit": "security",
+    "امن": "security",
+    "backend": "backend",
+    "back": "backend",
+    "server": "backend",
+    "pentester": "penetration",
+    "pentesting": "penetration",
+    "offensive": "penetration",
+    "ml": "machine",
+    "ai": "machine",
+    "ingenieur": "engineer",
+    "ingeniero": "engineer",
+    "entwickler": "developer",
+    "developpeur": "developer",
+    "analyste": "analyst",
+    "analista": "analyst",
+}
+LOCATION_ALIASES = {
+    "munich": ("munich", "munchen", "muenchen"),
+    "bangalore": ("bangalore", "bengaluru"),
+    "bengaluru": ("bangalore", "bengaluru"),
+    "new york city": ("new york city", "new york"),
+    "delhi ncr": ("delhi ncr", "new delhi", "gurugram", "gurgaon", "noida"),
+    "united states": ("united states", "usa", "u s"),
+    "usa": ("united states", "usa", "u s"),
+    "united arab emirates": ("united arab emirates", "uae"),
+    "uae": ("united arab emirates", "uae"),
+}
 ADZUNA_COUNTRY_CODES = {
     "australia": "au",
     "austria": "at",
@@ -633,15 +679,24 @@ def _clean_extracted_value(value: str) -> str | None:
 
 
 def _normalized_text(value: str) -> str:
-    return " ".join(WORD_RE.findall(unescape(value).lower()))
+    decomposed = unicodedata.normalize("NFKD", unescape(value).casefold())
+    without_marks = "".join(character for character in decomposed if not unicodedata.combining(character))
+    return " ".join(WORD_RE.findall(without_marks))
 
 
 def _role_tokens(value: str) -> list[str]:
     return [
-        token
-        for token in WORD_RE.findall(value.lower())
-        if len(token) >= 3 and token not in GENERIC_ROLE_TOKENS
+        ROLE_TOKEN_ALIASES.get(token, token)
+        for token in WORD_RE.findall(_normalized_text(value))
+        if (len(token) >= 3 or token in ROLE_TOKEN_ALIASES)
+        and token not in GENERIC_ROLE_TOKENS
     ]
+
+
+def _location_matches(location: str, requested: str) -> bool:
+    normalized_requested = _normalized_text(requested)
+    aliases = LOCATION_ALIASES.get(normalized_requested, (normalized_requested,))
+    return any(alias in location for alias in aliases)
 
 
 def _required_env(name: str) -> str:

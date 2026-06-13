@@ -23,7 +23,7 @@ const config: Config = {
         danger: "hsl(var(--danger) / <alpha-value>)"
       },
       boxShadow: {
-        soft: "0 18px 50px rgba(15, 23, 42, 0.08)",
+        soft: "var(--shadow-soft)",
         panel: "0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 22px 70px rgba(0, 0, 0, 0.18)"
       },
       fontFamily: {

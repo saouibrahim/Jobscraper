@@ -21,7 +21,7 @@
     "dev:all": "docker compose --profile app --profile web up --build",
     "docker:build": "docker compose --profile app build api scraper ai",
     "docker:down": "docker compose --profile app --profile web down",
-    "check": "npm run check:frontend-meta && npm run check:python-syntax && npm run check:python-tests",
+    "check": "npm run check:frontend-meta && npm run lint && npm run typecheck && npm run check:python-syntax && npm run check:python-tests",
     "check:frontend-meta": "node scripts/check-frontend-metadata.mjs",
     "check:python-syntax": "python scripts/check-python-syntax.py",
     "check:python-tests": "python scripts/check-python-tests.py",

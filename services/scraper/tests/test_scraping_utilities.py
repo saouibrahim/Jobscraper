@@ -1,4 +1,5 @@
 import asyncio
+import os
 import unittest
 from unittest.mock import patch
 
@@ -245,6 +246,183 @@ class ScrapingUtilityTests(unittest.TestCase):
         ]
 
         self.assertEqual(len(runner._filter_jobs(jobs, source)), 1)
+
+    def test_global_profile_matrix_keeps_only_relevant_local_roles(self) -> None:
+        profiles = [
+            {
+                "name": "France cybersecurity",
+                "country": "France",
+                "city": "Paris",
+                "keywords": ["Cybersecurity Analyst", "Penetration Tester"],
+                "accepted": ("Security Analyst", "Paris, France"),
+                "irrelevant": ("Account Executive", "Paris, France"),
+                "wrong_location": ("Security Analyst", "Lyon, France"),
+            },
+            {
+                "name": "Germany backend",
+                "country": "Germany",
+                "city": "Munich",
+                "keywords": ["Backend Engineer"],
+                "accepted": ("Backend Software Engineer", "München, Germany"),
+                "irrelevant": ("Product Designer", "München, Germany"),
+                "wrong_location": ("Backend Engineer", "Berlin, Germany"),
+            },
+            {
+                "name": "United States data",
+                "country": "United States",
+                "city": "San Francisco",
+                "keywords": ["Data Scientist"],
+                "accepted": ("Senior Data Scientist", "San Francisco, CA"),
+                "irrelevant": ("Sales Director", "San Francisco, CA"),
+                "wrong_location": ("Data Scientist", "Austin, TX"),
+            },
+            {
+                "name": "India security",
+                "country": "India",
+                "city": "Bangalore",
+                "keywords": ["Security Analyst"],
+                "accepted": ("Cybersecurity Analyst", "Bengaluru, India"),
+                "irrelevant": ("Technical Recruiter", "Bengaluru, India"),
+                "wrong_location": ("Security Analyst", "Mumbai, India"),
+            },
+            {
+                "name": "Singapore machine learning",
+                "country": "Singapore",
+                "city": "Singapore",
+                "keywords": ["Machine Learning Engineer"],
+                "accepted": ("ML Engineer", "Singapore"),
+                "irrelevant": ("Finance Analyst", "Singapore"),
+                "wrong_location": ("Machine Learning Engineer", "Tokyo, Japan"),
+            },
+            {
+                "name": "UAE cybersecurity",
+                "country": "United Arab Emirates",
+                "city": "Dubai",
+                "keywords": ["Cybersecurity Engineer"],
+                "accepted": ("Security Engineer", "Dubai, UAE"),
+                "irrelevant": ("Civil Engineer", "Dubai, UAE"),
+                "wrong_location": ("Security Engineer", "Abu Dhabi, UAE"),
+            },
+            {
+                "name": "Japan data",
+                "country": "Japan",
+                "city": "Tokyo",
+                "keywords": ["Data Analyst"],
+                "accepted": ("Data Analyst", "Tokyo, Japan"),
+                "irrelevant": ("Business Development Manager", "Tokyo, Japan"),
+                "wrong_location": ("Data Analyst", "Osaka, Japan"),
+            },
+        ]
+
+        runner = ScraplingJobRunner()
+        for profile in profiles:
+            with self.subTest(profile=profile["name"]):
+                source = SourceConfig(
+                    source_type=SourceType.ADZUNA,
+                    url="https://api.adzuna.com/",
+                    metadata={
+                        "tags": [
+                            *(f"keyword:{keyword}" for keyword in profile["keywords"]),
+                            f"city:{profile['city']}",
+                            f"country:{profile['country']}",
+                        ]
+                    },
+                )
+                jobs = [
+                    runner._raw_api_job(
+                        source,
+                        title=title,
+                        company="Relevant Employer",
+                        location=location,
+                        description=f"{title} role for the local team.",
+                        apply_url=f"https://jobs.example.com/{index}",
+                        raw={},
+                    )
+                    for index, (title, location) in enumerate(
+                        [
+                            profile["accepted"],
+                            profile["irrelevant"],
+                            profile["wrong_location"],
+                        ],
+                        start=1,
+                    )
+                ]
+
+                filtered = runner._filter_jobs(jobs, source)
+
+                self.assertEqual(
+                    [job.title for job in filtered],
+                    [profile["accepted"][0]],
+                )
+
+    def test_remote_profile_matrix_understands_common_remote_terms(self) -> None:
+        runner = ScraplingJobRunner()
+        remote_descriptions = [
+            ("France", "Télétravail possible depuis la France."),
+            ("Spain", "Puesto remoto dentro de España."),
+            ("Germany", "Homeoffice innerhalb Deutschlands."),
+            ("United Arab Emirates", "العمل عن بعد متاح داخل الإمارات."),
+            ("India", "भारत में दूरस्थ कार्य उपलब्ध है।"),
+        ]
+
+        for country, description in remote_descriptions:
+            with self.subTest(country=country):
+                source = SourceConfig(
+                    source_type=SourceType.COMPANY_CAREER_PAGE,
+                    url="https://jobs.example.com/",
+                    metadata={
+                        "tags": [
+                            "keyword:Security Analyst",
+                            f"country:{country}",
+                            "city:Target City",
+                            "remote-allowed",
+                        ]
+                    },
+                )
+                job = runner._raw_api_job(
+                    source,
+                    title="Security Analyst",
+                    company="Remote Employer",
+                    location="Remote",
+                    description=description,
+                    apply_url="https://jobs.example.com/security",
+                    raw={},
+                )
+
+                self.assertEqual(len(runner._filter_jobs([job], source)), 1)
+
+
+class LiveJobSourceSmokeTests(unittest.TestCase):
+    @unittest.skipUnless(
+        os.getenv("RUN_LIVE_JOB_SOURCE_TESTS") == "1",
+        "Set RUN_LIVE_JOB_SOURCE_TESTS=1 to call configured public job APIs.",
+    )
+    def test_adzuna_returns_real_apply_links_for_a_supported_market(self) -> None:
+        if not os.getenv("ADZUNA_APP_ID") or not os.getenv("ADZUNA_APP_KEY"):
+            self.skipTest("ADZUNA_APP_ID and ADZUNA_APP_KEY are required.")
+
+        source = SourceConfig(
+            source_type=SourceType.ADZUNA,
+            url="https://api.adzuna.com/",
+            metadata={
+                "tags": [
+                    "keyword:Data Scientist",
+                    "city:Paris",
+                    "country:France",
+                    "remote-allowed",
+                ]
+            },
+        )
+
+        jobs = ScraplingJobRunner().scrape_preview(
+            ScrapeRequest(source=source, limit=10)
+        )
+
+        self.assertTrue(jobs, "Adzuna returned no relevant Paris data-science jobs.")
+        self.assertTrue(
+            all(job.apply_url and job.apply_url.startswith("http") for job in jobs),
+            "Every live result must include a real external apply URL.",
+        )
 
 
 if __name__ == "__main__":

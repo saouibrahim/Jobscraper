@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
 import { m } from "motion/react";
+import { useFormatter, useTranslations } from "next-intl";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
@@ -34,22 +35,11 @@ type JobSearchProgress = {
 type FilterStage = "all" | "saved" | "applied" | "interview";
 type ListingSort = "compatibility_desc" | "compatibility_asc" | "original";
 
-const stageLabels: Record<JobListingStage, string> = {
-  new: "New",
-  saved: "Saved",
-  applied: "Applied",
-  interview: "Interview",
-  offer: "Offer"
-};
-
-const filters: Array<{ label: string; value: FilterStage }> = [
-  { label: "All", value: "all" },
-  { label: "Saved", value: "saved" },
-  { label: "Applied", value: "applied" },
-  { label: "Interview", value: "interview" }
-];
+const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 
 export function ListingsTable({ listings, sources, activeRunId, onChanged }: ListingsTableProps) {
+  const t = useTranslations("Listings");
+  const format = useFormatter();
   const { notify } = useAppFeedback();
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
@@ -147,7 +137,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
 
   async function startScraper(rewardedAdCredit: string | null) {
     if (!activeSources.length) {
-      setStatus("Choose and save job sources first, then come back here to start scraping.");
+      setStatus(t("chooseSourcesFirst"));
       return;
     }
 
@@ -186,8 +176,8 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       await onChanged?.();
       setStatus(
         failed
-          ? `Scraping finished with ${failed} source(s) needing attention. ${discovered} new listing(s) were added.`
-          : `Scraping finished. ${discovered} new listing(s) were added.`
+          ? t("scrapeFinishedErrors", { failed, discovered })
+          : t("scrapeFinished", { discovered })
       );
     } catch (error) {
       void reportSupportEvent({
@@ -200,7 +190,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       setStatus(customerSafeErrorMessage);
       notify({
         kind: "error",
-        title: "Scraping could not start",
+        title: t("scrapeCouldNotStart"),
         message: customerSafeErrorMessage
       });
     } finally {
@@ -228,11 +218,11 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
         })
       ]);
       updateListingStage(listing.id, "saved");
-      setStatus(`${listing.title} saved. It is now in your pipeline.`);
+      setStatus(t("savedStatus", { title: listing.title }));
       notify({
         kind: "success",
-        title: "Job saved",
-        message: `${listing.title} is now in your pipeline.`
+        title: t("jobSaved"),
+        message: t("savedMessage", { title: listing.title })
       });
       onChanged?.();
     } catch (error) {
@@ -246,7 +236,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       setStatus(customerSafeErrorMessage);
       notify({
         kind: "error",
-        title: "Job not saved",
+        title: t("jobNotSaved"),
         message: customerSafeErrorMessage
       });
     } finally {
@@ -267,11 +257,11 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
         notes: "Marked applied after opening the original job listing."
       });
       updateListingStage(listing.id, "applied");
-      setStatus(`${listing.title} moved to Applied. I will track follow-up status from the pipeline.`);
+      setStatus(t("appliedStatus", { title: listing.title }));
       notify({
         kind: "success",
-        title: "Application updated",
-        message: `${listing.title} was moved to Applied.`
+        title: t("applicationUpdated"),
+        message: t("appliedMessage", { title: listing.title })
       });
       setOpenedListing(null);
       onChanged?.();
@@ -298,10 +288,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
     <section className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
       <div className="flex flex-col gap-3 border-b border-border p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Listings</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Qualified listing inbox</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Showing {filteredListings.length} of {rows.length} listings from {activeSources.length} saved source(s).
+            {t("showing", {
+              shown: format.number(filteredListings.length),
+              total: format.number(rows.length),
+              sources: format.number(activeSources.length)
+            })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -309,36 +303,36 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
             onUnlocked={startScraper}
             disabled={activeSources.length === 0}
             busy={isScraping}
-            label="Start scraper"
-            busyLabel="Scraping..."
+            label={t("startScraper")}
+            busyLabel={t("scraping")}
             className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition disabled:opacity-60"
           />
           <label className="relative">
-            <span className="sr-only">Sort listings</span>
+            <span className="sr-only">{t("sortListings")}</span>
             <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <select
               value={listingSort}
               onChange={(event) => setListingSort(event.target.value as ListingSort)}
               className="h-9 rounded-lg border border-border bg-background pl-9 pr-8 text-sm font-medium text-foreground outline-none focus:border-primary"
-              aria-label="Sort listings"
+              aria-label={t("sortListings")}
             >
-              <option value="compatibility_desc">Best match first</option>
-              <option value="compatibility_asc">Lowest match first</option>
-              <option value="original">Original order</option>
+              <option value="compatibility_desc">{t("bestMatchFirst")}</option>
+              <option value="compatibility_asc">{t("lowestMatchFirst")}</option>
+              <option value="original">{t("originalOrder")}</option>
             </select>
           </label>
           {filters.map((filter) => (
             <button
-              key={filter.value}
+              key={filter}
               type="button"
-              onClick={() => setActiveFilter(filter.value)}
+              onClick={() => setActiveFilter(filter)}
               className={`h-9 rounded-lg border px-3 text-sm font-medium transition ${
-                activeFilter === filter.value
+                activeFilter === filter
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {filter.label} {counts[filter.value]}
+              {filterLabel(filter, t)} <span className="tabular-nums">{format.number(counts[filter])}</span>
             </button>
           ))}
         </div>
@@ -369,10 +363,10 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
               </button>
             </div>
             <h2 id="application-check-title" className="mt-5 text-xl font-semibold tracking-normal">
-              Did you apply to {openedListing.title} from {openedListing.company}?
+              {t("didApply", { title: openedListing.title, company: openedListing.company })}
             </h2>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Confirming this moves the job into Applied so JobScraper can help you track replies and next steps.
+              {t("didApplyBody")}
             </p>
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
               <button
@@ -381,14 +375,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 disabled={busyJobId === openedListing.id}
                 className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
               >
-                {busyJobId === openedListing.id ? "Updating..." : "Yes, I applied"}
+                {busyJobId === openedListing.id ? t("updating") : t("yesApplied")}
               </button>
               <button
                 type="button"
                 onClick={() => setOpenedListing(null)}
                 className="h-11 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
-                Not yet
+                {t("notYet")}
               </button>
             </div>
           </>
@@ -406,27 +400,27 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
               <p className="mt-1 text-sm text-muted-foreground">{detailsListing.company} / {detailsListing.location}</p>
               <div className="mt-3 grid gap-3 md:grid-cols-[120px_1fr]">
                 <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="text-xs text-muted-foreground">CV compatibility</p>
+                  <p className="text-xs text-muted-foreground">{t("cvCompatibility")}</p>
                   <p className="mt-1 text-2xl font-semibold text-primary">{detailsListing.matchScore}%</p>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                     <MotionProgress className="h-full rounded-full bg-primary" value={detailsListing.matchScore} />
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="text-xs text-muted-foreground">Quick summary</p>
+                  <p className="text-xs text-muted-foreground">{t("quickSummary")}</p>
                   <p className="mt-2 text-sm leading-6 text-foreground">
                     {summarizeJobDescription(detailsListing.description)}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Open the original listing for the full responsibilities and requirements.
+                    {t("summaryFootnote")}
                   </p>
                 </div>
               </div>
               <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-                <DetailPill label="Source" value={detailsListing.source} />
-                <DetailPill label="Salary" value={detailsListing.salary} />
-                <DetailPill label="Posted" value={detailsListing.postedAt} />
-                <DetailPill label="Work mode" value={detailsListing.remote ? "Remote eligible" : "On-site or hybrid"} />
+                <DetailPill label={t("source")} value={detailsListing.source} />
+                <DetailPill label={t("salary")} value={detailsListing.salary} />
+                <DetailPill label={t("posted")} value={detailsListing.postedAt} />
+                <DetailPill label={t("workMode")} value={detailsListing.remote ? t("remoteEligible") : t("onSiteHybrid")} />
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
@@ -435,7 +429,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  Open job listing
+                  {t("openJobListing")}
                 </button>
                 <button
                   type="button"
@@ -444,7 +438,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
                 >
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
-                  Save
+                  {t("save")}
                 </button>
                 <button
                   type="button"
@@ -453,14 +447,14 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Mark applied
+                  {t("markApplied")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDetailsListing(null)}
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
                 >
-                  Close
+                  {t("close")}
                 </button>
               </div>
             </div>
@@ -501,33 +495,33 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
               </div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
-                {stageLabels[listing.stage]}
+                {stageLabel(listing.stage, t)}
               </span>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <p className="text-muted-foreground">Location</p>
+                <p className="text-muted-foreground">{t("location")}</p>
                 <p className="mt-1 font-medium text-foreground">{listing.location}</p>
-                {listing.remote ? <p className="mt-1 text-primary">Remote eligible</p> : null}
+                {listing.remote ? <p className="mt-1 text-primary">{t("remoteEligible")}</p> : null}
               </div>
               <div>
-                <p className="text-muted-foreground">Source</p>
+                <p className="text-muted-foreground">{t("source")}</p>
                 <p className="mt-1 font-medium text-foreground">{listing.source}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Salary</p>
+                <p className="text-muted-foreground">{t("salary")}</p>
                 <p className="mt-1 font-medium text-foreground">{listing.salary}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Posted</p>
+                <p className="text-muted-foreground">{t("posted")}</p>
                 <p className="mt-1 font-medium text-foreground">{listing.postedAt}</p>
               </div>
             </div>
 
             <div className="mt-4">
               <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-muted-foreground">CV compatibility</span>
+                <span className="text-muted-foreground">{t("cvCompatibility")}</span>
                 <span className="font-semibold">{listing.matchScore}%</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
@@ -549,21 +543,21 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 onClick={() => setDetailsListing(listing)}
                 className="h-9 rounded-lg border border-border bg-background text-sm font-semibold"
               >
-                View details
+                {t("viewDetails")}
               </button>
               <button
                 type="button"
                 onClick={() => openOriginalListing(listing)}
                 className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
               >
-                Open job
+                {t("openJob")}
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </m.article>
         ))}
         {filteredListings.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No listings match this filter yet.</p>
+          <p className="p-5 text-sm text-muted-foreground">{t("noFilterMatches")}</p>
         ) : null}
       </div>
 
@@ -571,10 +565,10 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
         <table className="w-full min-w-[980px] border-collapse text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
             <tr>
-              <th className="px-5 py-3 font-semibold">Role</th>
-              <th className="px-5 py-3 font-semibold">Location</th>
-              <th className="px-5 py-3 font-semibold">Source</th>
-              <th className="px-5 py-3 font-semibold">Salary</th>
+              <th className="px-5 py-3 font-semibold">{t("role")}</th>
+              <th className="px-5 py-3 font-semibold">{t("location")}</th>
+              <th className="px-5 py-3 font-semibold">{t("source")}</th>
+              <th className="px-5 py-3 font-semibold">{t("salary")}</th>
               <th className="px-5 py-3 font-semibold">
                 <button
                   type="button"
@@ -584,9 +578,9 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                     )
                   }
                   className="inline-flex items-center gap-1.5 transition hover:text-foreground"
-                  aria-label={`Sort CV fit ${listingSort === "compatibility_desc" ? "from lowest to highest" : "from highest to lowest"}`}
+                  aria-label={listingSort === "compatibility_desc" ? t("sortLowToHigh") : t("sortHighToLow")}
                 >
-                  CV fit
+                  {t("cvFit")}
                   {listingSort === "compatibility_desc" ? (
                     <ArrowDown className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   ) : listingSort === "compatibility_asc" ? (
@@ -596,9 +590,9 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                   )}
                 </button>
               </th>
-              <th className="px-5 py-3 font-semibold">Stage</th>
-              <th className="px-5 py-3 font-semibold">Posted</th>
-              <th className="px-5 py-3 text-right font-semibold">Actions</th>
+              <th className="px-5 py-3 font-semibold">{t("stage")}</th>
+              <th className="px-5 py-3 font-semibold">{t("posted")}</th>
+              <th className="px-5 py-3 text-right font-semibold">{t("actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -615,7 +609,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
-                      aria-label={`Save ${listing.title}`}
+                      aria-label={t("saveJobAria", { title: listing.title })}
                     >
                       <Bookmark className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -643,7 +637,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                     {listing.location}
                   </div>
-                  {listing.remote ? <p className="mt-1 text-xs text-primary">Remote eligible</p> : null}
+                  {listing.remote ? <p className="mt-1 text-xs text-primary">{t("remoteEligible")}</p> : null}
                 </td>
                 <td className="px-5 py-4 text-muted-foreground">{listing.source}</td>
                 <td className="px-5 py-4 font-medium">{listing.salary}</td>
@@ -657,7 +651,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                 </td>
                 <td className="px-5 py-4">
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
-                    {stageLabels[listing.stage]}
+                    {stageLabel(listing.stage, t)}
                   </span>
                 </td>
                 <td className="px-5 py-4 text-muted-foreground">{listing.postedAt}</td>
@@ -667,7 +661,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                       type="button"
                       onClick={() => openOriginalListing(listing)}
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                      aria-label={`Open ${listing.title}`}
+                      aria-label={t("openJobAria", { title: listing.title })}
                     >
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -675,7 +669,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
                       type="button"
                       onClick={() => setDetailsListing(listing)}
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                      aria-label={`More actions for ${listing.title}`}
+                      aria-label={t("moreActionsAria", { title: listing.title })}
                     >
                       <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -686,7 +680,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
           </tbody>
         </table>
         {filteredListings.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No listings match this filter yet.</p>
+          <p className="p-5 text-sm text-muted-foreground">{t("noFilterMatches")}</p>
         ) : null}
       </div>
     </section>
@@ -694,6 +688,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
 }
 
 function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources: string[] }) {
+  const t = useTranslations("Listings");
   const percent = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
 
   return (
@@ -703,9 +698,9 @@ function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources
           <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-semibold">Scraping saved job sources</p>
+          <p className="text-sm font-semibold">{t("scrapingSavedSources")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Running {progress.total} source(s) in parallel and filling your listing inbox.
+            {t("runningSources", { count: progress.total })}
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
             <MotionProgress className="h-full rounded-full bg-primary" value={percent} />
@@ -720,7 +715,7 @@ function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources
         </div>
         <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <p className="font-semibold">{progress.completed}/{progress.total}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{progress.discovered} new found</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("newFound", { count: progress.discovered })}</p>
         </div>
       </div>
     </div>
@@ -728,6 +723,7 @@ function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources
 }
 
 function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
+  const t = useTranslations("Listings");
   return (
     <div className="border-b border-border bg-primary/5 p-5">
       <div className="grid gap-4 lg:grid-cols-[auto_1fr_auto] lg:items-center">
@@ -735,9 +731,9 @@ function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
           <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-semibold">Scraping selected public sources</p>
+          <p className="text-sm font-semibold">{t("scrapingSelectedSources")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {progress.currentSource ? `Checking ${progress.currentSource}.` : "Preparing the selected sources."} Listings appear here as soon as each source returns results.
+            {progress.currentSource ? t("checkingSource", { source: progress.currentSource }) : t("preparingSources")} {t("progressiveResults")}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {progress.selectedSources.slice(0, 8).map((source) => (
@@ -749,7 +745,7 @@ function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
         </div>
         <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <p className="font-semibold">{progress.jobsFound}</p>
-          <p className="mt-1 text-xs text-muted-foreground">found so far</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("foundSoFar")}</p>
         </div>
       </div>
     </div>
@@ -778,6 +774,33 @@ function stageClass(stage: JobListingStage) {
 
 function isActiveRunStatus(status: JobSearchRunStatus) {
   return status === "queued" || status === "running";
+}
+
+function filterLabel(
+  filter: FilterStage,
+  t: ReturnType<typeof useTranslations<"Listings">>
+) {
+  const labels: Record<FilterStage, string> = {
+    all: t("all"),
+    saved: t("saved"),
+    applied: t("applied"),
+    interview: t("interview")
+  };
+  return labels[filter];
+}
+
+function stageLabel(
+  stage: JobListingStage,
+  t: ReturnType<typeof useTranslations<"Listings">>
+) {
+  const labels: Record<JobListingStage, string> = {
+    new: t("new"),
+    saved: t("saved"),
+    applied: t("applied"),
+    interview: t("interview"),
+    offer: t("offer")
+  };
+  return labels[stage];
 }
 
 function summarizeJobDescription(description: string) {

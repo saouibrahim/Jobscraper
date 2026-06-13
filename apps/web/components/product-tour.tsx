@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, Check, Compass, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getProfile, updateProfile } from "@/lib/client-api";
@@ -10,39 +11,6 @@ import { errorDetail, reportSupportEvent } from "@/lib/support";
 
 const tourStoragePrefix = "jobscraper.productTour.completed";
 const restartEvent = "jobscraper:restart-product-tour";
-
-const steps = [
-  {
-    target: "dashboard",
-    title: "Your job-search overview",
-    body: "The dashboard shows your best matches, setup progress, applications, and the next useful action."
-  },
-  {
-    target: "cv-studio",
-    title: "Start with your CV",
-    body: "Upload and analyze a CV, review its score, and choose which saved CV should power job compatibility."
-  },
-  {
-    target: "preferences",
-    title: "Tell JobScraper what you want",
-    body: "Add target roles, locations, skills, salary preferences, and remote-work choices."
-  },
-  {
-    target: "sources",
-    title: "Choose where to search",
-    body: "Discover public career sites and ATS sources for your location, then save the sources you want monitored."
-  },
-  {
-    target: "listings",
-    title: "Scrape and rank jobs",
-    body: "Start scraping from Listings. New jobs appear progressively and can be sorted by CV compatibility."
-  },
-  {
-    target: "pipeline",
-    title: "Track every application",
-    body: "Move jobs through Applied, Interview, and Offer stages so follow-ups do not get lost."
-  }
-] as const;
 
 type HighlightBox = {
   top: number;
@@ -52,6 +20,15 @@ type HighlightBox = {
 };
 
 export function ProductTour({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("Tour");
+  const steps = [
+    { target: "dashboard", title: t("dashboardTitle"), body: t("dashboardBody") },
+    { target: "cv-studio", title: t("cvTitle"), body: t("cvBody") },
+    { target: "preferences", title: t("preferencesTitle"), body: t("preferencesBody") },
+    { target: "sources", title: t("sourcesTitle"), body: t("sourcesBody") },
+    { target: "listings", title: t("listingsTitle"), body: t("listingsBody") },
+    { target: "pipeline", title: t("pipelineTitle"), body: t("pipelineBody") }
+  ] as const;
   const pathname = usePathname();
   const [profileId, setProfileId] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -127,7 +104,10 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
     };
   }, [pathname, refreshHighlight]);
 
-  const progress = useMemo(() => `${stepIndex + 1} of ${steps.length}`, [stepIndex]);
+  const progress = useMemo(
+    () => t("progress", { current: stepIndex + 1, total: steps.length }),
+    [stepIndex, steps.length, t]
+  );
 
   async function finish() {
     setIsOpen(false);
@@ -149,7 +129,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
       {isOpen ? (
         <m.div
           className="fixed inset-0 z-[100]"
@@ -183,7 +163,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => void finish()}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                aria-label="Skip product tour"
+                aria-label={t("skip")}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -199,7 +179,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-40"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back
+                {t("back")}
               </button>
               {stepIndex === steps.length - 1 ? (
                 <button
@@ -208,7 +188,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  Finish
+                  {t("finish")}
                 </button>
               ) : (
                 <button
@@ -216,7 +196,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                   onClick={() => setStepIndex((current) => Math.min(steps.length - 1, current + 1))}
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
-                  Next
+                  {t("next")}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}

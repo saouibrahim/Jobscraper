@@ -10,22 +10,29 @@ import { ScrapingExplainer } from "@/components/scraping-explainer";
 import { SourceCreateForm } from "@/components/source-create-form";
 import { SourceManagement } from "@/components/source-management";
 import { SourceRecommendations } from "@/components/source-recommendations";
+import { WorkspaceLoading } from "@/components/workspace-loading";
 import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
+  const { dashboard, isInitialLoading, isRefreshing } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame title="Dashboard" eyebrow="Job search progress">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <AnalyticsInsights data={dashboard.data} />
+      {isInitialLoading ? (
+        <WorkspaceLoading />
+      ) : (
+        <>
+          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+          <AnalyticsInsights data={dashboard.data} />
+        </>
+      )}
     </AppFrame>
   );
 }
 
 export function ListingsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,40 +45,65 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 
   return (
     <AppFrame title="Listings" eyebrow="Job inbox">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ListingsTable listings={dashboard.data.listings} sources={dashboard.data.sources} activeRunId={activeRunId} onChanged={refresh} />
+      {isInitialLoading ? (
+        <WorkspaceLoading />
+      ) : (
+        <>
+          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+          <ListingsTable
+            listings={dashboard.data.listings}
+            sources={dashboard.data.sources}
+            activeRunId={activeRunId}
+            onChanged={refresh}
+          />
+        </>
+      )}
     </AppFrame>
   );
 }
 
 export function SourcesView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame title="Sources" eyebrow="Scraping operations">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ScrapingExplainer />
-      <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-      <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-      <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
+      {isInitialLoading ? (
+        <WorkspaceLoading />
+      ) : (
+        <>
+          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+          <ScrapingExplainer />
+          <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+          <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+          <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
+        </>
+      )}
     </AppFrame>
   );
 }
 
 export function ApplicationsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame title="Applications" eyebrow="CRM pipeline">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
+      {isInitialLoading ? (
+        <WorkspaceLoading />
+      ) : (
+        <>
+          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+          <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
+        </>
+      )}
     </AppFrame>
   );
 }
 
 function useLiveDashboardData(initialDashboard: DashboardResult) {
+  const hasAuthoritativeInitialData = initialDashboard.mode === "api";
   const [dashboard, setDashboard] = useState(() => appInitialDashboard(initialDashboard));
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [hasResolved, setHasResolved] = useState(hasAuthoritativeInitialData);
+  const [isRefreshing, setIsRefreshing] = useState(!hasAuthoritativeInitialData);
 
   const refresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -79,6 +111,7 @@ function useLiveDashboardData(initialDashboard: DashboardResult) {
       setDashboard(await getDashboardClientData());
     } finally {
       setIsRefreshing(false);
+      setHasResolved(true);
     }
   }, []);
 
@@ -88,7 +121,12 @@ function useLiveDashboardData(initialDashboard: DashboardResult) {
     });
   }, [refresh]);
 
-  return { dashboard, isRefreshing, refresh };
+  return {
+    dashboard,
+    isInitialLoading: !hasResolved,
+    isRefreshing: hasResolved && isRefreshing,
+    refresh
+  };
 }
 
 function appInitialDashboard(initialDashboard: DashboardResult): DashboardResult {
@@ -113,7 +151,7 @@ function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; i
   }
 
   return (
-          <p className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
+    <p className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
       Live workspace data could not be reached yet.{dashboard.error ? ` ${dashboard.error}` : ""}
     </p>
   );

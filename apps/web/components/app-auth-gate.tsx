@@ -2,6 +2,9 @@
 
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+
+import { WorkspaceLoading } from "@/components/workspace-loading";
 
 const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 const LAST_ACTIVITY_KEY = "jobscraper.lastActivityAt";
@@ -19,6 +22,7 @@ export function AppAuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function ClerkAppAuthGate({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("Loading");
   const { isLoaded, userId } = useAuth();
   const { signOut } = useClerk();
   const logout = useCallback(async () => {
@@ -51,25 +55,18 @@ function ClerkAppAuthGate({ children }: { children: React.ReactNode }) {
   }, [isLoaded, logout, userId]);
 
   if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
-        Loading your account...
-      </div>
-    );
+    return <WorkspaceLoading fullScreen message={t("account")} />;
   }
 
   if (!userId) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
-        Redirecting to login...
-      </div>
-    );
+    return <WorkspaceLoading fullScreen message={t("redirecting")} />;
   }
 
   return <>{children}</>;
 }
 
 function LocalAppAuthGate({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("Loading");
   const [isReady, setIsReady] = useState(false);
   const logout = useCallback(async () => {
     clearLocalAuthState();
@@ -90,11 +87,7 @@ function LocalAppAuthGate({ children }: { children: React.ReactNode }) {
   useInactivityLogout(isReady, logout);
 
   if (!isReady) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
-        Loading your account...
-      </div>
-    );
+    return <WorkspaceLoading fullScreen message={t("account")} />;
   }
 
   return <>{children}</>;

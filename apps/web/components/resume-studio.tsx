@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, FileText, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import {
   deleteResume,
@@ -19,6 +20,7 @@ import { useAppFeedback } from "@/components/app-feedback";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function ResumeStudio() {
+  const t = useTranslations("Resume");
   const router = useRouter();
   const { notify } = useAppFeedback();
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
@@ -61,13 +63,13 @@ export function ResumeStudio() {
     if (!isSupportedCvFile(file)) {
       setSelectedFile(null);
       setStatusKind("error");
-      setStatus("Please upload a PDF or DOCX resume. Text files and legacy Word files are not accepted.");
+      setStatus(t("invalidFormat"));
       event.currentTarget.value = "";
       return;
     }
     setSelectedFile(file);
     setStatusKind("info");
-    setStatus(`${file.name} selected. We will scan it safely before analysis.`);
+    setStatus(t("fileSelected", { file: file.name }));
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -76,16 +78,16 @@ export function ResumeStudio() {
     setStatus(null);
     setStatusKind("info");
     try {
-      const label = String(new FormData(event.currentTarget).get("label") ?? "Primary CV");
+      const label = String(new FormData(event.currentTarget).get("label") ?? t("primaryCv"));
       if (resumes.length >= 3) {
         setStatusKind("error");
-        setStatus("You can save up to 3 CVs. Delete one before uploading another.");
+        setStatus(t("limitMessage"));
         setIsSubmitting(false);
         return;
       }
       if (!selectedFile) {
         setStatusKind("error");
-        setStatus("Upload a PDF or DOCX resume before analyzing.");
+        setStatus(t("uploadBeforeAnalyze"));
         setIsSubmitting(false);
         return;
       }
@@ -104,18 +106,18 @@ export function ResumeStudio() {
       setSelectedFile(null);
       setStatus(
         hasRequiredPreferences(updatedPreferences)
-          ? "CV analyzed and saved. You can review preferences or choose sources next."
-          : "CV analyzed and saved. Complete the required preferences before choosing sources."
+          ? t("analyzedReady")
+          : t("analyzedNeedsPreferences")
       );
       notify({
         kind: "success",
-        title: "CV analyzed and saved",
-        message: `${response.resume.label} is ready for job matching.`
+        title: t("analyzedTitle"),
+        message: t("readyForMatching", { label: response.resume.label })
       });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
-        title: "CV analysis failed",
+        title: t("analysisFailed"),
         message: errorDetail(error),
         severity: "high",
         context: {
@@ -140,7 +142,7 @@ export function ResumeStudio() {
     setSelectedResumeId(resume.id);
     setAnalysis(resume.analysis ?? null);
     setStatusKind("info");
-    setStatus(resume.analysis ? `Showing saved analysis for ${resume.label}.` : `${resume.label} is saved but has no analysis yet.`);
+    setStatus(resume.analysis ? t("showingAnalysis", { label: resume.label }) : t("savedWithoutAnalysis", { label: resume.label }));
   }
 
   async function setResumeForScraping(resume: ResumeRecord) {
@@ -157,11 +159,11 @@ export function ResumeStudio() {
       setSelectedResumeId(updated.id);
       setAnalysis(updated.analysis ?? null);
       setStatusKind("success");
-      setStatus(`${updated.label} will now be used for scraping recommendations and listing compatibility.`);
+      setStatus(t("defaultUpdatedStatus", { label: updated.label }));
       notify({
         kind: "success",
-        title: "Default CV updated",
-        message: `${updated.label} will be used for job matching.`
+        title: t("defaultUpdated"),
+        message: t("usedForMatching", { label: updated.label })
       });
     } catch (error) {
       void reportSupportEvent({
@@ -175,7 +177,7 @@ export function ResumeStudio() {
       setStatus(customerSafeErrorMessage);
       notify({
         kind: "error",
-        title: "CV selection not saved",
+        title: t("selectionNotSaved"),
         message: customerSafeErrorMessage
       });
     } finally {
@@ -196,11 +198,11 @@ export function ResumeStudio() {
       setAnalysis(selected?.analysis ?? null);
       setResumePendingDelete(null);
       setStatusKind("success");
-      setStatus("Saved CV deleted.");
+      setStatus(t("deletedStatus"));
       notify({
         kind: "success",
-        title: "CV deleted",
-        message: `${resume.label} and its saved analysis were removed.`
+        title: t("deletedTitle"),
+        message: t("deletedMessage", { label: resume.label })
       });
     } catch (error) {
       void reportSupportEvent({
@@ -214,7 +216,7 @@ export function ResumeStudio() {
       setStatus(customerSafeErrorMessage);
       notify({
         kind: "error",
-        title: "CV not deleted",
+        title: t("notDeleted"),
         message: customerSafeErrorMessage
       });
       setResumePendingDelete(null);
@@ -248,8 +250,8 @@ export function ResumeStudio() {
       <form onSubmit={submit} className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">CV Upload</p>
-            <h2 className="mt-1 text-lg font-semibold">Analyze your CV</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("uploadEyebrow")}</p>
+            <h2 className="mt-1 text-lg font-semibold">{t("analyzeTitle")}</h2>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Upload className="h-5 w-5" aria-hidden="true" />
@@ -258,22 +260,22 @@ export function ResumeStudio() {
 
         <div className="mt-5 grid gap-4">
           <label className="grid gap-2 text-sm font-medium">
-            CV label
+            {t("cvLabel")}
             <input
               name="label"
-              defaultValue="Primary CV"
+              defaultValue={t("primaryCv")}
               className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
           </label>
           <label className="grid gap-2 text-sm font-medium">
-            Upload CV
+            {t("uploadCv")}
             <input
               type="file"
               accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={onFileChange}
               className="rounded-lg border border-border bg-background p-3 text-sm"
             />
-            <span className="text-xs text-muted-foreground">Supported formats: PDF and DOCX resumes up to 8 MB.</span>
+            <span className="text-xs text-muted-foreground">{t("supportedFormats")}</span>
           </label>
         </div>
 
@@ -282,11 +284,11 @@ export function ResumeStudio() {
           disabled={isSubmitting || resumes.length >= 3}
         >
           {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-          {isSubmitting ? "Analyzing..." : "Analyze CV"}
+          {isSubmitting ? t("analyzing") : t("analyzeCv")}
         </button>
         {resumes.length >= 3 ? (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
-            CV limit reached. Delete one saved CV before uploading another.
+            {t("limitReached")}
           </p>
         ) : null}
         {status ? <StatusMessage kind={statusKind} message={status} /> : null}
@@ -295,7 +297,7 @@ export function ResumeStudio() {
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">Analysis</h2>
+          <h2 className="text-lg font-semibold">{t("analysis")}</h2>
         </div>
 
         {isSubmitting ? (
@@ -308,7 +310,7 @@ export function ResumeStudio() {
                   <div>
                     <p className="font-semibold">{selectedResume.label}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {selectedResume.is_default ? "Used for scraping and listing compatibility" : "Saved CV analysis"}
+                      {selectedResume.is_default ? t("usedForScraping") : t("savedAnalysis")}
                     </p>
                   </div>
                   {!selectedResume.is_default ? (
@@ -319,27 +321,27 @@ export function ResumeStudio() {
                       className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-60"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Use for scraping
+                      {t("useForScraping")}
                     </button>
                   ) : null}
                 </div>
               </div>
             ) : null}
             <ScoreSummary analysis={analysis} />
-            <Block title="Summary" text={analysis.summary} />
+            <Block title={t("summary")} text={analysis.summary} />
             <Scorecard values={analysis.scorecard} />
             <Suggestions values={analysis.suggestions} />
-            <Pills title="Skills" values={analysis.skills} />
-            <Pills title="Target titles" values={analysis.target_titles} />
-            <Pills title="Strengths" values={analysis.strengths} />
-            <Pills title="Gaps" values={analysis.gaps} />
-            <Pills title="Recommended searches" values={analysis.recommended_searches} />
+            <Pills title={t("skills")} values={analysis.skills} />
+            <Pills title={t("targetTitles")} values={analysis.target_titles} />
+            <Pills title={t("strengths")} values={analysis.strengths} />
+            <Pills title={t("gaps")} values={analysis.gaps} />
+            <Pills title={t("recommendedSearches")} values={analysis.recommended_searches} />
             <div className="grid gap-2 sm:grid-cols-2">
               <Link
                 href="/app/job-preferences"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
               >
-                {preferencesReady ? "Review preferences" : "Complete preferences"}
+                {preferencesReady ? t("reviewPreferences") : t("completePreferences")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <button
@@ -347,13 +349,13 @@ export function ResumeStudio() {
                 onClick={() => preferencesReady ? router.push("/app/sources") : router.push("/app/job-preferences")}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
-                {preferencesReady ? "Choose sources" : "Finish required fields"}
+                {preferencesReady ? t("chooseSources") : t("finishRequiredFields")}
               </button>
             </div>
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
-            {selectedResume ? "This saved CV does not have an analysis yet. Upload the PDF or DOCX again to analyze it." : "Upload a PDF or DOCX resume to generate an analysis."}
+            {selectedResume ? t("savedNoAnalysis") : t("uploadToAnalyze")}
           </p>
         )}
       </section>
@@ -377,21 +379,22 @@ function SavedCvPanel({
   onUseForScraping: (resume: ResumeRecord) => void;
   onDelete: (resume: ResumeRecord) => void;
 }) {
+  const t = useTranslations("Resume");
   const selectedResume = resumes.find((resume) => resume.id === selectedResumeId) ?? null;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Saved CVs</p>
-          <h2 className="mt-1 text-lg font-semibold">Choose the CV used for matching</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("savedCvs")}</p>
+          <h2 className="mt-1 text-lg font-semibold">{t("chooseCv")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Save up to 3 CVs. The default CV is used for source recommendations and listing compatibility.
+            {t("savedCvsBody")}
           </p>
         </div>
         {selectedResume ? (
           <span className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-            Selected: {selectedResume.label}
+            {t("selected", { label: selectedResume.label })}
           </span>
         ) : null}
       </div>
@@ -413,12 +416,12 @@ function SavedCvPanel({
                   </div>
                   {resume.is_default ? (
                     <span className="shrink-0 rounded-full bg-primary/15 px-2 py-1 text-[11px] font-semibold text-primary">
-                      Default
+                      {t("default")}
                     </span>
                   ) : null}
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {resume.analysis ? `Saved score: ${resume.analysis.overall_score}/100` : "No analysis saved yet"}
+                  {resume.analysis ? t("savedScore", { score: resume.analysis.overall_score }) : t("noAnalysisYet")}
                 </p>
               </button>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -429,7 +432,7 @@ function SavedCvPanel({
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-55"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Use for scraping
+                  {t("useForScraping")}
                 </button>
                 <button
                   type="button"
@@ -438,7 +441,7 @@ function SavedCvPanel({
                               className="inline-flex h-9 items-center gap-2 rounded-lg border border-danger/30 px-3 text-xs font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-55"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Delete
+                  {t("delete")}
                 </button>
               </div>
             </article>
@@ -446,7 +449,7 @@ function SavedCvPanel({
         })}
         {resumes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border bg-background/70 p-4 text-sm text-muted-foreground lg:col-span-3">
-            No saved CVs yet. Upload a PDF or DOCX resume below to start.
+            {t("noSavedCvs")}
           </p>
         ) : null}
       </div>
@@ -455,17 +458,18 @@ function SavedCvPanel({
 }
 
 function AnalysisLoading() {
+  const t = useTranslations("Resume");
   return (
     <div className="mt-4 rounded-lg border border-border bg-background/70 p-5 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
         <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" />
       </div>
-      <p className="mt-4 text-sm font-semibold">Analyzing your CV</p>
+      <p className="mt-4 text-sm font-semibold">{t("analyzingTitle")}</p>
       <p className="mt-2 text-sm text-muted-foreground">
-        Extracting skills, checking ATS readiness, scoring the CV, and preparing recommendations.
+        {t("analyzingBody")}
       </p>
       <div className="mt-5 grid gap-2 text-left text-xs text-muted-foreground">
-        {["Reading document text", "Finding role keywords", "Scoring strengths and gaps"].map((item) => (
+        {[t("readingDocument"), t("findingKeywords"), t("scoring")].map((item) => (
           <div key={item} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
             <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
             {item}
@@ -487,6 +491,7 @@ function ConfirmDeleteResumeDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const t = useTranslations("Resume");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm">
       <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
@@ -495,9 +500,11 @@ function ConfirmDeleteResumeDialog({
             <Trash2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Delete saved CV?</h2>
+            <h2 className="text-lg font-semibold">{t("deleteQuestion")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              This removes <span className="font-semibold text-foreground">{resume.label}</span> and its saved analysis from your workspace.
+              {t.rich("deleteBody", {
+                label: () => <span className="font-semibold text-foreground">{resume.label}</span>
+              })}
             </p>
           </div>
         </div>
@@ -508,7 +515,7 @@ function ConfirmDeleteResumeDialog({
             disabled={isDeleting}
             className="h-10 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
           >
-            Keep CV
+            {t("keepCv")}
           </button>
           <button
             type="button"
@@ -517,7 +524,7 @@ function ConfirmDeleteResumeDialog({
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
           >
             {isDeleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
-            {isDeleting ? "Deleting..." : "Delete CV"}
+            {isDeleting ? t("deleting") : t("deleteCv")}
           </button>
         </div>
       </section>
@@ -584,6 +591,7 @@ function Block({ title, text }: { title: string; text: string }) {
 }
 
 function ScoreSummary({ analysis }: { analysis: ResumeAnalysis }) {
+  const t = useTranslations("Resume");
   const score = Math.max(0, Math.min(100, analysis.overall_score ?? 0));
   return (
     <div className="grid gap-3 rounded-lg border border-border bg-background/70 p-4 md:grid-cols-[96px_1fr] md:items-center">
@@ -591,9 +599,9 @@ function ScoreSummary({ analysis }: { analysis: ResumeAnalysis }) {
         <span className="text-2xl font-bold">{score}</span>
       </div>
       <div>
-        <p className="font-semibold">CV score</p>
+        <p className="font-semibold">{t("cvScore")}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          This score reflects ATS readiness, measurable impact, structure, and job-search relevance.
+          {t("cvScoreBody")}
         </p>
       </div>
     </div>
@@ -601,13 +609,14 @@ function ScoreSummary({ analysis }: { analysis: ResumeAnalysis }) {
 }
 
 function Scorecard({ values }: { values: ResumeAnalysis["scorecard"] }) {
+  const t = useTranslations("Resume");
   if (!values.length) {
     return null;
   }
 
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Scorecard</p>
+      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{t("scorecard")}</p>
       <div className="mt-2 grid gap-2">
         {values.map((item) => (
           <div key={item.dimension} className="rounded-lg border border-border bg-background/70 p-3">
@@ -627,13 +636,14 @@ function Scorecard({ values }: { values: ResumeAnalysis["scorecard"] }) {
 }
 
 function Suggestions({ values }: { values: ResumeAnalysis["suggestions"] }) {
+  const t = useTranslations("Resume");
   if (!values.length) {
     return null;
   }
 
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Priority fixes</p>
+      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{t("priorityFixes")}</p>
       <div className="mt-2 grid gap-2">
         {values.map((item) => (
           <div key={item.title} className="rounded-lg border border-border bg-background/70 p-3 text-sm">
@@ -653,11 +663,12 @@ function Suggestions({ values }: { values: ResumeAnalysis["suggestions"] }) {
 }
 
 function Pills({ title, values }: { title: string; values: string[] }) {
+  const t = useTranslations("Resume");
   return (
     <div>
       <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {(values.length ? values : ["None yet"]).map((value) => (
+        {(values.length ? values : [t("noneYet")]).map((value) => (
           <span key={value} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
             {value}
           </span>

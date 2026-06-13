@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 
 import {
   MotionCard,
@@ -25,15 +26,18 @@ type AnalyticsInsightsProps = {
 };
 
 export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
+  const t = useTranslations("Dashboard");
+  const format = useFormatter();
   const insight = buildClientInsight(data);
+  const number = (value: number) => format.number(value);
 
   return (
     <div className="grid gap-5">
       <MotionStagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MotionStaggerItem><MetricCard label="Jobs found" value={insight.totalListings.toString()} body="Listings currently in your inbox." icon={BriefcaseBusiness} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label="Strong CV fits" value={insight.highFitCount.toString()} body={`${insight.averageFit}% average CV fit.`} icon={Sparkles} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label="Applied" value={insight.appliedCount.toString()} body={`${insight.applyRate}% of found jobs moved to applied.`} icon={Send} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label="Interviews/offers" value={insight.responseCount.toString()} body="Responses worth preparing for." icon={CheckCircle2} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label={t("jobsFound")} value={number(insight.totalListings)} body={t("jobsBody")} icon={BriefcaseBusiness} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label={t("strongFits")} value={number(insight.highFitCount)} body={t("averageFit", { value: number(insight.averageFit) })} icon={Sparkles} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label={t("applied")} value={number(insight.appliedCount)} body={t("applyRate", { value: number(insight.applyRate) })} icon={Send} /></MotionStaggerItem>
+        <MotionStaggerItem><MetricCard label={t("responses")} value={number(insight.responseCount)} body={t("responsesBody")} icon={CheckCircle2} /></MotionStaggerItem>
       </MotionStagger>
 
       <MotionReveal>
@@ -81,18 +85,19 @@ function MetricCard({
 }
 
 function NextActionCard({ data }: { data: DashboardData }) {
+  const t = useTranslations("Dashboard");
   const action = data.setup.hasAnalyzedCv
     ? {
-        title: "Add your job preferences",
-        body: "Tell JobScraper which roles, locations, and skills matter before choosing public job sources.",
-        cta: "Open Preferences",
+        title: t("addPreferencesTitle"),
+        body: t("addPreferencesBody"),
+        cta: t("openPreferences"),
         href: "/app/job-preferences",
         icon: SlidersHorizontal
       }
     : {
-        title: "Start with your CV",
-        body: "Upload and analyze your CV so JobScraper can extract skills and prepare more accurate job matches.",
-        cta: "Open CV Studio",
+        title: t("startCvTitle"),
+        body: t("startCvBody"),
+        cta: t("openCv"),
         href: "/app/resumes",
         icon: FileText
       };
@@ -102,7 +107,7 @@ function NextActionCard({ data }: { data: DashboardData }) {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">What to do next</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("whatNext")}</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">{action.title}</h2>
         </div>
         <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -125,24 +130,25 @@ function NextActionCard({ data }: { data: DashboardData }) {
 }
 
 function ChecklistCard({ data }: { data: DashboardData }) {
+  const t = useTranslations("Dashboard");
   const rows = [
     {
-      label: "CV analyzed",
+      label: t("cvAnalyzed"),
       done: data.setup.hasAnalyzedCv,
       href: "/app/resumes"
     },
     {
-      label: "Job preferences added",
+      label: t("preferencesAdded"),
       done: data.setup.hasPreferences,
       href: "/app/job-preferences"
     },
     {
-      label: "Sources connected",
+      label: t("sourcesConnected"),
       done: data.sources.length > 0,
       href: "/app/sources"
     },
     {
-      label: "Applications connected",
+      label: t("applicationsConnected"),
       done: data.applications.length > 0,
       href: "/app/applications"
     }
@@ -154,8 +160,8 @@ function ChecklistCard({ data }: { data: DashboardData }) {
 
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Search setup</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">Keep this simple</h2>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("searchSetup")}</p>
+      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("keepSimple")}</h2>
       <div className="mt-4 grid gap-2">
         {rows.map((row) => (
           <Link
@@ -165,7 +171,7 @@ function ChecklistCard({ data }: { data: DashboardData }) {
           >
             <span>{row.label}</span>
                   <span className={row.done ? "text-accent" : "text-muted-foreground"}>
-              {row.done ? "Done" : "To do"}
+              {row.done ? t("done") : t("toDo")}
             </span>
           </Link>
         ))}
@@ -175,10 +181,11 @@ function ChecklistCard({ data }: { data: DashboardData }) {
 }
 
 function TopJobsCard({ listings }: { listings: JobListing[] }) {
+  const t = useTranslations("Dashboard");
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Best matches</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">Jobs worth opening first</h2>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("bestMatches")}</p>
+      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("jobsWorth")}</h2>
       <div className="mt-4 grid gap-2">
         {listings.length ? (
           listings.map((listing) => (
@@ -200,7 +207,7 @@ function TopJobsCard({ listings }: { listings: JobListing[] }) {
           ))
         ) : (
           <p className="rounded-lg border border-border bg-background/70 p-3 text-sm text-muted-foreground">
-            No listings yet. Choose sources and run scraping to fill this.
+            {t("noListings")}
           </p>
         )}
       </div>
@@ -209,24 +216,25 @@ function TopJobsCard({ listings }: { listings: JobListing[] }) {
 }
 
 function PipelineCard({ insight }: { insight: ClientInsight }) {
+  const t = useTranslations("Dashboard");
   const rows: Array<{ label: string; stage: ApplicationStage; count: number }> = [
-    { label: "Saved", stage: "saved", count: insight.stageCounts.saved },
-    { label: "Applied", stage: "applied", count: insight.stageCounts.applied },
-    { label: "Interview", stage: "interview", count: insight.stageCounts.interview },
-    { label: "Offer", stage: "offer", count: insight.stageCounts.offer }
+    { label: t("saved"), stage: "saved", count: insight.stageCounts.saved },
+    { label: t("applied"), stage: "applied", count: insight.stageCounts.applied },
+    { label: t("interview"), stage: "interview", count: insight.stageCounts.interview },
+    { label: t("offer"), stage: "offer", count: insight.stageCounts.offer }
   ];
   const max = Math.max(...rows.map((row) => row.count), 1);
 
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Application tracker</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">Where your applications stand</h2>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("applicationTracker")}</p>
+      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("whereApplications")}</h2>
       <div className="mt-5 grid gap-3">
         {rows.map((row) => (
           <div key={row.stage}>
             <div className="mb-1 flex items-center justify-between gap-3 text-sm">
               <span className="font-medium">{row.label}</span>
-              <span className="text-muted-foreground">{row.count}</span>
+              <span className="tabular-nums text-muted-foreground">{row.count}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <MotionProgress

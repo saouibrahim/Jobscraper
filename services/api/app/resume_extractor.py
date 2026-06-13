@@ -24,27 +24,135 @@ def extract_resume_text(file_name: str, content_type: str | None, content: bytes
 
 
 def looks_like_resume(text: str) -> bool:
-    normalized = text.lower()
-    if len(normalized.split()) < 80:
+    normalized = _normalized_resume_text(text)
+    words = re.findall(r"\b[\w+#.-]+\b", normalized, flags=re.UNICODE)
+    if len(words) < 30:
         return False
-    markers = [
-        "experience",
-        "employment",
-        "work history",
-        "education",
-        "skills",
-        "projects",
-        "certifications",
-        "linkedin",
-        "github",
-        "resume",
-        "curriculum vitae",
-        "professional summary",
-    ]
-    marker_hits = sum(1 for marker in markers if marker in normalized)
-    contact_signal = bool(re.search(r"[\w.\-+]+@[\w.\-]+\.\w+", normalized)) or "linkedin" in normalized
-    role_signal = any(token in normalized for token in ["engineer", "developer", "analyst", "manager", "designer", "consultant", "scientist"])
-    return marker_hits >= 2 and (contact_signal or role_signal)
+
+    section_hits = sum(
+        1
+        for markers in RESUME_SECTION_MARKERS
+        if any(marker in normalized for marker in markers)
+    )
+    contact_signal = bool(
+        EMAIL_RE.search(normalized)
+        or PHONE_RE.search(normalized)
+        or any(marker in normalized for marker in ("linkedin", "github", "portfolio", "behance"))
+    )
+    date_signal = bool(
+        re.search(r"\b(?:19|20)\d{2}\b", normalized)
+        or any(marker in normalized for marker in PRESENT_MARKERS)
+    )
+    role_signal = any(token in normalized for token in ROLE_MARKERS)
+    skill_signal = sum(1 for token in SKILL_MARKERS if token in normalized) >= 2
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    structured_signal = len(lines) >= 5 and sum(
+        1
+        for line in lines
+        if re.match(r"^\s*(?:[-*•▪◦]|\d+[.)])\s+", line)
+        or (2 <= len(line.split()) <= 8 and len(line) <= 70)
+    ) >= 2
+
+    score = 0
+    score += 2 if contact_signal else 0
+    score += min(section_hits, 4)
+    score += 1 if date_signal else 0
+    score += 1 if role_signal else 0
+    score += 1 if skill_signal else 0
+    score += 1 if structured_signal else 0
+    score += 1 if len(words) >= 80 else 0
+
+    has_resume_structure = section_hits >= 1 or (
+        contact_signal and date_signal and structured_signal
+    )
+    return score >= 5 and has_resume_structure
+
+
+def _normalized_resume_text(text: str) -> str:
+    return " ".join(text.casefold().replace("\u00a0", " ").split())
+
+
+EMAIL_RE = re.compile(r"[\w.\-+]+@[\w.\-]+\.\w+", flags=re.UNICODE)
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d .()\-]{7,}\d)(?!\d)")
+PRESENT_MARKERS = (
+    "present",
+    "current",
+    "aujourd'hui",
+    "actuel",
+    "actualidad",
+    "gegenwart",
+    "heute",
+    "حالي",
+    "حتى الآن",
+    "वर्तमान",
+)
+RESUME_SECTION_MARKERS = (
+    ("experience", "employment", "work history", "expérience", "experiencia", "berufserfahrung", "الخبرة", "अनुभव"),
+    ("education", "formation", "études", "educación", "ausbildung", "التعليم", "शिक्षा"),
+    ("skills", "competencies", "compétences", "habilidades", "kenntnisse", "المهارات", "कौशल"),
+    ("projects", "projets", "proyectos", "projekte", "المشاريع", "परियोजन"),
+    ("certifications", "certificates", "zertifikate", "الشهادات", "प्रमाणपत्र"),
+    ("languages", "langues", "idiomas", "sprachen", "اللغات", "भाषा"),
+    ("volunteering", "volunteer", "bénévolat", "voluntariado", "ehrenamt", "التطوع", "स्वयंसेवा"),
+    ("summary", "profile", "objective", "profil", "resumen", "perfil", "kurzprofil", "نبذة", "الهدف", "प्रोफ़ाइल"),
+    ("awards", "achievements", "réalisations", "logros", "auszeichnungen", "الإنجازات", "उपलब्धि"),
+)
+ROLE_MARKERS = (
+    "engineer",
+    "developer",
+    "analyst",
+    "manager",
+    "designer",
+    "consultant",
+    "scientist",
+    "technician",
+    "specialist",
+    "student",
+    "graduate",
+    "intern",
+    "ingénieur",
+    "développeur",
+    "analyste",
+    "étudiant",
+    "ingeniero",
+    "desarrollador",
+    "estudiante",
+    "ingenieur",
+    "entwickler",
+    "مهندس",
+    "محلل",
+    "طالب",
+    "مطور",
+    "इंजीनियर",
+    "डेवलपर",
+    "विश्लेषक",
+    "छात्र",
+)
+SKILL_MARKERS = (
+    "python",
+    "javascript",
+    "typescript",
+    "java",
+    "sql",
+    "excel",
+    "linux",
+    "aws",
+    "azure",
+    "docker",
+    "communication",
+    "leadership",
+    "research",
+    "analysis",
+    "gestion de projet",
+    "analyse",
+    "kommunikation",
+    "projektmanagement",
+    "التواصل",
+    "البرمجة",
+    "تحليل",
+    "संचार",
+    "विश्लेषण",
+)
 
 
 def _validate_resume_upload(file_name: str, content_type: str, content: bytes) -> None:
@@ -178,12 +286,23 @@ def _extract_pdf(content: bytes) -> str:
     except Exception:
         pass
 
-    text = max(candidates, key=_text_quality, default="")
+    text = max(candidates, key=_multilingual_text_quality, default="")
     if not text:
         raise ResumeExtractionError(
             "This PDF did not contain readable text. Export it from Canva with selectable text, or upload a DOCX file."
         )
     return text
+
+
+def _multilingual_text_quality(text: str) -> tuple[int, int, int]:
+    normalized = _normalized_resume_text(text)
+    words = re.findall(r"\b[\w][\w.+#/-]*", text, flags=re.UNICODE)
+    resume_markers = sum(
+        any(marker in normalized for marker in markers)
+        for markers in RESUME_SECTION_MARKERS
+    )
+    readable_lines = sum(1 for line in text.splitlines() if len(line.strip()) >= 3)
+    return resume_markers, len(words), readable_lines
 
 
 def _text_quality(text: str) -> tuple[int, int, int]:

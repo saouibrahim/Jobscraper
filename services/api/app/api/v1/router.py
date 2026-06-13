@@ -1515,7 +1515,10 @@ def _ensure_resume_text_is_resume(text: str) -> None:
     if not looks_like_resume(text):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This file does not look like a real CV. Upload a resume with work history, education, skills, and contact or role information.",
+            detail=(
+                "This file does not look like a CV yet. Upload a resume containing contact details and sections such as "
+                "education, skills, projects, experience, certifications, languages, or achievements."
+            ),
         )
 
 

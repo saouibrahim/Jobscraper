@@ -4,11 +4,11 @@
 
 :root {
   color-scheme: light;
-  --background: 210 40% 98%;
+  --background: 214 36% 97%;
   --foreground: 221 39% 11%;
-  --muted: 214 100% 97%;
-  --muted-foreground: 215 16% 47%;
-  --border: 214 32% 91%;
+  --muted: 214 32% 94%;
+  --muted-foreground: 215 18% 42%;
+  --border: 214 28% 87%;
   --card: 0 0% 100%;
   --card-foreground: 221 39% 11%;
   --primary: 221 83% 53%;
@@ -19,6 +19,7 @@
   --navy: 219 49% 8%;
   --deep-blue: 224 64% 33%;
   --danger: 0 84% 60%;
+  --shadow-soft: 0 1px 2px hsl(221 39% 11% / 0.05), 0 14px 36px hsl(221 39% 11% / 0.08);
 }
 
 .dark {
@@ -38,6 +39,7 @@
   --navy: 219 49% 8%;
   --deep-blue: 224 64% 33%;
   --danger: 0 84% 60%;
+  --shadow-soft: 0 1px 2px hsl(0 0% 0% / 0.22), 0 18px 48px hsl(0 0% 0% / 0.22);
 }
 
 * {
@@ -67,11 +69,23 @@ body {
     "Segoe UI",
     sans-serif;
   transition: background-color 180ms ease, color 180ms ease;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
+}
+
+button,
+a,
+select,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :where(button, a[href]).bg-primary:hover {
@@ -99,10 +113,33 @@ input {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  direction: ltr;
   background:
     radial-gradient(circle at 78% 26%, hsl(var(--primary) / 0.28), transparent 32rem),
     radial-gradient(circle at 88% 76%, hsl(var(--accent) / 0.18), transparent 24rem),
     linear-gradient(110deg, hsl(var(--navy)) 0%, hsl(var(--navy)) 52%, hsl(var(--deep-blue)) 100%);
+}
+
+[dir="rtl"] .hero-crawler-scene::after {
+  background: linear-gradient(270deg, hsl(var(--navy)) 0%, hsl(var(--navy) / 0.96) 42%, transparent 76%);
+}
+
+[dir="rtl"] .crawler-suitcase {
+  right: auto;
+  left: clamp(2rem, 9vw, 11rem);
+  transform: rotate(2deg);
+}
+
+[dir="rtl"] .crawler-spider {
+  right: auto;
+  left: clamp(8rem, 22vw, 24rem);
+}
+
+[dir="rtl"] .crawler-job-card,
+[dir="rtl"] .crawler-signal,
+[dir="rtl"] .crawler-thread,
+[dir="rtl"] .crawler-radar {
+  display: none;
 }
 
 .hero-crawler-scene::after {
@@ -464,6 +501,10 @@ input {
     background: linear-gradient(180deg, hsl(var(--navy)) 0%, hsl(var(--navy) / 0.92) 56%, transparent 100%);
   }
 
+  [dir="rtl"] .hero-crawler-scene::after {
+    background: linear-gradient(180deg, hsl(var(--navy)) 0%, hsl(var(--navy) / 0.94) 62%, transparent 100%);
+  }
+
   .crawler-suitcase {
     right: -10rem;
     top: 57%;
@@ -474,6 +515,16 @@ input {
   .crawler-spider {
     right: 2rem;
     top: 56%;
+  }
+
+  [dir="rtl"] .crawler-suitcase {
+    right: auto;
+    left: -10rem;
+  }
+
+  [dir="rtl"] .crawler-spider {
+    right: auto;
+    left: 2rem;
   }
 
   .crawler-job-card,
