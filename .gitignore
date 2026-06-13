@@ -122,3 +122,6 @@ desktop.ini
 !**/Dockerfile
 !**/*.example
 !**/*.template
+
+# agent-based generated files adn skills
+.agents/
