@@ -205,12 +205,14 @@ class JobSourceDiscoveryRequest(BaseModel):
     country: str = Field(min_length=1, max_length=120)
     city: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)
+    locations: list[str] = Field(default_factory=list, max_length=40)
     keywords: list[str] = Field(default_factory=list, max_length=12)
     remote_allowed: bool = True
 
 
 class JobSourceChoiceRead(BaseModel):
     id: str
+    adapter_id: str
     name: str
     type: SourceType
     recommended: bool
@@ -231,6 +233,7 @@ class JobSourceSaveRequest(BaseModel):
     country: str = Field(min_length=1, max_length=120)
     city: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)
+    locations: list[str] = Field(default_factory=list, max_length=40)
     keywords: list[str] = Field(default_factory=list, max_length=12)
     selected_sources: list[str] = Field(min_length=1, max_length=12)
     remote_allowed: bool = True
@@ -285,6 +288,7 @@ class JobSearchStartRequest(BaseModel):
     country: str = Field(min_length=1, max_length=120)
     city: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)
+    locations: list[str] = Field(default_factory=list, max_length=40)
     keywords: list[str] = Field(default_factory=list, max_length=12)
     selected_sources: list[str] = Field(min_length=1, max_length=12)
     cv_profile_id: str | None = None

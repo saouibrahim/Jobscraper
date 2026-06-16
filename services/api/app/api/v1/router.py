@@ -528,6 +528,7 @@ def save_job_search_sources(
         country=payload.country,
         city=payload.city,
         region=payload.region,
+        locations=payload.locations,
         keywords=payload.keywords,
         remote_allowed=payload.remote_allowed,
     )
@@ -552,7 +553,19 @@ def save_job_search_sources(
         source_payload = source_create_from_choice(choice, discovery_payload)
         existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
         if existing_source is not None:
-            resolved_sources.append(existing_source)
+            resolved_sources.append(
+                repo.update_source(
+                    existing_source.id,
+                    SourceUpdate(
+                        name=source_payload.name,
+                        type=source_payload.type,
+                        url=source_payload.url,
+                        is_active=source_payload.is_active,
+                        cadence_minutes=source_payload.cadence_minutes,
+                        tags=source_payload.tags,
+                    ),
+                )
+            )
         elif not any(
             str(item.url) == str(source_payload.url) and item.name == source_payload.name
             for item in pending_sources
@@ -609,6 +622,7 @@ def start_job_search(
         country=payload.country,
         city=payload.city,
         region=payload.region,
+        locations=payload.locations,
         keywords=payload.keywords,
         remote_allowed=payload.remote_allowed,
     )
@@ -633,7 +647,19 @@ def start_job_search(
         source_payload = source_create_from_choice(choice, discovery_payload)
         existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
         if existing_source is not None:
-            resolved_sources.append(existing_source)
+            resolved_sources.append(
+                repo.update_source(
+                    existing_source.id,
+                    SourceUpdate(
+                        name=source_payload.name,
+                        type=source_payload.type,
+                        url=source_payload.url,
+                        is_active=source_payload.is_active,
+                        cadence_minutes=source_payload.cadence_minutes,
+                        tags=source_payload.tags,
+                    ),
+                )
+            )
         elif not any(
             str(item.url) == str(source_payload.url) and item.name == source_payload.name
             for item in pending_sources

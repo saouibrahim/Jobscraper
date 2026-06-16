@@ -131,14 +131,19 @@ docker compose --profile app --profile web config
 
 ## Try Source Discovery Locally
 
-With the API and scraper running, discover location-aware public sources:
+Save Preferences first. Target locations are stored as either a whole supported
+country (`France`) or one or more specific cities (`Paris, France`,
+`Lyon, France`). Source discovery then reads those preferences instead of
+maintaining a second search form.
+
+With the API and scraper running, discover the verified France market pack:
 
 ```powershell
 Invoke-RestMethod `
   -Method Post `
   -Uri http://localhost:8000/v1/job-search/discover-sources `
   -ContentType "application/json" `
-  -Body '{"country":"France","city":"Paris","keywords":["data scientist","machine learning engineer"],"remote_allowed":true}'
+  -Body '{"country":"France","city":"Paris","locations":["Paris, France","Lyon, France"],"keywords":["data scientist","machine learning engineer"],"remote_allowed":true}'
 ```
 
 Start a progressive run:
@@ -148,7 +153,7 @@ Invoke-RestMethod `
   -Method Post `
   -Uri http://localhost:8000/v1/job-search/start `
   -ContentType "application/json" `
-  -Body '{"country":"France","city":"Paris","keywords":["data scientist"],"selected_sources":["greenhouse","lever"],"remote_allowed":true}'
+  -Body '{"country":"France","city":"Paris","locations":["Paris, France","Lyon, France"],"keywords":["data scientist"],"selected_sources":["fr_mistral_lever","fr_qonto_lever","fr_alan_ashby"],"remote_allowed":true}'
 ```
 
 Then poll the returned run ID:
@@ -157,9 +162,15 @@ Then poll the returned run ID:
 Invoke-RestMethod http://localhost:8000/v1/job-search/runs/YOUR_RUN_ID/listings
 ```
 
-The web flow is the same: go to Sources, enter location and keywords, find sources, select choices, and start scraping. The app redirects to Listings and refreshes while results arrive.
+The web flow is the same: choose countries or cities in Preferences, open
+Sources, find the verified market coverage, save the choices, and start
+scraping from Listings. The Listings page refreshes while results arrive.
 
-The default selectable ATS examples are live public feeds for Greenhouse, 360Learning on Lever, Ashby, and SmartRecruiters. Future adapter stubs are shown as unavailable and cannot be selected.
+France currently uses live public feeds for Mistral AI and Qonto on Lever, Alan
+on Ashby, and 360Learning on Lever. France Travail and Adzuna appear only when
+their API credentials are configured. Earlier informational APEC, Welcome to
+the Jungle, and Wellfound records are retired during state loading because they
+do not yet have production-ready executable connectors.
 
 The landing-page discovery demo reads current jobs from public ATS feeds and
 opens the returned job-detail URL, not a company careers homepage. The

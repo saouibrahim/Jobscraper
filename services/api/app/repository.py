@@ -58,6 +58,12 @@ from app.models import (
 
 DEMO_TENANT_ID = "tenant_demo"
 DEMO_USER_ID = "user_demo"
+RETIRED_SOURCE_TAG = "retired-unsupported"
+RETIRED_JOB_SEARCH_ADAPTERS = {
+    "adapter:apec",
+    "adapter:welcome_to_the_jungle",
+    "adapter:wellfound",
+}
 _current_user_id: ContextVar[str] = ContextVar("current_user_id", default=DEMO_USER_ID)
 _current_tenant_id: ContextVar[str] = ContextVar("current_tenant_id", default=DEMO_TENANT_ID)
 
@@ -174,6 +180,7 @@ class InMemoryRepository:
             self.preferences_by_user = _load_collection(payload.get("preferences_by_user"), JobSearchPreferences)
             self.profile = self.profiles.get(DEMO_USER_ID, self.profile)
             self.preferences = self.preferences_by_user.get(DEMO_USER_ID, self.preferences)
+            self._retire_unsupported_job_search_sources()
 
     def get_me(self) -> UserProfile:
         profile = self.profiles.get(_current_user_id.get(), self.profile)
@@ -471,7 +478,11 @@ class InMemoryRepository:
             return updated
 
     def list_sources(self, tenant_id: str | None = None) -> list[SourceRead]:
-        return self._list_for_tenant(self.sources, tenant_id)
+        return [
+            source
+            for source in self._list_for_tenant(self.sources, tenant_id)
+            if RETIRED_SOURCE_TAG not in source.tags
+        ]
 
     def list_due_sources(self, max_sources: int = 25) -> list[SourceRead]:
         now = _now()
@@ -643,6 +654,7 @@ class InMemoryRepository:
         self, payload: SourceCreate, tenant_id: str | None = None
     ) -> SourceRead | None:
         target_tenant = tenant_id or _current_tenant_id.get()
+        connector_tag = next((tag for tag in payload.tags if tag.startswith("connector:")), None)
         adapter_tag = next((tag for tag in payload.tags if tag.startswith("adapter:")), None)
         country_tag = next((tag for tag in payload.tags if tag.startswith("country:")), None)
         city_tag = next((tag for tag in payload.tags if tag.startswith("city:")), None)
@@ -651,11 +663,44 @@ class InMemoryRepository:
                 if source.tenant_id != target_tenant:
                     continue
                 source_tags = set(source.tags)
-                if adapter_tag and adapter_tag in source_tags and country_tag in source_tags and (city_tag is None or city_tag in source_tags):
+                if RETIRED_SOURCE_TAG in source_tags:
+                    continue
+                if connector_tag and connector_tag in source_tags and country_tag in source_tags:
                     return source
-                if _normalize_url(str(source.url)) == _normalize_url(str(payload.url)) and source.name == payload.name:
+                if (
+                    not connector_tag
+                    and adapter_tag
+                    and adapter_tag in source_tags
+                    and country_tag in source_tags
+                    and (city_tag is None or city_tag in source_tags)
+                    and _normalize_url(str(source.url)) == _normalize_url(str(payload.url))
+                ):
+                    return source
+                if (
+                    _normalize_url(str(source.url)) == _normalize_url(str(payload.url))
+                    and source.name == payload.name
+                ):
                     return source
         return None
+
+    def _retire_unsupported_job_search_sources(self) -> None:
+        now = _now()
+        for source_id, source in list(self.sources.items()):
+            tags = set(source.tags)
+            if (
+                "job-search" not in tags
+                or RETIRED_SOURCE_TAG in tags
+                or not tags.intersection(RETIRED_JOB_SEARCH_ADAPTERS)
+            ):
+                continue
+            self.sources[source_id] = _copy_model(
+                source,
+                update={
+                    "is_active": False,
+                    "tags": [*source.tags, RETIRED_SOURCE_TAG],
+                    "updated_at": now,
+                },
+            )
 
     def activate_sources(self, tenant_id: str, source_ids: list[str]) -> None:
         active = set(source_ids)

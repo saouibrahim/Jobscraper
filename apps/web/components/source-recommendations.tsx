@@ -37,6 +37,7 @@ export function SourceRecommendations({
   const [region, setRegion] = useState("");
   const [keywords, setKeywords] = useState("data scientist, machine learning engineer");
   const [remoteAllowed, setRemoteAllowed] = useState(true);
+  const [targetLocations, setTargetLocations] = useState<string[]>([]);
   const [sources, setSources] = useState<JobSourceChoice[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [selectionLimit, setSelectionLimit] = useState(STARTER_SOURCE_LIMIT);
@@ -65,6 +66,7 @@ export function SourceRecommendations({
         setPlanName(planLabel(tenant?.plan ?? "starter"));
       }
       setPreferencesReady(Boolean(preferences?.target_titles?.length && preferences.target_locations?.length && preferences.skills?.length));
+      setTargetLocations(preferences?.target_locations ?? []);
       if (preferences?.target_locations?.[0]) {
         const location = parsePreferredLocation(preferences.target_locations);
         setCountry(location.country || "France");
@@ -103,6 +105,7 @@ export function SourceRecommendations({
         country: country.trim(),
         city: city.trim() || null,
         region: region.trim() || null,
+        locations: targetLocations,
         keywords: parsedKeywords,
         remote_allowed: remoteAllowed
       });
@@ -130,7 +133,7 @@ export function SourceRecommendations({
         title: "Location source discovery failed",
         message: errorDetail(error),
         severity: "medium",
-        context: { country, city, region, keywords: parsedKeywords }
+        context: { country, city, region, locations: targetLocations, keywords: parsedKeywords }
       });
       setStatus(null);
       notify({
@@ -167,6 +170,7 @@ export function SourceRecommendations({
         country: country.trim(),
         city: city.trim() || null,
         region: region.trim() || null,
+        locations: targetLocations,
         keywords: parsedKeywords,
         remote_allowed: remoteAllowed,
         selected_sources: selected
@@ -189,7 +193,7 @@ export function SourceRecommendations({
         title: "Saving job sources failed",
         message: errorDetail(error),
         severity: "high",
-        context: { selected, country, city, region, keywords: parsedKeywords }
+        context: { selected, country, city, region, locations: targetLocations, keywords: parsedKeywords }
       });
       setStatus(null);
       notify({
@@ -232,10 +236,19 @@ export function SourceRecommendations({
           </p>
           <div className="mt-5 grid gap-3">
             <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
-                <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
-                {[city, region, country].filter(Boolean).join(", ") || t("locationNotSet")}
-              </span>
+              {targetLocations.length ? (
+                targetLocations.map((location) => (
+                  <span key={location} className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
+                    <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+                    {location}
+                  </span>
+                ))
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
+                  <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+                  {t("locationNotSet")}
+                </span>
+              )}
               {parsedKeywords.map((keyword) => (
                 <span key={keyword} className="rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium">
                   {keyword}

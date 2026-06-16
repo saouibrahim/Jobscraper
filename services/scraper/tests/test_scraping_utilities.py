@@ -389,7 +389,46 @@ class ScrapingUtilityTests(unittest.TestCase):
                     raw={},
                 )
 
-                self.assertEqual(len(runner._filter_jobs([job], source)), 1)
+        self.assertEqual(len(runner._filter_jobs([job], source)), 1)
+
+    def test_remote_role_explicitly_tied_to_another_country_is_rejected(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.LEVER,
+            url="https://api.lever.co/v0/postings/example?mode=json",
+            metadata={
+                "tags": [
+                    "keyword:Software Engineer",
+                    "city:Paris",
+                    "country:France",
+                    "remote-allowed",
+                ]
+            },
+        )
+        runner = ScraplingJobRunner()
+        jobs = [
+            runner._raw_api_job(
+                source,
+                title="Software Engineer",
+                company="Example",
+                location="Spain, Remote",
+                description="Remote work is available within Spain.",
+                apply_url="https://example.com/spain-remote",
+                raw={},
+            ),
+            runner._raw_api_job(
+                source,
+                title="Software Engineer",
+                company="Example",
+                location="Remote - Europe",
+                description="Work remotely from Europe.",
+                apply_url="https://example.com/europe-remote",
+                raw={},
+            ),
+        ]
+
+        filtered = runner._filter_jobs(jobs, source)
+
+        self.assertEqual([job.apply_url for job in filtered], ["https://example.com/europe-remote"])
 
 
 class LiveJobSourceSmokeTests(unittest.TestCase):

@@ -17,16 +17,14 @@ import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isInitialLoading, isRefreshing } = useLiveDashboardData(initialDashboard);
 
+  if (isInitialLoading) {
+    return <WorkspaceLoading fullScreen />;
+  }
+
   return (
     <AppFrame title="Dashboard" eyebrow="Job search progress">
-      {isInitialLoading ? (
-        <WorkspaceLoading />
-      ) : (
-        <>
-          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-          <AnalyticsInsights data={dashboard.data} />
-        </>
-      )}
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+      <AnalyticsInsights data={dashboard.data} />
     </AppFrame>
   );
 }
@@ -43,21 +41,19 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
     });
   }, []);
 
+  if (isInitialLoading) {
+    return <WorkspaceLoading fullScreen />;
+  }
+
   return (
     <AppFrame title="Listings" eyebrow="Job inbox">
-      {isInitialLoading ? (
-        <WorkspaceLoading />
-      ) : (
-        <>
-          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-          <ListingsTable
-            listings={dashboard.data.listings}
-            sources={dashboard.data.sources}
-            activeRunId={activeRunId}
-            onChanged={refresh}
-          />
-        </>
-      )}
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+      <ListingsTable
+        listings={dashboard.data.listings}
+        sources={dashboard.data.sources}
+        activeRunId={activeRunId}
+        onChanged={refresh}
+      />
     </AppFrame>
   );
 }
@@ -65,19 +61,17 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 export function SourcesView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
+  if (isInitialLoading) {
+    return <WorkspaceLoading fullScreen />;
+  }
+
   return (
     <AppFrame title="Sources" eyebrow="Scraping operations">
-      {isInitialLoading ? (
-        <WorkspaceLoading />
-      ) : (
-        <>
-          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-          <ScrapingExplainer />
-          <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-          <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-          <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
-        </>
-      )}
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+      <ScrapingExplainer />
+      <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+      <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
+      <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
     </AppFrame>
   );
 }
@@ -85,16 +79,14 @@ export function SourcesView({ initialDashboard }: { initialDashboard: DashboardR
 export function ApplicationsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
+  if (isInitialLoading) {
+    return <WorkspaceLoading fullScreen />;
+  }
+
   return (
     <AppFrame title="Applications" eyebrow="CRM pipeline">
-      {isInitialLoading ? (
-        <WorkspaceLoading />
-      ) : (
-        <>
-          <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-          <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
-        </>
-      )}
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
+      <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
     </AppFrame>
   );
 }

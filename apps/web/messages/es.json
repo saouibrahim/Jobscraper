@@ -87,6 +87,38 @@
       "strongFits": "buenas coincidencias"
     }
   },
+  "LandingDemo": {
+    "eyebrow": "Descubrimiento de empleos en directo",
+    "title": "Abre oportunidades reales, no enlaces genéricos.",
+    "description": "Elige un puesto y un país. Esta demostración consulta fuentes ATS públicas y enlaza directamente con ofertas actualmente publicadas.",
+    "jobType": "Tipo de empleo",
+    "country": "País",
+    "availability": "La disponibilidad cambia cuando las empresas publican o cierran puestos. JobScraper actualiza estas fuentes públicas en lugar de conservar enlaces caducados.",
+    "listingsTitle": "Ofertas públicas en directo",
+    "feedsResponded": "{count, plural, =1 {Respondió 1 fuente ATS} other {Respondieron # fuentes ATS}}",
+    "checkingFeeds": "Comprobando fuentes ATS públicas",
+    "ranked": "Ordenadas por relevancia",
+    "loadingTitle": "Comprobando ofertas en directo",
+    "loadingBody": "Buscando puestos actuales de {role}.",
+    "errorTitle": "La demostración no pudo acceder a sus fuentes",
+    "errorBody": "Las fuentes de empleo no están disponibles temporalmente. Inténtalo de nuevo en unos instantes.",
+    "closestMatch": "No había una coincidencia exacta para {country}. Estas son las ofertas en directo más cercanas.",
+    "demoRelevance": "{score}% de relevancia en la demo",
+    "openJob": "Abrir oferta",
+    "empty": "Las fuentes no devolvieron ofertas en directo. Prueba otro filtro.",
+    "jobTypes": {
+      "productEngineer": "Ingeniero de producto",
+      "dataAnalyst": "Analista de datos",
+      "marketingManager": "Responsable de marketing",
+      "uxDesigner": "Diseñador UX"
+    },
+    "countries": {
+      "france": "Francia",
+      "unitedStates": "Estados Unidos",
+      "unitedKingdom": "Reino Unido",
+      "germany": "Alemania"
+    }
+  },
   "Footer": {
     "description": "Encuentra, organiza y aprovecha oportunidades automáticamente con una clasificación inteligente.",
     "product": "Producto",
@@ -159,6 +191,16 @@
     "languages": "Idiomas",
     "targetTitles": "Puestos objetivo",
     "targetLocations": "Ubicaciones objetivo",
+    "targetLocationsHelp": "Elige un país completo para buscar en todo su territorio o selecciona una o varias ciudades. Puedes combinar varios países y ciudades.",
+    "searchLocations": "Buscar países o ciudades",
+    "wholeCountry": "Cualquier lugar de {country}",
+    "wholeCountrySelected": "País completo seleccionado",
+    "citiesSelected": "{count, plural, =1 {1 ciudad seleccionada} other {# ciudades seleccionadas}}",
+    "chooseCountryOrCities": "Elegir país o ciudades",
+    "removeLocation": "Eliminar {location}",
+    "clearLocations": "Borrar ubicaciones",
+    "legacyLocationsKept": "Las ubicaciones personalizadas guardadas anteriormente se mantienen hasta que las elimines.",
+    "noLocationsFound": "Ningún país o ciudad compatible coincide con la búsqueda.",
     "remotePreference": "Preferencia de trabajo remoto",
     "seniority": "Nivel de experiencia",
     "minimumSalary": "Salario mínimo",

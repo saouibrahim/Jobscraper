@@ -6,19 +6,22 @@ from app.config import settings
 from app.models import SourceRead, SourceType
 
 
+PUBLIC_FEED_ADAPTERS = {
+    "greenhouse",
+    "lever",
+    "ashby",
+    "smartrecruiters",
+    "teamtailor",
+    "france_travail",
+    "usajobs",
+    "adzuna",
+    "jooble",
+}
+
+
 def _scraper_source_type(source: SourceRead) -> str:
     adapter = _adapter_id(source)
-    if adapter in {
-        "greenhouse",
-        "lever",
-        "ashby",
-        "smartrecruiters",
-        "teamtailor",
-        "france_travail",
-        "usajobs",
-        "adzuna",
-        "jooble",
-    }:
+    if adapter in PUBLIC_FEED_ADAPTERS:
         return adapter
     url = str(source.url).lower()
     name = source.name.lower()
@@ -51,6 +54,8 @@ def _fetch_mode(source: SourceRead) -> str:
     tags = {tag.lower() for tag in source.tags}
     if "stealth" in tags:
         return "stealth"
+    if _adapter_id(source) in PUBLIC_FEED_ADAPTERS:
+        return "static"
     if "dynamic" in tags or source.type in {SourceType.ats, SourceType.company_site}:
         return "dynamic"
     return "static"

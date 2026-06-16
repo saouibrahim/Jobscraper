@@ -495,7 +495,7 @@ class ScraplingJobRunner:
             cities,
             regions,
             countries,
-            remote_allowed and is_remote,
+            remote_allowed and is_remote and _remote_location_matches(location, countries),
         )
         if (cities or regions or countries) and location_score <= 0:
             return 0
@@ -647,6 +647,40 @@ LOCATION_ALIASES = {
     "united arab emirates": ("united arab emirates", "uae"),
     "uae": ("united arab emirates", "uae"),
 }
+COUNTRY_LOCATION_MARKERS = {
+    "austria": ("austria",),
+    "belgium": ("belgium", "belgique"),
+    "china": ("china",),
+    "czech republic": ("czech republic", "czechia"),
+    "denmark": ("denmark",),
+    "finland": ("finland",),
+    "france": ("france",),
+    "germany": ("germany", "deutschland"),
+    "india": ("india",),
+    "indonesia": ("indonesia",),
+    "ireland": ("ireland",),
+    "italy": ("italy", "italia"),
+    "japan": ("japan",),
+    "luxembourg": ("luxembourg",),
+    "malaysia": ("malaysia",),
+    "netherlands": ("netherlands", "the netherlands"),
+    "philippines": ("philippines",),
+    "poland": ("poland",),
+    "portugal": ("portugal",),
+    "qatar": ("qatar",),
+    "saudi arabia": ("saudi arabia",),
+    "singapore": ("singapore",),
+    "south korea": ("south korea", "korea"),
+    "spain": ("spain", "espana"),
+    "sweden": ("sweden",),
+    "switzerland": ("switzerland", "suisse"),
+    "taiwan": ("taiwan",),
+    "thailand": ("thailand",),
+    "united arab emirates": ("united arab emirates", "uae"),
+    "united kingdom": ("united kingdom", "great britain", "uk"),
+    "united states": ("united states", "usa", "u s"),
+    "vietnam": ("vietnam",),
+}
 ADZUNA_COUNTRY_CODES = {
     "australia": "au",
     "austria": "at",
@@ -697,6 +731,32 @@ def _location_matches(location: str, requested: str) -> bool:
     normalized_requested = _normalized_text(requested)
     aliases = LOCATION_ALIASES.get(normalized_requested, (normalized_requested,))
     return any(alias in location for alias in aliases)
+
+
+def _remote_location_matches(location: str, requested_countries: list[str]) -> bool:
+    if not requested_countries:
+        return True
+    explicit_countries = {
+        country
+        for country, markers in COUNTRY_LOCATION_MARKERS.items()
+        if any(_contains_location_marker(location, marker) for marker in markers)
+    }
+    if not explicit_countries:
+        return True
+    return any(
+        any(
+            _contains_location_marker(location, marker)
+            for marker in COUNTRY_LOCATION_MARKERS.get(
+                _normalized_text(country),
+                (_normalized_text(country),),
+            )
+        )
+        for country in requested_countries
+    )
+
+
+def _contains_location_marker(location: str, marker: str) -> bool:
+    return f" {_normalized_text(marker)} " in f" {location} "
 
 
 def _required_env(name: str) -> str:

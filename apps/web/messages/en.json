@@ -87,6 +87,38 @@
       "strongFits": "strong fits"
     }
   },
+  "LandingDemo": {
+    "eyebrow": "Live job discovery",
+    "title": "Open real opportunities, not placeholder links.",
+    "description": "Choose a role and country. This preview reads public ATS feeds and links directly to currently published job details.",
+    "jobType": "Type of job",
+    "country": "Country",
+    "availability": "Availability changes when employers publish or close roles. JobScraper refreshes these public sources instead of keeping expired job URLs.",
+    "listingsTitle": "Live public listings",
+    "feedsResponded": "{count, plural, =1 {1 ATS feed responded} other {# ATS feeds responded}}",
+    "checkingFeeds": "Checking public ATS feeds",
+    "ranked": "Relevance ranked",
+    "loadingTitle": "Checking live job feeds",
+    "loadingBody": "Looking for current {role} roles.",
+    "errorTitle": "The live preview could not reach its sources",
+    "errorBody": "Live job sources are temporarily unavailable. Please try again shortly.",
+    "closestMatch": "No exact {country} match was available in the responding feeds, so these are the closest live roles.",
+    "demoRelevance": "{score}% demo relevance",
+    "openJob": "Open job",
+    "empty": "No live listings were returned by the responding feeds. Try another filter.",
+    "jobTypes": {
+      "productEngineer": "Product Engineer",
+      "dataAnalyst": "Data Analyst",
+      "marketingManager": "Marketing Manager",
+      "uxDesigner": "UX Designer"
+    },
+    "countries": {
+      "france": "France",
+      "unitedStates": "United States",
+      "unitedKingdom": "United Kingdom",
+      "germany": "Germany"
+    }
+  },
   "Footer": {
     "description": "Find, organize, and act on job opportunities automatically, with intelligent matching helping you prioritize the best ones.",
     "product": "Product",
@@ -159,6 +191,16 @@
     "languages": "Languages",
     "targetTitles": "Target titles",
     "targetLocations": "Target locations",
+    "targetLocationsHelp": "Choose an entire country for nationwide coverage, or select one or more specific cities. You can combine several countries and cities.",
+    "searchLocations": "Search countries or cities",
+    "wholeCountry": "Anywhere in {country}",
+    "wholeCountrySelected": "Whole country selected",
+    "citiesSelected": "{count, plural, =1 {1 city selected} other {# cities selected}}",
+    "chooseCountryOrCities": "Choose country or cities",
+    "removeLocation": "Remove {location}",
+    "clearLocations": "Clear locations",
+    "legacyLocationsKept": "Previously saved custom locations are kept until you remove them.",
+    "noLocationsFound": "No supported country or city matches this search.",
     "remotePreference": "Remote preference",
     "seniority": "Seniority",
     "minimumSalary": "Minimum salary",

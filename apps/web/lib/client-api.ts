@@ -170,12 +170,14 @@ export type JobSourceDiscoveryPayload = {
   country: string;
   city?: string | null;
   region?: string | null;
+  locations?: string[];
   keywords: string[];
   remote_allowed: boolean;
 };
 
 export type JobSourceChoice = {
   id: string;
+  adapter_id: string;
   name: string;
   type: SourceCreatePayload["type"];
   recommended: boolean;

@@ -38,9 +38,12 @@ export function MotionReveal({
   return (
     <m.div
       className={className}
-      initial={reduceMotion ? false : { opacity: visibleInitially ? 1 : 0, y: distance }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.18 }}
+      initial={
+        reduceMotion || visibleInitially
+          ? false
+          : { opacity: 0.92, y: Math.min(distance, 12) }
+      }
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.48, delay }}
     >
       {children}
@@ -55,8 +58,7 @@ export function MotionStagger({ children, className }: MotionContainerProps) {
     <m.div
       className={className}
       initial={reduceMotion ? false : "hidden"}
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
+      animate="visible"
       variants={{
         hidden: {},
         visible: {
@@ -118,8 +120,7 @@ export function MotionProgress({
     <m.div
       className={className}
       initial={reduceMotion ? false : { width: 0 }}
-      whileInView={{ width: `${safeValue}%` }}
-      viewport={{ once: true, amount: 0.6 }}
+      animate={{ width: `${safeValue}%` }}
       transition={{ duration: reduceMotion ? 0 : 0.65 }}
     />
   );

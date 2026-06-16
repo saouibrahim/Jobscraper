@@ -13,6 +13,7 @@ from app.models import (
 @dataclass(frozen=True)
 class SourceTemplate:
     id: str
+    adapter_id: str
     name: str
     type: SourceType
     url: str
@@ -23,20 +24,24 @@ class SourceTemplate:
     needs_env: tuple[str, ...] = ()
     recommended: bool = True
     availability: SourceAvailabilityStatus | None = None
+    priority: int = 100
 
 
 OFFICIAL_TEMPLATES = [
     SourceTemplate(
         id="jooble",
+        adapter_id="jooble",
         name="Jooble global jobs API",
         type=SourceType.api,
         url="https://jooble.org/api/about",
         reason="Choose Jooble for a broad role-and-location search across international job markets, with results linked back to the published opportunity.",
         tags=("official-api", "partner-api", "global"),
         needs_env=("JOOBLE_API_KEY",),
+        priority=30,
     ),
     SourceTemplate(
         id="france_travail",
+        adapter_id="france_travail",
         name="France Travail",
         type=SourceType.api,
         url="https://api.francetravail.io/",
@@ -44,9 +49,11 @@ OFFICIAL_TEMPLATES = [
         tags=("official-api", "france", "public-employment"),
         countries=("france",),
         needs_env=("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"),
+        priority=10,
     ),
     SourceTemplate(
         id="usajobs",
+        adapter_id="usajobs",
         name="USAJOBS API",
         type=SourceType.api,
         url="https://data.usajobs.gov/api/",
@@ -54,9 +61,11 @@ OFFICIAL_TEMPLATES = [
         tags=("official-api", "united-states", "public-employment"),
         countries=("united states", "usa", "us"),
         needs_env=("USAJOBS_API_KEY", "USAJOBS_USER_AGENT"),
+        priority=10,
     ),
     SourceTemplate(
         id="adzuna",
+        adapter_id="adzuna",
         name="Adzuna jobs API",
         type=SourceType.api,
         url="https://api.adzuna.com/",
@@ -85,37 +94,54 @@ OFFICIAL_TEMPLATES = [
             "us",
         ),
         needs_env=("ADZUNA_APP_ID", "ADZUNA_APP_KEY"),
-        recommended=False,
+        priority=20,
     ),
 ]
 
-REGIONAL_TEMPLATES = [
+FRANCE_COMPANY_TEMPLATES = [
     SourceTemplate(
-        id="welcome_to_the_jungle",
-        name="Welcome to the Jungle",
-        type=SourceType.job_board,
-        url="https://www.welcometothejungle.com/",
-        reason="Choose Welcome to the Jungle for European startup, technology, and company-culture-focused opportunities.",
-        tags=("europe", "startup", "job-board"),
-        regions=("europe",),
-    ),
-    SourceTemplate(
-        id="apec",
-        name="APEC",
-        type=SourceType.job_board,
-        url="https://www.apec.fr/candidat/recherche-emploi.html",
-        reason="Choose APEC for experienced professional, specialist, and management roles in France.",
-        tags=("france", "professional", "job-board"),
+        id="fr_mistral_lever",
+        adapter_id="lever",
+        name="Mistral AI careers",
+        type=SourceType.ats,
+        url="https://api.lever.co/v0/postings/mistral?mode=json",
+        reason="Search current roles published directly by Mistral AI, with strong coverage for engineering, AI, security, research, product, and business roles in Paris.",
+        tags=("france", "company-careers", "technology", "artificial-intelligence", "public-ats"),
         countries=("france",),
+        priority=40,
     ),
     SourceTemplate(
-        id="wellfound",
-        name="Wellfound public startup jobs",
-        type=SourceType.job_board,
-        url="https://wellfound.com/jobs",
-        reason="Choose Wellfound for startup roles, smaller teams, and early-stage technology companies in global hubs.",
-        tags=("startup", "global", "job-board"),
-        recommended=False,
+        id="fr_qonto_lever",
+        adapter_id="lever",
+        name="Qonto careers",
+        type=SourceType.ats,
+        url="https://api.lever.co/v0/postings/qonto?mode=json",
+        reason="Search jobs published directly by Qonto across engineering, operations, compliance, finance, product, and apprenticeship opportunities in France.",
+        tags=("france", "company-careers", "fintech", "technology", "public-ats"),
+        countries=("france",),
+        priority=50,
+    ),
+    SourceTemplate(
+        id="fr_alan_ashby",
+        adapter_id="ashby",
+        name="Alan careers",
+        type=SourceType.ats,
+        url="https://api.ashbyhq.com/posting-api/job-board/alan",
+        reason="Search current jobs published directly by Alan, including engineering, product, design, operations, healthcare, internship, and remote-friendly roles in France.",
+        tags=("france", "company-careers", "healthcare", "technology", "public-ats"),
+        countries=("france",),
+        priority=60,
+    ),
+    SourceTemplate(
+        id="fr_360learning_lever",
+        adapter_id="lever",
+        name="360Learning careers",
+        type=SourceType.ats,
+        url="https://api.lever.co/v0/postings/360learning?mode=json",
+        reason="Search jobs published directly by 360Learning, including software, data, sales, customer, and internship roles based in Paris or available remotely in France.",
+        tags=("france", "company-careers", "saas", "education-technology", "public-ats"),
+        countries=("france",),
+        priority=70,
     ),
 ]
 
@@ -181,8 +207,9 @@ def discover_sources(payload: JobSourceDiscoveryRequest) -> list[JobSourceChoice
     macro_region = _macro_region(country, region)
     templates = [
         *_official_templates(country),
-        *_regional_templates(country, macro_region),
+        *_market_templates(country, macro_region),
     ]
+    priorities = {template.id: template.priority for template in templates}
 
     choices = []
     seen = set()
@@ -201,7 +228,7 @@ def discover_sources(payload: JobSourceDiscoveryRequest) -> list[JobSourceChoice
         key=lambda item: (
             item.availability_status not in {SourceAvailabilityStatus.available, SourceAvailabilityStatus.requires_api_config_or_available},
             not item.recommended,
-            item.name,
+            priorities.get(item.id, 999),
         ),
     )
 
@@ -217,13 +244,10 @@ def source_create_from_choice(choice: JobSourceChoiceRead, payload: JobSourceDis
     tags = [
         *choice.tags,
         "job-search",
-        f"adapter:{choice.id}",
-        f"country:{payload.country}",
+        f"connector:{choice.id}",
+        f"adapter:{choice.adapter_id}",
     ]
-    if payload.city:
-        tags.append(f"city:{payload.city}")
-    if payload.region:
-        tags.append(f"region:{payload.region}")
+    tags.extend(_location_tags(payload))
     for keyword in payload.keywords[:6]:
         tags.append(f"keyword:{keyword}")
     if payload.remote_allowed:
@@ -263,6 +287,7 @@ def _choice_from_template(
 
     return JobSourceChoiceRead(
         id=template.id,
+        adapter_id=template.adapter_id,
         name=template.name,
         type=template.type,
         recommended=template.recommended,
@@ -285,13 +310,41 @@ def _official_templates(country: str) -> list[SourceTemplate]:
     ]
 
 
-def _regional_templates(country: str, macro_region: str) -> list[SourceTemplate]:
+def _market_templates(country: str, macro_region: str) -> list[SourceTemplate]:
+    del macro_region
     return [
         template
-        for template in REGIONAL_TEMPLATES
+        for template in FRANCE_COMPANY_TEMPLATES
         if (not template.countries or country in template.countries)
-        and (not template.regions or macro_region in template.regions)
     ]
+
+
+def _location_tags(payload: JobSourceDiscoveryRequest) -> list[str]:
+    tags: list[str] = []
+    country = payload.country.strip()
+    if country:
+        tags.append(f"country:{country}")
+    if payload.city:
+        tags.append(f"city:{payload.city.strip()}")
+    if payload.region:
+        tags.append(f"region:{payload.region.strip()}")
+
+    normalized_country = _normalize(country)
+    for location in payload.locations:
+        parts = [part.strip() for part in location.split(",") if part.strip()]
+        if not parts:
+            continue
+        if len(parts) == 1:
+            if _normalize(parts[0]) == normalized_country:
+                tags.append(f"country:{parts[0]}")
+            continue
+        if _normalize(parts[-1]) != normalized_country:
+            continue
+        tags.append(f"city:{parts[0]}")
+        if len(parts) > 2:
+            tags.append(f"region:{', '.join(parts[1:-1])}")
+        tags.append(f"country:{parts[-1]}")
+    return list(dict.fromkeys(tags))
 
 
 def _macro_region(country: str, region: str) -> str:

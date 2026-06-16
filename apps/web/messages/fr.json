@@ -87,6 +87,38 @@
       "strongFits": "fortes correspondances"
     }
   },
+  "LandingDemo": {
+    "eyebrow": "Découverte d'offres en direct",
+    "title": "Ouvrez de vraies opportunités, pas des liens génériques.",
+    "description": "Choisissez un métier et un pays. Cet aperçu consulte des flux ATS publics et ouvre directement les offres actuellement publiées.",
+    "jobType": "Type de poste",
+    "country": "Pays",
+    "availability": "Les offres évoluent lorsque les employeurs publient ou clôturent des postes. JobScraper actualise ces sources publiques au lieu de conserver des liens expirés.",
+    "listingsTitle": "Offres publiques en direct",
+    "feedsResponded": "{count, plural, =1 {1 flux ATS a répondu} other {# flux ATS ont répondu}}",
+    "checkingFeeds": "Vérification des flux ATS publics",
+    "ranked": "Classées par pertinence",
+    "loadingTitle": "Vérification des offres en direct",
+    "loadingBody": "Recherche de postes de {role} actuellement publiés.",
+    "errorTitle": "L'aperçu n'a pas pu joindre ses sources",
+    "errorBody": "Les sources d'offres sont temporairement indisponibles. Réessayez dans quelques instants.",
+    "closestMatch": "Aucune correspondance exacte n'était disponible pour {country}. Voici les offres en direct les plus proches.",
+    "demoRelevance": "{score} % de pertinence démo",
+    "openJob": "Ouvrir l'offre",
+    "empty": "Aucune offre en direct n'a été renvoyée. Essayez un autre filtre.",
+    "jobTypes": {
+      "productEngineer": "Ingénieur produit",
+      "dataAnalyst": "Analyste de données",
+      "marketingManager": "Responsable marketing",
+      "uxDesigner": "Designer UX"
+    },
+    "countries": {
+      "france": "France",
+      "unitedStates": "États-Unis",
+      "unitedKingdom": "Royaume-Uni",
+      "germany": "Allemagne"
+    }
+  },
   "Footer": {
     "description": "Trouvez, organisez et traitez automatiquement les opportunités, avec un classement intelligent des meilleures offres.",
     "product": "Produit",
@@ -159,6 +191,16 @@
     "languages": "Langues",
     "targetTitles": "Postes recherchés",
     "targetLocations": "Lieux recherchés",
+    "targetLocationsHelp": "Choisissez un pays entier pour une recherche nationale, ou sélectionnez une ou plusieurs villes. Vous pouvez combiner plusieurs pays et villes.",
+    "searchLocations": "Rechercher un pays ou une ville",
+    "wholeCountry": "Partout en {country}",
+    "wholeCountrySelected": "Pays entier sélectionné",
+    "citiesSelected": "{count, plural, =1 {1 ville sélectionnée} other {# villes sélectionnées}}",
+    "chooseCountryOrCities": "Choisir le pays ou des villes",
+    "removeLocation": "Supprimer {location}",
+    "clearLocations": "Effacer les lieux",
+    "legacyLocationsKept": "Les lieux personnalisés déjà enregistrés sont conservés jusqu'à leur suppression.",
+    "noLocationsFound": "Aucun pays ou ville pris en charge ne correspond à cette recherche.",
     "remotePreference": "Préférence de télétravail",
     "seniority": "Niveau d'expérience",
     "minimumSalary": "Salaire minimum",

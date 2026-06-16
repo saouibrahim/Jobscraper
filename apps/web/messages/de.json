@@ -87,6 +87,38 @@
       "strongFits": "starke Treffer"
     }
   },
+  "LandingDemo": {
+    "eyebrow": "Live-Stellensuche",
+    "title": "Öffnen Sie echte Stellenangebote statt allgemeiner Links.",
+    "description": "Wählen Sie eine Rolle und ein Land. Diese Vorschau durchsucht öffentliche ATS-Feeds und verlinkt direkt auf aktuell veröffentlichte Stellen.",
+    "jobType": "Art der Stelle",
+    "country": "Land",
+    "availability": "Die Verfügbarkeit ändert sich, wenn Arbeitgeber Stellen veröffentlichen oder schließen. JobScraper aktualisiert diese öffentlichen Quellen, statt abgelaufene Links zu behalten.",
+    "listingsTitle": "Öffentliche Live-Stellen",
+    "feedsResponded": "{count, plural, =1 {1 ATS-Feed hat geantwortet} other {# ATS-Feeds haben geantwortet}}",
+    "checkingFeeds": "Öffentliche ATS-Feeds werden geprüft",
+    "ranked": "Nach Relevanz sortiert",
+    "loadingTitle": "Live-Stellen werden geprüft",
+    "loadingBody": "Aktuelle Stellen für {role} werden gesucht.",
+    "errorTitle": "Die Live-Vorschau konnte ihre Quellen nicht erreichen",
+    "errorBody": "Die Stellenquellen sind vorübergehend nicht verfügbar. Bitte versuchen Sie es gleich noch einmal.",
+    "closestMatch": "Für {country} war keine genaue Übereinstimmung verfügbar. Dies sind die ähnlichsten aktuellen Stellen.",
+    "demoRelevance": "{score}% Demo-Relevanz",
+    "openJob": "Stelle öffnen",
+    "empty": "Die erreichbaren Quellen lieferten keine aktuellen Stellen. Versuchen Sie einen anderen Filter.",
+    "jobTypes": {
+      "productEngineer": "Product Engineer",
+      "dataAnalyst": "Datenanalyst",
+      "marketingManager": "Marketingmanager",
+      "uxDesigner": "UX-Designer"
+    },
+    "countries": {
+      "france": "Frankreich",
+      "unitedStates": "Vereinigte Staaten",
+      "unitedKingdom": "Vereinigtes Königreich",
+      "germany": "Deutschland"
+    }
+  },
   "Footer": {
     "description": "Stellen automatisch finden, organisieren und mit intelligentem Matching priorisieren.",
     "product": "Produkt",
@@ -159,6 +191,16 @@
     "languages": "Sprachen",
     "targetTitles": "Zielrollen",
     "targetLocations": "Zielorte",
+    "targetLocationsHelp": "Wählen Sie ein ganzes Land für eine landesweite Suche oder eine oder mehrere Städte. Mehrere Länder und Städte lassen sich kombinieren.",
+    "searchLocations": "Länder oder Städte suchen",
+    "wholeCountry": "Überall in {country}",
+    "wholeCountrySelected": "Ganzes Land ausgewählt",
+    "citiesSelected": "{count, plural, =1 {1 Stadt ausgewählt} other {# Städte ausgewählt}}",
+    "chooseCountryOrCities": "Land oder Städte wählen",
+    "removeLocation": "{location} entfernen",
+    "clearLocations": "Orte löschen",
+    "legacyLocationsKept": "Bereits gespeicherte benutzerdefinierte Orte bleiben erhalten, bis Sie sie entfernen.",
+    "noLocationsFound": "Kein unterstütztes Land und keine Stadt entspricht der Suche.",
     "remotePreference": "Remote-Präferenz",
     "seniority": "Erfahrungsstufe",
     "minimumSalary": "Mindestgehalt",

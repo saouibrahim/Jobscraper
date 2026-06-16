@@ -15,6 +15,30 @@
 11. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
 12. Pro and Enterprise sources are eligible for recurring checks every three hours by default. Free users can change their three saved sources at any time and start manual runs through the rewarded-ad flow.
 
+## Market Coverage Strategy
+
+Sources remain an internal reliability boundary, but customers should not need to understand scraper adapters. A source is customer-selectable only when JobScraper has a working executable connector for it. Informational job-board links must not be marked Available.
+
+Each connector has two identities:
+
+- `connector:<id>` identifies the exact source, such as the Mistral AI Lever board.
+- `adapter:<id>` identifies the parser, such as `lever`, `ashby`, or `adzuna`.
+
+This prevents different companies using the same ATS from collapsing into one saved source.
+
+France is the first curated market pack. It currently includes:
+
+- France Travail when its API credentials are configured.
+- Adzuna when its API credentials are configured.
+- Mistral AI public Lever postings.
+- Qonto public Lever postings.
+- Alan public Ashby postings.
+- 360Learning public Lever postings.
+
+APEC and Welcome to the Jungle are not currently returned as executable sources because JobScraper does not yet have production-ready adapters for them. They can be reintroduced only after a connector and live smoke test are added.
+
+Preferences store canonical target locations as either a whole country (`France`) or a specific city (`Paris, France`). A source can carry several city tags, allowing one France connector to retain results matching any selected French city.
+
 ## Worker Types
 
 | Worker | Backing Tool | Use Case |

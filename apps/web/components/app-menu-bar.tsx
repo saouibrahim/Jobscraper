@@ -43,7 +43,7 @@ export function AppMenuBar() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-navy text-white shadow-soft">
       <div className="flex min-h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <Link href="/app" className="flex shrink-0 items-center gap-3" aria-label="JobScraper dashboard">
+        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="JobScraper home">
           <BrandMark />
           <span className="hidden sm:block">
             <span className="block text-sm font-semibold">JobScraper</span>

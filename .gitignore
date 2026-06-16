@@ -124,4 +124,5 @@ desktop.ini
 !**/*.template
 
 # agent-based generated files adn skills
-.agents/
+.agents/skills/
+.codex/

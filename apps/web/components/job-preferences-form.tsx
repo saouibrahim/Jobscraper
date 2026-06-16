@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAppFeedback } from "@/components/app-feedback";
+import { LocationMultiSelect } from "@/components/location-multi-select";
 import {
   getPreferences,
   getProfile,
@@ -86,7 +87,7 @@ export function JobPreferencesForm() {
       });
       await updatePreferences({
         target_titles: splitList(String(form.get("target_titles") ?? "")),
-        target_locations: splitLocations(String(form.get("target_locations") ?? "")),
+        target_locations: selectedValues(form, "target_locations"),
         remote_preference: String(form.get("remote_preference") ?? "remote"),
         seniority: String(form.get("seniority") ?? "mid_senior"),
         salary_min: optionalNumber(form.get("salary_min")),
@@ -159,12 +160,9 @@ export function JobPreferencesForm() {
 
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 shadow-soft md:grid-cols-2">
           <Input name="target_titles" label={t("targetTitles")} defaultValue={preferences?.target_titles.join(", ") ?? ""} required />
-          <Input
+          <LocationMultiSelect
             name="target_locations"
-            label={t("targetLocations")}
-            defaultValue={preferences?.target_locations.join("; ") ?? ""}
-            placeholder="Austin, Texas, United States; Paris, France"
-            required
+            defaultValues={preferences?.target_locations ?? []}
           />
           <SingleSelect
             name="remote_preference"
@@ -453,7 +451,7 @@ function CurrencySelect({
 
 function validateForm(form: FormData) {
   const targetTitles = splitList(String(form.get("target_titles") ?? ""));
-  const targetLocations = splitList(String(form.get("target_locations") ?? ""));
+  const targetLocations = selectedValues(form, "target_locations");
   const skills = splitList(String(form.get("skills") ?? ""));
   if (targetTitles.length === 0) {
     return "Add at least one target job title.";
@@ -505,13 +503,6 @@ function friendlyError(error: unknown) {
 function splitList(value: string) {
   return value
     .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function splitLocations(value: string) {
-  return value
-    .split(/[;\n]/)
     .map((item) => item.trim())
     .filter(Boolean);
 }

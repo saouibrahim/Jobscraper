@@ -1,12 +1,13 @@
 "use client";
 
 import { useClerk } from "@clerk/nextjs";
-import { FileCheck2, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
+import { FileCheck2, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { acceptLegalTerms, getLegalAcceptance } from "@/lib/client-api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { WorkspaceLoading } from "@/components/workspace-loading";
 
 type GateState = "loading" | "required" | "accepted" | "error";
 
@@ -68,6 +69,10 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
     return <>{children}</>;
   }
 
+  if (state === "loading") {
+    return <WorkspaceLoading fullScreen message="Preparing your account" />;
+  }
+
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-navy/80 p-4 backdrop-blur-sm">
       <section
@@ -76,13 +81,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
         aria-modal="true"
         aria-labelledby="legal-acceptance-title"
       >
-        {state === "loading" ? (
-          <div className="flex min-h-64 flex-col items-center justify-center text-center">
-            <LoaderCircle className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
-            <p className="mt-4 text-sm font-semibold">Preparing your account</p>
-            <p className="mt-1 text-sm text-muted-foreground">Checking the agreements linked to your account.</p>
-          </div>
-        ) : state === "error" ? (
+        {state === "error" ? (
           <div className="flex min-h-64 flex-col items-center justify-center text-center">
             <ShieldCheck className="h-9 w-9 text-danger" aria-hidden="true" />
             <h1 className="mt-4 text-xl font-semibold">We could not verify your agreements</h1>

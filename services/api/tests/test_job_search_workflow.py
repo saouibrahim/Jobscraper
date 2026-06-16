@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from app.models import JobSourceDiscoveryRequest, LegalAcceptanceCreate, SourceCreate, SourceType, UserProfileUpdate
 from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
+from app.scraper_client import _request_for_source
 from app.source_discovery import discover_sources, source_create_from_choice
 
 
@@ -60,8 +61,12 @@ class JobSearchWorkflowTests(unittest.TestCase):
         source_ids = {source.id for source in sources}
 
         self.assertIn("france_travail", source_ids)
-        self.assertIn("apec", source_ids)
-        self.assertIn("welcome_to_the_jungle", source_ids)
+        self.assertIn("fr_mistral_lever", source_ids)
+        self.assertIn("fr_qonto_lever", source_ids)
+        self.assertIn("fr_alan_ashby", source_ids)
+        self.assertIn("fr_360learning_lever", source_ids)
+        self.assertNotIn("apec", source_ids)
+        self.assertNotIn("welcome_to_the_jungle", source_ids)
         self.assertNotIn("greenhouse", source_ids)
         self.assertNotIn("lever", source_ids)
         self.assertTrue(any(source.recommended for source in sources))
@@ -85,6 +90,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
         payload = source_create_from_choice(choice, request)
 
         self.assertIn("adapter:usajobs", payload.tags)
+        self.assertIn("connector:usajobs", payload.tags)
         self.assertIn("country:United States", payload.tags)
         self.assertIn("city:San Francisco", payload.tags)
         self.assertIn("keyword:backend engineer", payload.tags)
@@ -128,7 +134,8 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertNotIn("france_travail", source_ids)
         self.assertNotIn("adzuna", source_ids)
         self.assertNotIn("jooble", source_ids)
-        self.assertIn("apec", source_ids)
+        self.assertIn("fr_mistral_lever", source_ids)
+        self.assertIn("fr_alan_ashby", source_ids)
 
     def test_only_configured_api_source_is_returned(self) -> None:
         request = JobSourceDiscoveryRequest(
@@ -151,6 +158,64 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         api_source_ids = {source.id for source in sources if source.type == SourceType.api}
         self.assertEqual(api_source_ids, {"adzuna"})
+
+    def test_france_company_connectors_keep_distinct_adapter_identity(self) -> None:
+        request = JobSourceDiscoveryRequest(
+            country="France",
+            locations=["Paris, France", "Lyon, France"],
+            keywords=["backend engineer"],
+        )
+        choices = {source.id: source for source in discover_sources(request)}
+        mistral = source_create_from_choice(choices["fr_mistral_lever"], request)
+        qonto = source_create_from_choice(choices["fr_qonto_lever"], request)
+
+        self.assertIn("adapter:lever", mistral.tags)
+        self.assertIn("connector:fr_mistral_lever", mistral.tags)
+        self.assertIn("connector:fr_qonto_lever", qonto.tags)
+        self.assertIn("city:Paris", mistral.tags)
+        self.assertIn("city:Lyon", mistral.tags)
+        self.assertNotEqual(str(mistral.url), str(qonto.url))
+
+    def test_legacy_unsupported_france_sources_are_retired_without_deleting_jobs(self) -> None:
+        repo = InMemoryRepository()
+        source = repo.create_source(
+            SourceCreate(
+                name="APEC",
+                type=SourceType.job_board,
+                url="https://www.apec.fr/candidat/recherche-emploi.html",
+                tags=["job-search", "adapter:apec", "country:France"],
+            )
+        )
+        snapshot = repo.snapshot()
+
+        restored = InMemoryRepository()
+        restored.load_snapshot(snapshot)
+
+        retired = restored.get_source(source.id)
+        self.assertFalse(retired.is_active)
+        self.assertIn("retired-unsupported", retired.tags)
+        self.assertNotIn(source.id, {item.id for item in restored.list_sources()})
+
+    def test_public_ats_json_connectors_use_static_scrapling_fetching(self) -> None:
+        repo = InMemoryRepository()
+        source = repo.create_source(
+            SourceCreate(
+                name="Mistral AI careers",
+                type=SourceType.ats,
+                url="https://api.lever.co/v0/postings/mistral?mode=json",
+                tags=[
+                    "job-search",
+                    "connector:fr_mistral_lever",
+                    "adapter:lever",
+                    "country:France",
+                ],
+            )
+        )
+
+        request = _request_for_source(source, limit=25)
+
+        self.assertEqual(request["source"]["source_type"], "lever")
+        self.assertEqual(request["source"]["fetch_mode"], "static")
 
     def test_url_normalization_removes_tracking_params(self) -> None:
         self.assertEqual(
@@ -312,7 +377,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                     "country": "France",
                     "city": "Paris",
                     "keywords": ["data scientist"],
-                    "selected_sources": ["apec"],
+                    "selected_sources": ["fr_mistral_lever"],
                 },
             )
 
@@ -342,7 +407,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                     country="France",
                     city="Paris",
                     keywords=["backend engineer"],
-                    selected_sources=["apec"],
+                    selected_sources=["fr_mistral_lever"],
                 ),
                 repo,
             )
@@ -611,7 +676,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                         country="France",
                         city="Paris",
                         keywords=["backend engineer"],
-                        selected_sources=["apec"],
+                        selected_sources=["fr_mistral_lever"],
                     ),
                     BackgroundTasks(),
                     repo,
