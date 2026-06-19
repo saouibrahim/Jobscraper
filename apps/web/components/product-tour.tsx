@@ -25,7 +25,6 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
     { target: "dashboard", title: t("dashboardTitle"), body: t("dashboardBody") },
     { target: "cv-studio", title: t("cvTitle"), body: t("cvBody") },
     { target: "preferences", title: t("preferencesTitle"), body: t("preferencesBody") },
-    { target: "sources", title: t("sourcesTitle"), body: t("sourcesBody") },
     { target: "listings", title: t("listingsTitle"), body: t("listingsBody") },
     { target: "pipeline", title: t("pipelineTitle"), body: t("pipelineBody") }
   ] as const;

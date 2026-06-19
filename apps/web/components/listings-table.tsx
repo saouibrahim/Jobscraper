@@ -7,29 +7,21 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
-import { createApplication, createBookmark, createScrapeRunsBatch, getJobSearchRunListings, type JobSearchRunStatus } from "@/lib/client-api";
+import { createApplication, createBookmark, getJobSearchRunListings, startJobSearch, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
-import type { ApplicationStage, JobListing, JobListingStage, JobSource } from "@/lib/api";
+import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
 import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
 
 type ListingsTableProps = {
   listings: JobListing[];
-  sources: JobSource[];
   activeRunId?: string | null;
   onChanged?: () => void | Promise<void>;
-};
-
-type ScrapeProgress = {
-  total: number;
-  completed: number;
-  discovered: number;
 };
 
 type JobSearchProgress = {
   status: JobSearchRunStatus;
   jobsFound: number;
-  currentSource?: string | null;
-  selectedSources: string[];
+  coverageCount: number;
 };
 
 type FilterStage = "all" | "saved" | "applied" | "interview";
@@ -37,7 +29,7 @@ type ListingSort = "compatibility_desc" | "compatibility_asc" | "original";
 
 const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 
-export function ListingsTable({ listings, sources, activeRunId, onChanged }: ListingsTableProps) {
+export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTableProps) {
   const t = useTranslations("Listings");
   const format = useFormatter();
   const { notify } = useAppFeedback();
@@ -49,34 +41,41 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
   const [status, setStatus] = useState<string | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [isScraping, setIsScraping] = useState(false);
-  const [scrapeProgress, setScrapeProgress] = useState<ScrapeProgress>({ total: 0, completed: 0, discovered: 0 });
+  const [currentRunId, setCurrentRunId] = useState(activeRunId ?? null);
   const [jobSearchProgress, setJobSearchProgress] = useState<JobSearchProgress | null>(null);
 
   useEffect(() => {
-    if (!activeRunId) {
+    if (!currentRunId) {
       return;
     }
+    const runId = currentRunId;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     async function pollRun() {
       try {
-        const run = await getJobSearchRunListings(activeRunId as string);
+        const run = await getJobSearchRunListings(runId);
         if (cancelled) {
           return;
         }
         setJobSearchProgress({
           status: run.status,
           jobsFound: run.jobs_found,
-          currentSource: run.current_source,
-          selectedSources: run.selected_sources
+          coverageCount: run.coverage_count
         });
         await onChanged?.();
         if (run.status === "running" || run.status === "queued") {
           timer = setTimeout(pollRun, 1800);
         } else {
           window.localStorage.removeItem("jobscraper.activeJobSearchRunId");
+          setCurrentRunId(null);
+          setIsScraping(false);
+          setStatus(
+            run.status === "completed"
+              ? t("scrapeFinished", { discovered: run.jobs_found })
+              : t("scrapeFinishedWithIssues", { discovered: run.jobs_found })
+          );
         }
       } catch (error) {
         if (!cancelled) {
@@ -85,8 +84,9 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
             title: "Job search progress polling failed",
             message: errorDetail(error),
             severity: "medium",
-            context: { runId: activeRunId }
+            context: { runId }
           });
+          setIsScraping(false);
         }
       }
     }
@@ -99,7 +99,7 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
         clearTimeout(timer);
       }
     };
-  }, [activeRunId, onChanged]);
+  }, [currentRunId, onChanged, t]);
 
   const rows = useMemo(
     () => listings.map((listing) => ({ ...listing, stage: stageOverrides[listing.id] ?? listing.stage })),
@@ -133,67 +133,35 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
     }),
     [rows]
   );
-  const activeSources = useMemo(() => sources.filter((source) => source.enabled), [sources]);
-
   async function startScraper(rewardedAdCredit: string | null) {
-    if (!activeSources.length) {
-      setStatus(t("chooseSourcesFirst"));
-      return;
-    }
-
     setIsScraping(true);
     setStatus(null);
-    setScrapeProgress({ total: activeSources.length, completed: 0, discovered: 0 });
-    let discovered = 0;
-    let failed = 0;
 
     try {
-      const runs = await createScrapeRunsBatch({
-        source_ids: activeSources.map((source) => source.id),
-        limit: 25,
+      const run = await startJobSearch({
         rewarded_ad_credit: rewardedAdCredit
       });
-      runs.forEach((run) => {
-        if (run.status === "succeeded") {
-          discovered += run.jobs_discovered;
-        } else {
-          failed += 1;
-          const source = activeSources.find((item) => item.id === run.source_id);
-          void reportSupportEvent({
-            type: "error",
-            title: "Listing page scrape failed",
-            message: run.error ?? "Scrape failed.",
-            severity: "medium",
-            context: { sourceId: run.source_id, sourceName: source?.name }
-          });
-        }
+      window.localStorage.setItem("jobscraper.activeJobSearchRunId", run.scrape_run_id);
+      setJobSearchProgress({
+        status: run.status,
+        jobsFound: 0,
+        coverageCount: run.coverage_count
       });
-      setScrapeProgress({
-        total: activeSources.length,
-        completed: activeSources.length,
-        discovered
-      });
-      await onChanged?.();
-      setStatus(
-        failed
-          ? t("scrapeFinishedErrors", { failed, discovered })
-          : t("scrapeFinished", { discovered })
-      );
+      setCurrentRunId(run.scrape_run_id);
     } catch (error) {
       void reportSupportEvent({
         type: "error",
         title: "Listing page scrape request failed",
         message: errorDetail(error),
-        severity: "medium",
-        context: { sourceIds: activeSources.map((source) => source.id) }
+        severity: "medium"
       });
-      setStatus(customerSafeErrorMessage);
+      const message = errorDetail(error);
+      setStatus(message || customerSafeErrorMessage);
       notify({
         kind: "error",
         title: t("scrapeCouldNotStart"),
-        message: customerSafeErrorMessage
+        message: message || customerSafeErrorMessage
       });
-    } finally {
       setIsScraping(false);
     }
   }
@@ -291,17 +259,15 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("showing", {
+            {t("showingAutomatic", {
               shown: format.number(filteredListings.length),
-              total: format.number(rows.length),
-              sources: format.number(activeSources.length)
+              total: format.number(rows.length)
             })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RewardedScrapeButton
             onUnlocked={startScraper}
-            disabled={activeSources.length === 0}
             busy={isScraping}
             label={t("startScraper")}
             busyLabel={t("scraping")}
@@ -339,7 +305,6 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
       </div>
 
       {jobSearchProgress && isActiveRunStatus(jobSearchProgress.status) ? <JobSearchLoader progress={jobSearchProgress} /> : null}
-      {isScraping ? <ScrapeLoader progress={scrapeProgress} sources={activeSources.map((source) => source.name)} /> : null}
 
       <MotionDialog
         open={Boolean(openedListing)}
@@ -687,41 +652,6 @@ export function ListingsTable({ listings, sources, activeRunId, onChanged }: Lis
   );
 }
 
-function ScrapeLoader({ progress, sources }: { progress: ScrapeProgress; sources: string[] }) {
-  const t = useTranslations("Listings");
-  const percent = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
-
-  return (
-    <div className="border-b border-border bg-primary/5 p-5">
-      <div className="grid gap-4 lg:grid-cols-[auto_1fr_auto] lg:items-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold">{t("scrapingSavedSources")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("runningSources", { count: progress.total })}
-          </p>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-            <MotionProgress className="h-full rounded-full bg-primary" value={percent} />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {sources.slice(0, 6).map((source) => (
-              <span key={source} className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-                {source}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
-          <p className="font-semibold">{progress.completed}/{progress.total}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t("newFound", { count: progress.discovered })}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
   const t = useTranslations("Listings");
   return (
@@ -731,21 +661,15 @@ function JobSearchLoader({ progress }: { progress: JobSearchProgress }) {
           <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-semibold">{t("scrapingSelectedSources")}</p>
+          <p className="text-sm font-semibold">{t("searchingJobSites")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {progress.currentSource ? t("checkingSource", { source: progress.currentSource }) : t("preparingSources")} {t("progressiveResults")}
+            {t("matchingPreferences")} {t("progressiveResults")}
           </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {progress.selectedSources.slice(0, 8).map((source) => (
-              <span key={source} className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-                {source.replaceAll("_", " ")}
-              </span>
-            ))}
-          </div>
         </div>
         <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <p className="font-semibold">{progress.jobsFound}</p>
           <p className="mt-1 text-xs text-muted-foreground">{t("foundSoFar")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("coverageChecked", { count: progress.coverageCount })}</p>
         </div>
       </div>
     </div>

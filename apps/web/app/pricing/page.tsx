@@ -11,7 +11,7 @@ const plans = [
     description: "For one job seeker starting a structured search.",
     cta: "Start free",
     href: "/signup",
-    features: ["3 saved sources", "Change those 3 sources anytime", "3 ad-supported scrape starts per 24 hours", "CV analysis and matching", "Listing inbox and application pipeline"]
+    features: ["Automatic location-based job coverage", "3 ad-supported scrape starts per 24 hours", "CV analysis and matching", "Listing inbox and application pipeline", "Manual searches whenever you need them"]
   },
   {
     name: "Pro",
@@ -20,7 +20,7 @@ const plans = [
     cta: "Choose Pro",
     href: "/signup",
     highlighted: true,
-    features: ["10 saved sources", "Automatic monitoring every 3 hours", "No advertising", "CV-to-job scoring", "Custom sources and priority support"]
+    features: ["Automatic monitoring every 3 hours", "Broader market coverage as connectors are added", "No advertising", "CV-to-job scoring", "Priority support"]
   },
   {
     name: "Enterprise Solutions",
@@ -28,7 +28,7 @@ const plans = [
     description: "For schools, academies, formation centers, and placement teams.",
     cta: "Discuss enterprise",
     href: "/contact?topic=enterprise",
-    features: ["Custom source limits", "Shared workflows", "Admin controls", "Priority onboarding", "Custom support"]
+    features: ["Custom market coverage", "Shared workflows", "Admin controls", "Priority onboarding", "Custom support"]
   }
 ];
 

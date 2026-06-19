@@ -2,10 +2,16 @@ import unittest
 import os
 from unittest.mock import patch
 
-from app.models import JobSourceDiscoveryRequest, LegalAcceptanceCreate, SourceCreate, SourceType, UserProfileUpdate
+from app.models import (
+    JobSearchPreferencesUpdate,
+    LegalAcceptanceCreate,
+    SourceCreate,
+    SourceType,
+    UserProfileUpdate,
+)
 from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
 from app.scraper_client import _request_for_source
-from app.source_discovery import discover_sources, source_create_from_choice
+from app.source_catalog import matching_catalog_sources, source_create_from_catalog
 
 
 class JobSearchWorkflowTests(unittest.TestCase):
@@ -43,138 +49,131 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertTrue(after.is_current)
         self.assertIsNotNone(updated_profile.product_tour_completed_at)
 
-    def test_source_discovery_includes_location_aware_sources(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="France",
-            city="Paris",
-            keywords=["data scientist", "machine learning engineer"],
+    def test_catalog_matches_france_preferences_automatically(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Security Analyst"],
+                "target_locations": ["Paris, France"],
+            }
         )
-        with patch.dict(
-            os.environ,
-            {
-                "FRANCE_TRAVAIL_CLIENT_ID": "test-client",
-                "FRANCE_TRAVAIL_CLIENT_SECRET": "test-secret",
-            },
-            clear=False,
-        ):
-            sources = discover_sources(request)
-        source_ids = {source.id for source in sources}
+        api_variables = {
+            "FRANCE_TRAVAIL_CLIENT_ID": "",
+            "FRANCE_TRAVAIL_CLIENT_SECRET": "",
+            "ADZUNA_APP_ID": "",
+            "ADZUNA_APP_KEY": "",
+        }
 
-        self.assertIn("france_travail", source_ids)
+        with patch.dict(os.environ, api_variables, clear=False):
+            source_ids = {
+                source.id
+                for source in matching_catalog_sources(
+                    repo.list_catalog_sources(),
+                    preferences,
+                )
+            }
+
+        self.assertNotIn("france_travail", source_ids)
+        self.assertNotIn("adzuna_france", source_ids)
         self.assertIn("fr_mistral_lever", source_ids)
         self.assertIn("fr_qonto_lever", source_ids)
         self.assertIn("fr_alan_ashby", source_ids)
         self.assertIn("fr_360learning_lever", source_ids)
-        self.assertNotIn("apec", source_ids)
-        self.assertNotIn("welcome_to_the_jungle", source_ids)
-        self.assertNotIn("greenhouse", source_ids)
-        self.assertNotIn("lever", source_ids)
-        self.assertTrue(any(source.recommended for source in sources))
 
-    def test_source_create_keeps_search_context_tags(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="United States",
-            city="San Francisco",
-            region="California",
-            keywords=["backend engineer"],
-        )
-        with patch.dict(
-            os.environ,
-            {
-                "USAJOBS_API_KEY": "test-key",
-                "USAJOBS_USER_AGENT": "test@example.com",
-            },
-            clear=False,
-        ):
-            choice = next(source for source in discover_sources(request) if source.id == "usajobs")
-        payload = source_create_from_choice(choice, request)
-
-        self.assertIn("adapter:usajobs", payload.tags)
-        self.assertIn("connector:usajobs", payload.tags)
-        self.assertIn("country:United States", payload.tags)
-        self.assertIn("city:San Francisco", payload.tags)
-        self.assertIn("keyword:backend engineer", payload.tags)
-
-    def test_selectable_discovery_sources_use_real_public_links(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="France",
-            city="Paris",
-            keywords=["software engineer"],
-        )
-
-        selectable = [
-            source
-            for source in discover_sources(request)
-            if source.availability_status.value in {"available", "requires_api_config_or_available"}
-        ]
-
-        self.assertTrue(selectable)
-        self.assertTrue(all("example.com" not in str(source.url) for source in selectable))
-        self.assertTrue(all(str(source.url).startswith("https://") for source in selectable))
-
-    def test_unconfigured_api_sources_are_omitted(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="France",
-            city="Paris",
-            keywords=["security analyst"],
+    def test_configured_france_apis_join_automatic_coverage(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Data Scientist"],
+                "target_locations": ["France"],
+            }
         )
         api_variables = {
-            "FRANCE_TRAVAIL_CLIENT_ID": "",
-            "FRANCE_TRAVAIL_CLIENT_SECRET": "",
-            "USAJOBS_API_KEY": "",
-            "USAJOBS_USER_AGENT": "",
-            "ADZUNA_APP_ID": "",
-            "ADZUNA_APP_KEY": "",
-            "JOOBLE_API_KEY": "",
-        }
-
-        with patch.dict(os.environ, api_variables, clear=False):
-            source_ids = {source.id for source in discover_sources(request)}
-
-        self.assertNotIn("france_travail", source_ids)
-        self.assertNotIn("adzuna", source_ids)
-        self.assertNotIn("jooble", source_ids)
-        self.assertIn("fr_mistral_lever", source_ids)
-        self.assertIn("fr_alan_ashby", source_ids)
-
-    def test_only_configured_api_source_is_returned(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="France",
-            city="Paris",
-            keywords=["security analyst"],
-        )
-        api_variables = {
-            "FRANCE_TRAVAIL_CLIENT_ID": "",
-            "FRANCE_TRAVAIL_CLIENT_SECRET": "",
-            "USAJOBS_API_KEY": "",
-            "USAJOBS_USER_AGENT": "",
+            "FRANCE_TRAVAIL_CLIENT_ID": "test-client",
+            "FRANCE_TRAVAIL_CLIENT_SECRET": "test-secret",
             "ADZUNA_APP_ID": "test-app",
             "ADZUNA_APP_KEY": "test-key",
-            "JOOBLE_API_KEY": "",
         }
 
         with patch.dict(os.environ, api_variables, clear=False):
-            sources = discover_sources(request)
+            sources = matching_catalog_sources(
+                repo.list_catalog_sources(),
+                preferences,
+            )
 
         api_source_ids = {source.id for source in sources if source.type == SourceType.api}
-        self.assertEqual(api_source_ids, {"adzuna"})
+        self.assertEqual(api_source_ids, {"france_travail", "adzuna_france"})
 
-    def test_france_company_connectors_keep_distinct_adapter_identity(self) -> None:
-        request = JobSourceDiscoveryRequest(
-            country="France",
-            locations=["Paris, France", "Lyon, France"],
-            keywords=["backend engineer"],
+    def test_city_tagged_company_source_is_not_used_for_another_city(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Security Analyst"],
+                "target_locations": ["Lyon, France"],
+            }
         )
-        choices = {source.id: source for source in discover_sources(request)}
-        mistral = source_create_from_choice(choices["fr_mistral_lever"], request)
-        qonto = source_create_from_choice(choices["fr_qonto_lever"], request)
+
+        with patch.dict(os.environ, {"ADZUNA_APP_ID": "id", "ADZUNA_APP_KEY": "key"}, clear=False):
+            source_ids = {
+                source.id
+                for source in matching_catalog_sources(repo.list_catalog_sources(), preferences)
+            }
+
+        self.assertIn("adzuna_france", source_ids)
+        self.assertNotIn("fr_mistral_lever", source_ids)
+        self.assertNotIn("fr_qonto_lever", source_ids)
+        self.assertNotIn("fr_alan_ashby", source_ids)
+        self.assertNotIn("fr_360learning_lever", source_ids)
+
+    def test_catalog_source_materialization_keeps_preference_tags(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Backend Engineer"],
+                "target_locations": ["Paris, France", "Lyon, France"],
+                "remote_preference": "hybrid_or_remote",
+            }
+        )
+        catalog = {source.id: source for source in repo.list_catalog_sources()}
+        mistral = source_create_from_catalog(catalog["fr_mistral_lever"], preferences)
+        qonto = source_create_from_catalog(catalog["fr_qonto_lever"], preferences)
 
         self.assertIn("adapter:lever", mistral.tags)
         self.assertIn("connector:fr_mistral_lever", mistral.tags)
         self.assertIn("connector:fr_qonto_lever", qonto.tags)
-        self.assertIn("city:Paris", mistral.tags)
-        self.assertIn("city:Lyon", mistral.tags)
+        self.assertIn("city:paris", mistral.tags)
+        self.assertNotIn("city:lyon", mistral.tags)
+        self.assertIn("keyword:Backend Engineer", mistral.tags)
+        self.assertIn("remote-allowed", mistral.tags)
         self.assertNotEqual(str(mistral.url), str(qonto.url))
+
+    def test_catalog_source_does_not_inherit_uncovered_country_tags(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Security Analyst"],
+                "target_locations": ["Paris, France", "Berlin, Germany"],
+            }
+        )
+        catalog = {source.id: source for source in repo.list_catalog_sources()}
+
+        source = source_create_from_catalog(catalog["fr_mistral_lever"], preferences)
+
+        self.assertIn("country:france", source.tags)
+        self.assertIn("city:paris", source.tags)
+        self.assertNotIn("country:germany", source.tags)
+        self.assertNotIn("city:berlin", source.tags)
+
+    def test_source_catalog_is_persisted_in_repository_state(self) -> None:
+        repo = InMemoryRepository()
+        snapshot = repo.snapshot()
+        restored = InMemoryRepository()
+        restored.load_snapshot(snapshot)
+
+        self.assertEqual(
+            {source.id for source in restored.list_catalog_sources()},
+            {source.id for source in repo.list_catalog_sources()},
+        )
 
     def test_legacy_unsupported_france_sources_are_retired_without_deleting_jobs(self) -> None:
         repo = InMemoryRepository()
@@ -344,15 +343,32 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    def test_discover_sources_route(self) -> None:
+    def test_customer_source_discovery_route_was_removed(self) -> None:
         client = self._test_client()
         response = client.post(
             "/v1/job-search/discover-sources",
             json={"country": "France", "city": "Paris", "keywords": ["data scientist"]},
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("sources", response.json())
+        self.assertEqual(response.status_code, 404)
+
+    def test_customer_cannot_manage_catalog_or_run_internal_source_endpoint(self) -> None:
+        client = self._test_client()
+        session = client.post(
+            "/v1/auth/session",
+            json={"name": "Catalog Customer", "email": "catalog-customer@example.com"},
+        )
+        headers = {"Authorization": f"Bearer {session.json()['access_token']}"}
+
+        catalog_response = client.get("/v1/admin/source-catalog", headers=headers)
+        scrape_response = client.post(
+            "/v1/scrape-runs",
+            json={"source_id": "source_internal", "limit": 10},
+            headers=headers,
+        )
+
+        self.assertEqual(catalog_response.status_code, 403)
+        self.assertEqual(scrape_response.status_code, 403)
 
     def test_start_route_creates_progressive_run(self) -> None:
         async def fake_scrape_source(source, limit=25):
@@ -373,80 +389,15 @@ class JobSearchWorkflowTests(unittest.TestCase):
         with patch("app.api.v1.router.run_scrape_source", fake_scrape_source):
             response = client.post(
                 "/v1/job-search/start",
-                json={
-                    "country": "France",
-                    "city": "Paris",
-                    "keywords": ["data scientist"],
-                    "selected_sources": ["fr_mistral_lever"],
-                },
+                json={},
             )
 
         self.assertEqual(response.status_code, 202)
+        self.assertGreaterEqual(response.json()["coverage_count"], 4)
         run_id = response.json()["scrape_run_id"]
         listings_response = client.get(f"/v1/job-search/runs/{run_id}/listings")
         self.assertEqual(listings_response.status_code, 200)
         self.assertGreaterEqual(listings_response.json()["jobs_found"], 1)
-
-    def test_saving_sources_does_not_require_rewarded_ad_credit(self) -> None:
-        from app.api.v1.router import save_job_search_sources
-        from app.config import settings
-        from app.models import JobSourceSaveRequest
-
-        repo = InMemoryRepository()
-        profile = repo.ensure_identity_user(
-            subject="save-only-customer",
-            email="save-only@example.com",
-            name="Save Only Customer",
-        )
-        context = set_request_context(profile.id, profile.tenant_id)
-        previous = settings.rewarded_ads_enabled
-        settings.rewarded_ads_enabled = True
-        try:
-            response = save_job_search_sources(
-                JobSourceSaveRequest(
-                    country="France",
-                    city="Paris",
-                    keywords=["backend engineer"],
-                    selected_sources=["fr_mistral_lever"],
-                ),
-                repo,
-            )
-        finally:
-            settings.rewarded_ads_enabled = previous
-            reset_request_context(context)
-
-        self.assertEqual(response.saved_count, 1)
-        self.assertEqual(response.sources[0].tenant_id, profile.tenant_id)
-
-    def test_saving_rejects_unavailable_source_when_ui_is_bypassed(self) -> None:
-        from fastapi import HTTPException
-
-        from app.api.v1.router import save_job_search_sources
-        from app.models import JobSourceSaveRequest
-
-        repo = InMemoryRepository()
-        profile = repo.ensure_identity_user(
-            subject="unavailable-source-customer",
-            email="unavailable-source@example.com",
-            name="Unavailable Source Customer",
-        )
-        context = set_request_context(profile.id, profile.tenant_id)
-        try:
-            with self.assertRaises(HTTPException) as caught:
-                save_job_search_sources(
-                    JobSourceSaveRequest(
-                        country="France",
-                        city="Paris",
-                        keywords=["backend engineer"],
-                        selected_sources=["workday"],
-                    ),
-                    repo,
-                )
-        finally:
-            reset_request_context(context)
-
-        self.assertEqual(caught.exception.status_code, 400)
-        self.assertEqual(repo.list_sources(profile.tenant_id), [])
 
     def test_demo_auth_session_is_closed_in_production_clerk_mode(self) -> None:
         from app.config import settings
@@ -646,8 +597,8 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertEqual(caught.exception.status_code, 402)
 
-    def test_start_route_rejects_new_source_when_saved_limit_is_full(self) -> None:
-        from fastapi import BackgroundTasks, HTTPException
+    def test_start_route_automatically_uses_catalog_despite_legacy_sources(self) -> None:
+        from fastapi import BackgroundTasks
 
         from app.api.v1.router import start_job_search
         from app.models import JobSearchStartRequest
@@ -659,6 +610,13 @@ class JobSearchWorkflowTests(unittest.TestCase):
         )
         context = set_request_context(profile.id, profile.tenant_id)
         try:
+            repo.update_preferences(
+                JobSearchPreferencesUpdate(
+                    target_titles=["Backend Engineer"],
+                    target_locations=["Paris, France"],
+                    skills=["Python"],
+                )
+            )
             for index in range(3):
                 repo.create_source(
                     SourceCreate(
@@ -668,34 +626,29 @@ class JobSearchWorkflowTests(unittest.TestCase):
                     ),
                     tenant_id=profile.tenant_id,
                 )
-            existing_ids = {source.id for source in repo.list_sources(profile.tenant_id)}
-
-            with self.assertRaises(HTTPException) as caught:
-                start_job_search(
-                    JobSearchStartRequest(
-                        country="France",
-                        city="Paris",
-                        keywords=["backend engineer"],
-                        selected_sources=["fr_mistral_lever"],
-                    ),
-                    BackgroundTasks(),
-                    repo,
-                )
+            response = start_job_search(
+                JobSearchStartRequest(),
+                BackgroundTasks(),
+                repo,
+            )
         finally:
             reset_request_context(context)
 
-        customer_sources = {
-            source.id
+        self.assertGreaterEqual(response.coverage_count, 4)
+        catalog_managed = [
+            source
             for source in repo.sources.values()
             if source.tenant_id == profile.tenant_id
-        }
-        self.assertEqual(caught.exception.status_code, 409)
-        self.assertEqual(customer_sources, existing_ids)
+            and "catalog-managed" in source.tags
+        ]
+        self.assertEqual(len(catalog_managed), response.coverage_count)
+        self.assertTrue(all(source.is_active for source in catalog_managed))
         self.assertTrue(
             all(
-                source.is_active
+                not source.is_active
                 for source in repo.sources.values()
                 if source.tenant_id == profile.tenant_id
+                and "catalog-managed" not in source.tags
             )
         )
 

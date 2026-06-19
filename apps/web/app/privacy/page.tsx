@@ -22,7 +22,7 @@ export default function PrivacyPage() {
           title: "2. Information We Process",
           body: [
             "Account data includes your name, email address, authentication identifier, organization membership, plan, role, and account settings.",
-            "Job-search data includes target roles, locations, skills, salary and contract preferences, selected sources, saved jobs, application stages, notes, reminders, and communications you choose to store.",
+            "Job-search data includes target roles, locations, skills, salary and contract preferences, saved jobs, application stages, notes, reminders, and communications you choose to store.",
             "CV data includes uploaded files, extracted text, work history, education, skills, languages, contact details contained in the document, analysis results, and job compatibility scores.",
             "Technical and support data may include IP address, device and browser information, timestamps, security events, diagnostic logs, usage events, cookie identifiers, and messages sent to support."
           ]

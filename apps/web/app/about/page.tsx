@@ -8,7 +8,7 @@ const values = [
   {
     icon: Globe2,
     title: "Local job markets matter",
-    body: "The best search is different in Paris, London, Berlin, New York, or remote markets, so sources should adapt to the user."
+    body: "The best search is different in Paris, London, Berlin, New York, or remote markets, so coverage should adapt automatically."
   },
   {
     icon: Bot,
@@ -18,7 +18,7 @@ const values = [
   {
     icon: Workflow,
     title: "Tracking creates momentum",
-    body: "A job search needs source discovery, applications, follow-ups, interviews, and notes in one clear pipeline."
+    body: "A job search needs reliable discovery, applications, follow-ups, interviews, and notes in one clear pipeline."
   },
   {
     icon: ShieldCheck,
@@ -51,7 +51,7 @@ export default function AboutPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             {[
-              ["Listings", "Deduplicated jobs from selected sources"],
+              ["Listings", "Relevant, deduplicated jobs from automatically matched job sites"],
               ["CV score", "Clear feedback that turns your CV into a stronger search strategy"],
               ["Pipeline", "Applications, interviews, offers, and reminders"],
               ["Responsible sourcing", "Public career pages and accessible job sources only"]

@@ -108,7 +108,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
 
             <div className="mt-5 grid gap-3 rounded-lg border border-border bg-background/70 p-4 text-sm leading-6 text-muted-foreground">
               <p>
-                JobScraper processes your account identity, job preferences, CV content and analysis, selected sources, listings,
+                JobScraper processes your account identity, job preferences, CV content and analysis, listings,
                 application activity, and security logs to provide and protect the service.
               </p>
               <p>

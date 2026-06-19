@@ -92,6 +92,24 @@ CREATE TABLE usage_counters (
   UNIQUE (tenant_id, period_start)
 );
 
+CREATE TABLE source_catalog (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  adapter_id text NOT NULL,
+  type source_type NOT NULL,
+  base_url text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  priority integer NOT NULL DEFAULT 100,
+  cadence_minutes integer NOT NULL DEFAULT 180,
+  location_tags text[] NOT NULL DEFAULT '{}',
+  required_env text[] NOT NULL DEFAULT '{}',
+  policy jsonb NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Internal tenant execution records materialized automatically from the
+-- global catalog. They are not customer-managed saved-source choices.
 CREATE TABLE job_sources (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -433,6 +451,7 @@ CREATE TABLE audit_logs (
 );
 
 CREATE INDEX idx_memberships_tenant ON memberships(tenant_id);
+CREATE INDEX idx_source_catalog_enabled_priority ON source_catalog(enabled, priority, name);
 CREATE INDEX idx_sources_tenant_type ON job_sources(tenant_id, type);
 CREATE INDEX idx_scrape_runs_source_status ON scrape_runs(source_id, status, created_at DESC);
 CREATE INDEX idx_job_search_runs_tenant_status ON job_search_runs(tenant_id, status, created_at DESC);

@@ -181,67 +181,34 @@ class SourceRead(BaseModel):
     updated_at: datetime
 
 
-class SourceRecommendationRead(BaseModel):
-    id: str
-    name: str
+class SourceCatalogCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    adapter_id: str = Field(min_length=1, max_length=80)
     type: SourceType
     url: AnyHttpUrl
-    description: str
-    region: str
+    is_active: bool = True
+    priority: int = Field(default=100, ge=1, le=10000)
     cadence_minutes: int = Field(default=180, ge=15, le=10080)
     tags: list[str] = Field(default_factory=list)
-    reason: str
+    required_env: list[str] = Field(default_factory=list)
 
 
-class SourceAvailabilityStatus(str, Enum):
-    available = "available"
-    requires_configuration = "requires_configuration"
-    requires_api_config_or_available = "requires_api_config_or_available"
-    restricted = "restricted"
-    unavailable = "unavailable"
+class SourceCatalogUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    adapter_id: str | None = Field(default=None, min_length=1, max_length=80)
+    type: SourceType | None = None
+    url: AnyHttpUrl | None = None
+    is_active: bool | None = None
+    priority: int | None = Field(default=None, ge=1, le=10000)
+    cadence_minutes: int | None = Field(default=None, ge=15, le=10080)
+    tags: list[str] | None = None
+    required_env: list[str] | None = None
 
 
-class JobSourceDiscoveryRequest(BaseModel):
-    country: str = Field(min_length=1, max_length=120)
-    city: str | None = Field(default=None, max_length=120)
-    region: str | None = Field(default=None, max_length=120)
-    locations: list[str] = Field(default_factory=list, max_length=40)
-    keywords: list[str] = Field(default_factory=list, max_length=12)
-    remote_allowed: bool = True
-
-
-class JobSourceChoiceRead(BaseModel):
+class SourceCatalogRead(SourceCatalogCreate):
     id: str
-    adapter_id: str
-    name: str
-    type: SourceType
-    recommended: bool
-    reason: str
-    country: str
-    city: str | None = None
-    region: str | None = None
-    availability_status: SourceAvailabilityStatus
-    url: AnyHttpUrl
-    tags: list[str] = Field(default_factory=list)
-
-
-class JobSourceDiscoveryResponse(BaseModel):
-    sources: list[JobSourceChoiceRead]
-
-
-class JobSourceSaveRequest(BaseModel):
-    country: str = Field(min_length=1, max_length=120)
-    city: str | None = Field(default=None, max_length=120)
-    region: str | None = Field(default=None, max_length=120)
-    locations: list[str] = Field(default_factory=list, max_length=40)
-    keywords: list[str] = Field(default_factory=list, max_length=12)
-    selected_sources: list[str] = Field(min_length=1, max_length=12)
-    remote_allowed: bool = True
-
-
-class JobSourceSaveResponse(BaseModel):
-    saved_count: int
-    sources: list[SourceRead]
+    created_at: datetime
+    updated_at: datetime
 
 
 class ScrapeRunStatus(str, Enum):
@@ -285,20 +252,14 @@ class JobSearchRunStatus(str, Enum):
 
 
 class JobSearchStartRequest(BaseModel):
-    country: str = Field(min_length=1, max_length=120)
-    city: str | None = Field(default=None, max_length=120)
-    region: str | None = Field(default=None, max_length=120)
-    locations: list[str] = Field(default_factory=list, max_length=40)
-    keywords: list[str] = Field(default_factory=list, max_length=12)
-    selected_sources: list[str] = Field(min_length=1, max_length=12)
     cv_profile_id: str | None = None
-    remote_allowed: bool = True
     rewarded_ad_credit: str | None = Field(default=None, max_length=160)
 
 
 class JobSearchStartResponse(BaseModel):
     scrape_run_id: str
     status: JobSearchRunStatus
+    coverage_count: int
 
 
 class RewardedAdSessionStatus(str, Enum):
@@ -346,6 +307,7 @@ class JobSearchRunRead(BaseModel):
     country: str
     city: str | None = None
     region: str | None = None
+    locations: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
     selected_sources: list[str] = Field(default_factory=list)
     source_ids: list[str] = Field(default_factory=list)
@@ -402,7 +364,7 @@ class JobSearchRunListingsResponse(BaseModel):
     status: JobSearchRunStatus
     jobs_found: int
     current_source: str | None = None
-    selected_sources: list[str] = Field(default_factory=list)
+    coverage_count: int = 0
     jobs: list[JobRead] = Field(default_factory=list)
 
 

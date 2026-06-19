@@ -1,30 +1,30 @@
 # Scraping Workflow Design
 
-## Source Lifecycle
+## Automatic Coverage Lifecycle
 
-1. User saves target roles, country/city/state, skills, remote preference, and CV selection in Preferences.
-2. Sources reads that saved search profile; it does not maintain a second set of location or keyword fields.
-3. API runs source discovery and returns regional sources, configured official APIs, and explicitly identified company career pages with availability status.
-4. User selects sources and clicks `Save sources`. Saving never requires an advertisement.
-5. The user opens Listings and clicks `Start scraper`; Free users complete the rewarded-ad step there when it is enabled.
-6. API creates a `job_search_run`, starts selected source runs in the background, and persists progress after each source.
-7. Scraper service receives one source request at a time, validates policy, and uses an official API adapter or Scrapling to fetch/extract listings.
+1. The owner maintains a global `source_catalog` containing executable public job sites, adapter IDs, policy configuration, required environment variables, and country/city/region tags.
+2. The user saves target roles, countries or cities, skills, remote preference, and CV selection in Preferences.
+3. The user opens Listings and clicks `Start scraper`; Free users complete the rewarded-ad step there when it is enabled.
+4. The API matches all active, configured catalog entries that cover at least one saved target location.
+5. City-tagged company boards run only for matching cities. Country-wide APIs can cover every selected city in their country.
+6. The API creates or refreshes hidden tenant execution records and creates a `job_search_run`.
+7. Scraper service receives one execution request at a time, validates policy, and uses an official API adapter or Scrapling to fetch/extract listings.
 8. Listings must match a target role in the title and the requested city, region, country, or allowed remote policy before they are saved.
-9. API normalizes, deduplicates, saves, and scores jobs as soon as each source returns.
-10. Listings page polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
+9. API normalizes, deduplicates, saves, and scores jobs as soon as each job site returns.
+10. Listings polls `/v1/job-search/runs/{run_id}/listings` and refreshes the inbox while the run continues.
 11. Final run status becomes `completed`, `completed_with_errors`, `failed`, or `cancelled`.
-12. Pro and Enterprise sources are eligible for recurring checks every three hours by default. Free users can change their three saved sources at any time and start manual runs through the rewarded-ad flow.
+12. Pro and Enterprise execution records are eligible for recurring checks every three hours by default. Free users start manual runs through the rewarded-ad flow.
 
 ## Market Coverage Strategy
 
-Sources remain an internal reliability boundary, but customers should not need to understand scraper adapters. A source is customer-selectable only when JobScraper has a working executable connector for it. Informational job-board links must not be marked Available.
+Sources remain an internal reliability boundary. Customers do not choose, save, configure, or delete them. A catalog entry is executable only when JobScraper has a working connector and every required owner credential is configured.
 
 Each connector has two identities:
 
 - `connector:<id>` identifies the exact source, such as the Mistral AI Lever board.
 - `adapter:<id>` identifies the parser, such as `lever`, `ashby`, or `adzuna`.
 
-This prevents different companies using the same ATS from collapsing into one saved source.
+This prevents different companies using the same ATS from collapsing into one execution record.
 
 France is the first curated market pack. It currently includes:
 
@@ -37,7 +37,7 @@ France is the first curated market pack. It currently includes:
 
 APEC and Welcome to the Jungle are not currently returned as executable sources because JobScraper does not yet have production-ready adapters for them. They can be reintroduced only after a connector and live smoke test are added.
 
-Preferences store canonical target locations as either a whole country (`France`) or a specific city (`Paris, France`). A source can carry several city tags, allowing one France connector to retain results matching any selected French city.
+Preferences store canonical target locations as either a whole country (`France`) or a specific city (`Paris, France`). A catalog entry can carry several city tags. A city-tagged company board is not used for a different city merely because both are in the same country; country-wide APIs omit city restrictions.
 
 ## Worker Types
 
@@ -125,8 +125,8 @@ Recommended canonical record:
 ## Scheduling
 
 - Use per-source schedules with jitter.
-- Free: three saved sources, freely replaceable, manual scraping after a rewarded ad, no automatic three-hour monitoring.
-- Pro: ten saved sources, no ads, automatic monitoring every three hours.
+- Free: automatic matching across configured market coverage, manual scraping after a rewarded ad when enabled, no automatic three-hour monitoring.
+- Pro: the same automatic market matching, no ads, automatic monitoring every three hours.
 - Add freshness windows per job category and geography.
 - Pause unhealthy sources automatically.
 - Apply plan-based quotas before queueing tasks.

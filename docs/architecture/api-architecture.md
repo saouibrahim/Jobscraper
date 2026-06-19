@@ -29,18 +29,17 @@ Required JWT claims:
 | `GET` | `/v1/me` | Current user, memberships, feature flags |
 | `GET` | `/v1/tenants/{tenant_id}` | Tenant profile |
 | `POST` | `/v1/tenants` | Create tenant |
-| `GET` | `/v1/sources` | List job sources |
-| `POST` | `/v1/sources` | Create source |
-| `PATCH` | `/v1/sources/{source_id}` | Update source config |
-| `DELETE` | `/v1/sources/{source_id}` | Delete one source in the authenticated user's tenant |
-| `POST` | `/v1/job-search/discover-sources` | Discover legal public sources for a country, city/state, and keywords |
-| `POST` | `/v1/job-search/save-sources` | Save selected sources without starting a scrape or consuming an ad credit |
-| `POST` | `/v1/job-search/start` | Create a progressive job-search scrape run from selected source IDs |
+| `GET` | `/v1/admin/source-catalog` | Platform-admin list of global catalog entries |
+| `POST` | `/v1/admin/source-catalog` | Platform-admin catalog entry creation |
+| `PATCH` | `/v1/admin/source-catalog/{source_id}` | Platform-admin catalog update or pause |
+| `DELETE` | `/v1/admin/source-catalog/{source_id}` | Platform-admin catalog deletion |
+| `GET` | `/v1/sources` | Internal tenant execution records used for provenance |
+| `POST` | `/v1/job-search/start` | Match Preferences to the catalog and create a progressive scrape run |
 | `GET` | `/v1/job-search/runs/{run_id}/listings` | Poll progressive run status and jobs found so far |
 | `POST` | `/v1/ads/rewarded/session` | Create a short-lived rewarded-ad session for a Free user |
 | `POST` | `/v1/ads/rewarded/grant` | Exchange a completed ad event for a single-use scrape credit |
-| `POST` | `/v1/scrape-runs/batch` | Trigger all selected saved sources with one scrape credit |
-| `POST` | `/v1/sources/{source_id}/runs` | Trigger scrape run |
+| `POST` | `/v1/scrape-runs` | Platform-admin low-level connector test |
+| `POST` | `/v1/scrape-runs/batch` | Platform-admin batch connector test |
 | `GET` | `/v1/scrape-runs/{run_id}` | Scrape run status |
 | `GET` | `/v1/jobs` | Filtered job listing search |
 | `GET` | `/v1/jobs/{job_id}` | Job detail |
@@ -61,37 +60,18 @@ Required JWT claims:
 
 ## Progressive Job Search API
 
-Source discovery is deterministic and safe by default. API-backed sources are only returned when every required credential is configured with a non-empty value. This keeps unavailable integrations out of the customer source picker instead of exposing disabled or owner-facing setup choices. For example, an environment with only `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` configured returns Adzuna where its country coverage applies, while France Travail, USAJOBS, and Jooble remain omitted.
-
-```http
-POST /v1/job-search/discover-sources
-```
-
-```json
-{
-  "country": "France",
-  "city": "Paris",
-  "region": null,
-  "keywords": ["data scientist", "machine learning engineer"],
-  "remote_allowed": true
-}
-```
+Catalog matching is deterministic and safe by default. API-backed entries are only executed when every required credential is configured with a non-empty value. This keeps unavailable owner integrations out of customer searches.
 
 ```http
 POST /v1/job-search/start
 ```
 
-The API creates or reuses tenant source records for the chosen adapters, creates a `job_search_run`, then runs selected sources in the background. A failure in one source is stored on the run and does not stop the others.
+The API reads the authenticated user's saved Preferences, matches all configured catalog entries by country/city/region tags, creates or reuses internal tenant execution records, creates a `job_search_run`, and runs them in the background. A failure in one job site is stored on the run and does not stop the others.
 
 ```json
 {
-  "country": "France",
-  "city": "Paris",
-  "region": null,
-  "keywords": ["data scientist"],
-  "selected_sources": ["greenhouse", "lever"],
   "cv_profile_id": "resume_123",
-  "remote_allowed": true
+  "rewarded_ad_credit": "optional-free-plan-credit"
 }
 ```
 
@@ -101,9 +81,9 @@ GET /v1/job-search/runs/{run_id}/listings
 
 This polling endpoint returns `running`, `completed`, `completed_with_errors`, or `failed`, the current source name, jobs found, and saved job records with `ai_score` when CV compatibility could be computed.
 
-Source reads and mutations are tenant-scoped. In production, `JOBSCRAPER_API_AUTH_REQUIRED=true` rejects unauthenticated source deletion, and a source ID owned by another tenant resolves as not found.
+Catalog mutation routes require a platform administrator. Customers cannot create, edit, or delete catalog entries. Internal tenant execution records remain tenant-scoped and are not exposed as a customer management workflow.
 
-Free users may edit or replace their three saved sources at any time. Saving sources never requires an advertisement. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours, and manual Free scrape endpoints require a short-lived, single-use `rewarded_ad_credit`. Pro and Enterprise plans bypass the ad credit and are eligible for scheduled scraping. The scheduler does not queue Free-plan sources.
+When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours, and manual Free searches require a short-lived, single-use `rewarded_ad_credit`. Pro and Enterprise plans bypass the ad credit and are eligible for scheduled scraping. The scheduler does not queue Free-plan execution records.
 
 ## GraphQL Read Models
 
@@ -154,7 +134,7 @@ type Mutation {
 | --- | --- | --- | --- | --- | --- |
 | Manage billing | yes | yes | no | no | no |
 | Manage members | yes | yes | no | no | no |
-| Manage sources | yes | yes | yes | no | no |
+| Manage global source catalog | platform admin only | no | no | no | no |
 | Trigger scrape runs | yes | yes | yes | no | no |
 | Manage applications | yes | yes | yes | no | no |
 | View analytics | yes | yes | yes | yes | yes |

@@ -42,7 +42,9 @@ from app.models import (
     ScrapeRunRead,
     ScrapeRunStatus,
     SourceCreate,
-    SourceRecommendationRead,
+    SourceCatalogCreate,
+    SourceCatalogRead,
+    SourceCatalogUpdate,
     SourceRead,
     SourceType,
     SourceUpdate,
@@ -54,6 +56,7 @@ from app.models import (
     UserProfile,
     UserProfileUpdate,
 )
+from app.source_catalog import default_source_catalog
 
 
 DEMO_TENANT_ID = "tenant_demo"
@@ -82,6 +85,9 @@ class InMemoryRepository:
         self._lock = RLock()
         self.tenants: dict[str, TenantRead] = {}
         self.sources: dict[str, SourceRead] = {}
+        self.source_catalog: dict[str, SourceCatalogRead] = {
+            source.id: source for source in default_source_catalog()
+        }
         self.scrape_runs: dict[str, ScrapeRunRead] = {}
         self.job_search_runs: dict[str, JobSearchRunRead] = {}
         self.job_search_run_items: dict[str, set[str]] = {}
@@ -139,6 +145,7 @@ class InMemoryRepository:
             return {
                 "tenants": _dump_collection(self.tenants),
                 "sources": _dump_collection(self.sources),
+                "source_catalog": _dump_collection(self.source_catalog),
                 "scrape_runs": _dump_collection(self.scrape_runs),
                 "job_search_runs": _dump_collection(self.job_search_runs),
                 "job_search_run_items": {
@@ -161,6 +168,13 @@ class InMemoryRepository:
         with self._lock:
             self.tenants = _load_collection(payload.get("tenants"), TenantRead)
             self.sources = _load_collection(payload.get("sources"), SourceRead)
+            loaded_catalog = _load_collection(
+                payload.get("source_catalog"),
+                SourceCatalogRead,
+            )
+            self.source_catalog = loaded_catalog or {
+                source.id: source for source in default_source_catalog()
+            }
             self.scrape_runs = _load_collection(payload.get("scrape_runs"), ScrapeRunRead)
             self.job_search_runs = _load_collection(payload.get("job_search_runs"), JobSearchRunRead)
             self.job_search_run_items = {
@@ -484,6 +498,43 @@ class InMemoryRepository:
             if RETIRED_SOURCE_TAG not in source.tags
         ]
 
+    def list_catalog_sources(self) -> list[SourceCatalogRead]:
+        return sorted(
+            self.source_catalog.values(),
+            key=lambda source: (source.priority, source.name.lower()),
+        )
+
+    def create_catalog_source(self, payload: SourceCatalogCreate) -> SourceCatalogRead:
+        now = _now()
+        source = SourceCatalogRead(
+            id=_new_id("catalog_source"),
+            **payload.model_dump(),
+            created_at=now,
+            updated_at=now,
+        )
+        with self._lock:
+            self.source_catalog[source.id] = source
+        return source
+
+    def update_catalog_source(
+        self,
+        source_id: str,
+        payload: SourceCatalogUpdate,
+    ) -> SourceCatalogRead:
+        with self._lock:
+            source = self._get(self.source_catalog, "catalog source", source_id)
+            updated = _copy_model(
+                source,
+                update={**_model_updates(payload), "updated_at": _now()},
+            )
+            self.source_catalog[source_id] = updated
+            return updated
+
+    def delete_catalog_source(self, source_id: str) -> None:
+        with self._lock:
+            self._get(self.source_catalog, "catalog source", source_id)
+            del self.source_catalog[source_id]
+
     def list_due_sources(self, max_sources: int = 25) -> list[SourceRead]:
         now = _now()
         with self._lock:
@@ -718,9 +769,12 @@ class InMemoryRepository:
         active = set(active_source_ids)
         with self._lock:
             for source_id, source in list(self.sources.items()):
-                if source.tenant_id != tenant_id or "job-search" not in source.tags:
+                if source.tenant_id != tenant_id:
                     continue
-                should_be_active = source_id in active
+                should_be_active = (
+                    "catalog-managed" in source.tags
+                    and source_id in active
+                )
                 if source.is_active != should_be_active:
                     self.sources[source_id] = _copy_model(
                         source,
@@ -768,186 +822,6 @@ class InMemoryRepository:
                         update={"source_ids": [item for item in run.source_ids if item != source_id]},
                     )
 
-    def recommend_sources(self) -> list[SourceRecommendationRead]:
-        preferences = self.get_preferences()
-        locations = [location.lower() for location in preferences.target_locations]
-        regions = set()
-        for location in locations:
-            if any(token in location for token in ["france", "paris", "lyon", "marseille", "lille", "toulouse"]):
-                regions.add("france")
-            if any(token in location for token in ["uk", "united kingdom", "london", "manchester"]):
-                regions.add("uk")
-            if any(token in location for token in ["usa", "us", "new york", "austin", "chicago", "remote us"]):
-                regions.add("us")
-            if any(token in location for token in ["germany", "berlin", "munich", "hamburg"]):
-                regions.add("germany")
-            if "remote" in location:
-                regions.add("remote")
-
-        base = [
-            _source_recommendation(
-                "linkedin",
-                "LinkedIn Jobs",
-                "https://www.linkedin.com/jobs/",
-                "global",
-                "Large professional network with broad company coverage.",
-                ["global", "professional", "network"],
-            ),
-            _source_recommendation(
-                "indeed",
-                "Indeed",
-                "https://www.indeed.com/",
-                "global",
-                "Broad job board useful as a baseline source in most markets.",
-                ["global", "job-board"],
-            ),
-            _source_recommendation(
-                "welcome-to-the-jungle",
-                "Welcome to the Jungle",
-                "https://www.welcometothejungle.com/",
-                "europe",
-                "Strong European startup and tech company listings.",
-                ["europe", "startup", "tech"],
-            ),
-            _source_recommendation(
-                "glassdoor",
-                "Glassdoor",
-                "https://www.glassdoor.com/Job/",
-                "global",
-                "Useful for job listings plus company context and salary research.",
-                ["global", "company-research"],
-            ),
-        ]
-
-        regional = []
-        if "france" in regions:
-            regional.extend(
-                [
-                    _source_recommendation(
-                        "france-travail",
-                        "France Travail",
-                        "https://candidat.francetravail.fr/offres/emploi",
-                        "france",
-                        "Official French employment board with broad local coverage.",
-                        ["france", "public", "local"],
-                    ),
-                    _source_recommendation(
-                        "apec",
-                        "APEC",
-                        "https://www.apec.fr/candidat/recherche-emploi.html",
-                        "france",
-                        "Good for French professional and management roles.",
-                        ["france", "cadre", "professional"],
-                    ),
-                    _source_recommendation(
-                        "hellowork",
-                        "HelloWork",
-                        "https://www.hellowork.com/fr-fr/emploi.html",
-                        "france",
-                        "Popular French job board with regional search coverage.",
-                        ["france", "regional"],
-                    ),
-                ]
-            )
-        if "uk" in regions:
-            regional.extend(
-                [
-                    _source_recommendation(
-                        "reed",
-                        "Reed",
-                        "https://www.reed.co.uk/jobs",
-                        "uk",
-                        "Large UK job board across roles and regions.",
-                        ["uk", "job-board"],
-                    ),
-                    _source_recommendation(
-                        "totaljobs",
-                        "Totaljobs",
-                        "https://www.totaljobs.com/jobs",
-                        "uk",
-                        "Broad UK listings with strong city filtering.",
-                        ["uk", "job-board"],
-                    ),
-                ]
-            )
-        if "us" in regions:
-            regional.extend(
-                [
-                    _source_recommendation(
-                        "ziprecruiter",
-                        "ZipRecruiter",
-                        "https://www.ziprecruiter.com/jobs-search",
-                        "us",
-                        "Useful US job marketplace for broad role discovery.",
-                        ["us", "marketplace"],
-                    ),
-                    _source_recommendation(
-                        "builtin",
-                        "Built In",
-                        "https://builtin.com/jobs",
-                        "us",
-                        "Strong for US tech and startup roles.",
-                        ["us", "tech", "startup"],
-                    ),
-                ]
-            )
-        if "germany" in regions:
-            regional.extend(
-                [
-                    _source_recommendation(
-                        "stepstone-de",
-                        "StepStone Germany",
-                        "https://www.stepstone.de/jobs",
-                        "germany",
-                        "Major German job board with broad professional coverage.",
-                        ["germany", "job-board"],
-                    ),
-                    _source_recommendation(
-                        "arbeitsagentur",
-                        "Bundesagentur fur Arbeit",
-                        "https://www.arbeitsagentur.de/jobsuche/",
-                        "germany",
-                        "Official German employment listings.",
-                        ["germany", "public", "local"],
-                    ),
-                ]
-            )
-        if "remote" in regions:
-            regional.extend(
-                [
-                    _source_recommendation(
-                        "remoteok",
-                        "Remote OK",
-                        "https://remoteok.com/",
-                        "remote",
-                        "Remote-first technology roles.",
-                        ["remote", "tech"],
-                    ),
-                    _source_recommendation(
-                        "weworkremotely",
-                        "We Work Remotely",
-                        "https://weworkremotely.com/",
-                        "remote",
-                        "Curated remote jobs across engineering, product, and support.",
-                        ["remote", "curated"],
-                    ),
-                ]
-            )
-
-        recommendations = base + regional
-        if not regional:
-            recommendations.append(
-                _source_recommendation(
-                    "monster",
-                    "Monster",
-                    "https://www.monster.com/jobs/",
-                    "global",
-                    "Broad-market board for locations without a local catalogue yet.",
-                    ["global", "broad-market"],
-                )
-            )
-        return recommendations
-
     def list_scrape_runs(self, tenant_id: str | None = None) -> list[ScrapeRunRead]:
         return self._list_for_tenant(self.scrape_runs, tenant_id)
 
@@ -957,6 +831,7 @@ class InMemoryRepository:
         country: str,
         city: str | None,
         region: str | None,
+        locations: list[str],
         keywords: list[str],
         selected_sources: list[str],
         source_ids: list[str],
@@ -969,6 +844,7 @@ class InMemoryRepository:
             country=country,
             city=city,
             region=region,
+            locations=locations,
             keywords=keywords,
             selected_sources=selected_sources,
             source_ids=source_ids,
@@ -1777,27 +1653,6 @@ def _new_id(prefix: str) -> str:
 def _stable_id(prefix: str, value: str) -> str:
     digest = uuid5(NAMESPACE_URL, value.strip().lower()).hex[:12]
     return f"{prefix}_{digest}"
-
-
-def _source_recommendation(
-    source_id: str,
-    name: str,
-    url: str,
-    region: str,
-    reason: str,
-    tags: list[str],
-) -> SourceRecommendationRead:
-    return SourceRecommendationRead(
-        id=source_id,
-        name=name,
-        type=SourceType.job_board,
-        url=url,
-        description=reason,
-        region=region,
-        cadence_minutes=300,
-        tags=tags,
-        reason=reason,
-    )
 
 
 def _model_updates(model: object) -> dict:

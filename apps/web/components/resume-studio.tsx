@@ -346,10 +346,10 @@ export function ResumeStudio() {
               </Link>
               <button
                 type="button"
-                onClick={() => preferencesReady ? router.push("/app/sources") : router.push("/app/job-preferences")}
+                onClick={() => preferencesReady ? router.push("/app/listings") : router.push("/app/job-preferences")}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
-                {preferencesReady ? t("chooseSources") : t("finishRequiredFields")}
+                {preferencesReady ? t("findJobs") : t("finishRequiredFields")}
               </button>
             </div>
           </div>

@@ -6,10 +6,6 @@ import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { ListingsTable } from "@/components/listings-table";
-import { ScrapingExplainer } from "@/components/scraping-explainer";
-import { SourceCreateForm } from "@/components/source-create-form";
-import { SourceManagement } from "@/components/source-management";
-import { SourceRecommendations } from "@/components/source-recommendations";
 import { WorkspaceLoading } from "@/components/workspace-loading";
 import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
@@ -49,29 +45,11 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
     <AppFrame title="Listings" eyebrow="Job inbox">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <ListingsTable
+        key={activeRunId ?? "idle"}
         listings={dashboard.data.listings}
-        sources={dashboard.data.sources}
         activeRunId={activeRunId}
         onChanged={refresh}
       />
-    </AppFrame>
-  );
-}
-
-export function SourcesView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
-
-  if (isInitialLoading) {
-    return <WorkspaceLoading fullScreen />;
-  }
-
-  return (
-    <AppFrame title="Sources" eyebrow="Scraping operations">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ScrapingExplainer />
-      <SourceRecommendations existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-      <SourceCreateForm existingSourceCount={dashboard.data.sources.length} onComplete={refresh} />
-      <SourceManagement sources={dashboard.data.sources} onComplete={refresh} />
     </AppFrame>
   );
 }

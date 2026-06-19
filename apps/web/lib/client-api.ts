@@ -112,101 +112,9 @@ export type ResumeAnalyzeResponse = {
   analysis: ResumeAnalysis;
 };
 
-export type SourceCreatePayload = {
-  name: string;
-  type: "ats" | "job_board" | "company_site" | "rss" | "api";
-  url: string;
-  cadence_minutes: number;
-  tags: string[];
-  is_active: boolean;
-};
-
-export type SourceRecord = {
-  id: string;
-  tenant_id: string;
-  name: string;
-  type: SourceCreatePayload["type"];
-  url: string;
-  is_active: boolean;
-  cadence_minutes: number;
-  tags: string[];
-  total_jobs_discovered: number;
-  last_run_at?: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-export type ScrapeRun = {
-  id: string;
-  tenant_id: string;
-  source_id: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-  jobs_discovered: number;
-  error?: string | null;
-  started_at: string;
-  finished_at?: string | null;
-};
-
-export type SourceRecommendation = {
-  id: string;
-  name: string;
-  type: SourceCreatePayload["type"];
-  url: string;
-  description: string;
-  region: string;
-  cadence_minutes: number;
-  tags: string[];
-  reason: string;
-};
-
-export type SourceAvailabilityStatus =
-  | "available"
-  | "requires_configuration"
-  | "requires_api_config_or_available"
-  | "restricted"
-  | "unavailable";
-
-export type JobSourceDiscoveryPayload = {
-  country: string;
-  city?: string | null;
-  region?: string | null;
-  locations?: string[];
-  keywords: string[];
-  remote_allowed: boolean;
-};
-
-export type JobSourceChoice = {
-  id: string;
-  adapter_id: string;
-  name: string;
-  type: SourceCreatePayload["type"];
-  recommended: boolean;
-  reason: string;
-  country: string;
-  city?: string | null;
-  region?: string | null;
-  availability_status: SourceAvailabilityStatus;
-  url: string;
-  tags: string[];
-};
-
-export type JobSourceDiscoveryResponse = {
-  sources: JobSourceChoice[];
-};
-
-export type JobSourceSavePayload = JobSourceDiscoveryPayload & {
-  selected_sources: string[];
-};
-
-export type JobSourceSaveResponse = {
-  saved_count: number;
-  sources: SourceRecord[];
-};
-
 export type JobSearchRunStatus = "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled";
 
-export type JobSearchStartPayload = JobSourceDiscoveryPayload & {
-  selected_sources: string[];
+export type JobSearchStartPayload = {
   cv_profile_id?: string | null;
   rewarded_ad_credit?: string | null;
 };
@@ -214,13 +122,14 @@ export type JobSearchStartPayload = JobSourceDiscoveryPayload & {
 export type JobSearchStartResponse = {
   scrape_run_id: string;
   status: JobSearchRunStatus;
+  coverage_count: number;
 };
 
 export type JobSearchRunListingsResponse = {
   status: JobSearchRunStatus;
   jobs_found: number;
   current_source?: string | null;
-  selected_sources: string[];
+  coverage_count: number;
   jobs: ApiJob[];
 };
 
@@ -359,48 +268,12 @@ export async function deleteResume(resumeId: string) {
   return apiDelete(`/v1/resumes/${resumeId}`);
 }
 
-export async function createSource(payload: SourceCreatePayload) {
-  return apiPost<SourceRecord>("/v1/sources", payload);
-}
-
-export async function deleteSource(sourceId: string) {
-  return apiDelete(`/v1/sources/${sourceId}`);
-}
-
-export async function getSourceRecommendations() {
-  return apiGet<SourceRecommendation[]>("/v1/sources/recommendations");
-}
-
-export async function discoverJobSources(payload: JobSourceDiscoveryPayload) {
-  return apiPost<JobSourceDiscoveryResponse>("/v1/job-search/discover-sources", payload);
-}
-
-export async function saveJobSources(payload: JobSourceSavePayload) {
-  return apiPost<JobSourceSaveResponse>("/v1/job-search/save-sources", payload);
-}
-
 export async function startJobSearch(payload: JobSearchStartPayload) {
   return apiPost<JobSearchStartResponse>("/v1/job-search/start", payload);
 }
 
 export async function getJobSearchRunListings(runId: string) {
   return apiGet<JobSearchRunListingsResponse>(`/v1/job-search/runs/${runId}/listings`);
-}
-
-export async function createScrapeRun(payload: {
-  source_id: string;
-  limit?: number;
-  rewarded_ad_credit?: string | null;
-}) {
-  return apiPost<ScrapeRun>("/v1/scrape-runs", payload);
-}
-
-export async function createScrapeRunsBatch(payload: {
-  source_ids: string[];
-  limit?: number;
-  rewarded_ad_credit?: string | null;
-}) {
-  return apiPost<ScrapeRun[]>("/v1/scrape-runs/batch", payload);
 }
 
 export async function createRewardedAdSession() {

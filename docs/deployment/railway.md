@@ -202,7 +202,7 @@ Week 1:
 - Deploy all four Railway services.
 - Connect Clerk and Supabase.
 - Confirm CV upload, AI analysis, source selection, scrape run, listings, and application tracking.
-- Add Stripe Checkout and subscription-gated source limits.
+- Add Stripe Checkout and subscription-gated monitoring cadence.
 
 Week 2:
 

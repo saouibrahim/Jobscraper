@@ -44,10 +44,6 @@ from app.models import (
     JobSearchRunListingsResponse,
     JobSearchStartRequest,
     JobSearchStartResponse,
-    JobSourceDiscoveryRequest,
-    JobSourceDiscoveryResponse,
-    JobSourceSaveRequest,
-    JobSourceSaveResponse,
     KanbanBoard,
     LegalAcceptanceCreate,
     LegalAcceptanceRead,
@@ -68,9 +64,10 @@ from app.models import (
     ScrapeRunBatchCreate,
     ScrapeRunRead,
     ScrapeRunStatus,
-    SourceAvailabilityStatus,
+    SourceCatalogCreate,
+    SourceCatalogRead,
+    SourceCatalogUpdate,
     SourceCreate,
-    SourceRecommendationRead,
     SourceRead,
     SourceUpdate,
     TenantCreate,
@@ -84,13 +81,15 @@ from app.models import (
 from app.repository import InMemoryRepository, NotFoundError, reset_request_context, set_request_context
 from app.resume_extractor import ResumeExtractionError, extract_resume_text, looks_like_resume
 from app.scraper_client import run_scrape_source
-from app.source_discovery import discover_sources, source_choice_by_id, source_create_from_choice
+from app.source_catalog import (
+    matching_catalog_sources,
+    primary_search_location,
+    source_create_from_catalog,
+)
 from app.storage import ResumeStorageError, resume_storage_configured, store_resume_file
 from app.support import report_internal_error
 
 router = APIRouter(prefix="/v1")
-STARTER_SOURCE_LIMIT = 3
-PRO_SOURCE_LIMIT = 10
 MAX_RESUMES_PER_TENANT = 3
 CURRENT_TERMS_VERSION = "2026-06-07"
 CURRENT_PRIVACY_VERSION = "2026-06-07"
@@ -115,7 +114,7 @@ def _require_platform_admin(
         return user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Only platform admins can manage the global AI provider.",
+        detail="Only platform admins can manage this global setting.",
     )
 
 
@@ -432,6 +431,60 @@ def update_owner_testing_plan(
     )
 
 
+@router.get(
+    "/admin/source-catalog",
+    response_model=list[SourceCatalogRead],
+    tags=["admin"],
+)
+def list_source_catalog(
+    _admin: UserProfile = Depends(_require_platform_admin),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> list[SourceCatalogRead]:
+    return repo.list_catalog_sources()
+
+
+@router.post(
+    "/admin/source-catalog",
+    response_model=SourceCatalogRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["admin"],
+)
+def create_source_catalog_entry(
+    payload: SourceCatalogCreate,
+    _admin: UserProfile = Depends(_require_platform_admin),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> SourceCatalogRead:
+    return repo.create_catalog_source(payload)
+
+
+@router.patch(
+    "/admin/source-catalog/{source_id}",
+    response_model=SourceCatalogRead,
+    tags=["admin"],
+)
+def update_source_catalog_entry(
+    source_id: str,
+    payload: SourceCatalogUpdate,
+    _admin: UserProfile = Depends(_require_platform_admin),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> SourceCatalogRead:
+    return _or_404(lambda: repo.update_catalog_source(source_id, payload))
+
+
+@router.delete(
+    "/admin/source-catalog/{source_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["admin"],
+)
+def delete_source_catalog_entry(
+    source_id: str,
+    _admin: UserProfile = Depends(_require_platform_admin),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> Response:
+    _or_404(lambda: repo.delete_catalog_source(source_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/sources", response_model=list[SourceRead], tags=["sources"])
 def list_sources(
     tenant_id: str | None = None,
@@ -456,7 +509,7 @@ def list_sources(
 def create_source(
     payload: SourceCreate,
     tenant_id: str | None = None,
-    user: UserProfile = Depends(_require_source_management),
+    user: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
     is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
@@ -466,130 +519,7 @@ def create_source(
             detail="You cannot create sources in another workspace.",
         )
     target_tenant_id = tenant_id if is_platform_admin and tenant_id else user.tenant_id
-    tenant = _or_404(lambda: repo.get_tenant(target_tenant_id))
-    source_limit = _job_search_source_limit(getattr(tenant.plan, "value", str(tenant.plan)))
-    if len(repo.list_sources(target_tenant_id)) >= source_limit:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
-        )
     return repo.create_source(payload, tenant_id=target_tenant_id)
-
-
-@router.get(
-    "/sources/recommendations",
-    response_model=list[SourceRecommendationRead],
-    tags=["sources"],
-)
-def recommend_sources(
-    repo: InMemoryRepository = Depends(get_repository),
-) -> list[SourceRecommendationRead]:
-    return repo.recommend_sources()
-
-
-@router.post(
-    "/job-search/discover-sources",
-    response_model=JobSourceDiscoveryResponse,
-    tags=["job search"],
-)
-@router.post(
-    "/api/job-search/discover-sources",
-    response_model=JobSourceDiscoveryResponse,
-    tags=["job search"],
-)
-def discover_job_search_sources(
-    payload: JobSourceDiscoveryRequest,
-) -> JobSourceDiscoveryResponse:
-    return JobSourceDiscoveryResponse(sources=discover_sources(payload))
-
-
-@router.post(
-    "/job-search/save-sources",
-    response_model=JobSourceSaveResponse,
-    status_code=status.HTTP_201_CREATED,
-    tags=["job search"],
-)
-def save_job_search_sources(
-    payload: JobSourceSaveRequest,
-    repo: InMemoryRepository = Depends(get_repository),
-) -> JobSourceSaveResponse:
-    user = repo.get_me()
-    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
-    source_limit = _job_search_source_limit(
-        getattr(tenant.plan, "value", str(tenant.plan)),
-    )
-    if len(payload.selected_sources) > source_limit:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Your plan can save up to {source_limit} source(s).",
-        )
-
-    discovery_payload = JobSourceDiscoveryRequest(
-        country=payload.country,
-        city=payload.city,
-        region=payload.region,
-        locations=payload.locations,
-        keywords=payload.keywords,
-        remote_allowed=payload.remote_allowed,
-    )
-    existing_sources = repo.list_sources(user.tenant_id)
-    resolved_sources = []
-    pending_sources = []
-    for selected_source in payload.selected_sources:
-        choice = source_choice_by_id(selected_source, discovery_payload)
-        if choice is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Source '{selected_source}' is not available for this search.",
-            )
-        if choice.availability_status not in {
-            SourceAvailabilityStatus.available,
-            SourceAvailabilityStatus.requires_api_config_or_available,
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"{choice.name} cannot be selected yet. Choose a source marked Available.",
-            )
-        source_payload = source_create_from_choice(choice, discovery_payload)
-        existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
-        if existing_source is not None:
-            resolved_sources.append(
-                repo.update_source(
-                    existing_source.id,
-                    SourceUpdate(
-                        name=source_payload.name,
-                        type=source_payload.type,
-                        url=source_payload.url,
-                        is_active=source_payload.is_active,
-                        cadence_minutes=source_payload.cadence_minutes,
-                        tags=source_payload.tags,
-                    ),
-                )
-            )
-        elif not any(
-            str(item.url) == str(source_payload.url) and item.name == source_payload.name
-            for item in pending_sources
-        ):
-            pending_sources.append(source_payload)
-
-    if len(existing_sources) + len(pending_sources) > source_limit:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
-        )
-
-    resolved_sources.extend(
-        repo.create_source(source_payload, tenant_id=user.tenant_id)
-        for source_payload in pending_sources
-    )
-    repo.activate_sources(
-        user.tenant_id,
-        [source.id for source in resolved_sources],
-    )
-    return JobSourceSaveResponse(
-        saved_count=len(resolved_sources),
-        sources=resolved_sources,
-    )
 
 
 @router.post(
@@ -611,40 +541,26 @@ def start_job_search(
 ) -> JobSearchStartResponse:
     user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
-    source_limit = _job_search_source_limit(getattr(tenant.plan, "value", str(tenant.plan)))
-    if len(payload.selected_sources) > source_limit:
+    preferences = repo.get_preferences()
+    if not preferences.target_titles or not preferences.target_locations:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Your plan can search up to {source_limit} source(s) in one run.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Complete target job titles and locations in Preferences before starting a search.",
         )
 
-    discovery_payload = JobSourceDiscoveryRequest(
-        country=payload.country,
-        city=payload.city,
-        region=payload.region,
-        locations=payload.locations,
-        keywords=payload.keywords,
-        remote_allowed=payload.remote_allowed,
+    catalog_sources = matching_catalog_sources(
+        repo.list_catalog_sources(),
+        preferences,
     )
-    existing_sources = repo.list_sources(user.tenant_id)
-    resolved_sources = []
-    pending_sources = []
-    for selected_source in payload.selected_sources:
-        choice = source_choice_by_id(selected_source, discovery_payload)
-        if choice is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Source '{selected_source}' is not available for this search.",
-            )
-        if choice.availability_status not in {
-            SourceAvailabilityStatus.available,
-            SourceAvailabilityStatus.requires_api_config_or_available,
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"{choice.name} cannot be selected yet. Choose a source marked Available.",
-            )
-        source_payload = source_create_from_choice(choice, discovery_payload)
+    if not catalog_sources:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No configured public job coverage is available for your saved locations yet.",
+        )
+
+    resolved_sources: list[SourceRead] = []
+    for catalog_source in catalog_sources:
+        source_payload = source_create_from_catalog(catalog_source, preferences)
         existing_source = repo.find_source(source_payload, tenant_id=user.tenant_id)
         if existing_source is not None:
             resolved_sources.append(
@@ -660,17 +576,10 @@ def start_job_search(
                     ),
                 )
             )
-        elif not any(
-            str(item.url) == str(source_payload.url) and item.name == source_payload.name
-            for item in pending_sources
-        ):
-            pending_sources.append(source_payload)
-
-    if len(existing_sources) + len(pending_sources) > source_limit:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Your plan includes {source_limit} saved source(s). Delete an existing source before adding another.",
-        )
+        else:
+            resolved_sources.append(
+                repo.create_source(source_payload, tenant_id=user.tenant_id)
+            )
 
     _consume_free_scrape_credit(
         repo,
@@ -679,19 +588,17 @@ def start_job_search(
         payload.rewarded_ad_credit,
     )
 
-    resolved_sources.extend(
-        repo.create_source(source_payload, tenant_id=user.tenant_id)
-        for source_payload in pending_sources
-    )
     source_ids = [source.id for source in resolved_sources]
-    repo.activate_sources(user.tenant_id, source_ids)
+    repo.set_active_job_search_sources(user.tenant_id, source_ids)
+    country, city, region = primary_search_location(preferences.target_locations)
 
     run = repo.create_job_search_run(
-        country=payload.country,
-        city=payload.city,
-        region=payload.region,
-        keywords=payload.keywords,
-        selected_sources=payload.selected_sources,
+        country=country,
+        city=city,
+        region=region,
+        locations=preferences.target_locations,
+        keywords=preferences.target_titles,
+        selected_sources=[source.id for source in catalog_sources],
         source_ids=source_ids,
     )
     background_tasks.add_task(
@@ -702,7 +609,11 @@ def start_job_search(
         user.id,
         user.tenant_id,
     )
-    return JobSearchStartResponse(scrape_run_id=run.id, status=run.status)
+    return JobSearchStartResponse(
+        scrape_run_id=run.id,
+        status=run.status,
+        coverage_count=len(source_ids),
+    )
 
 
 @router.post(
@@ -812,7 +723,7 @@ def get_job_search_run_listings(
         status=run.status,
         jobs_found=run.jobs_found,
         current_source=run.current_source,
-        selected_sources=run.selected_sources,
+        coverage_count=len(run.source_ids),
         jobs=jobs,
     )
 
@@ -836,7 +747,7 @@ def get_source(
 def update_source(
     source_id: str,
     payload: SourceUpdate,
-    user: UserProfile = Depends(_require_source_write),
+    user: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceRead:
     _ensure_source_in_current_workspace(repo, user, source_id)
@@ -850,7 +761,7 @@ def update_source(
 )
 def delete_source(
     source_id: str,
-    user: UserProfile = Depends(_require_source_write),
+    user: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> Response:
     _ensure_source_in_current_workspace(repo, user, source_id)
@@ -882,9 +793,10 @@ def list_scrape_runs(
     tags=["scrape runs"],
 )
 async def create_scrape_run(
-    payload: ScrapeRunCreate, repo: InMemoryRepository = Depends(get_repository)
+    payload: ScrapeRunCreate,
+    user: UserProfile = Depends(_require_platform_admin),
+    repo: InMemoryRepository = Depends(get_repository),
 ) -> ScrapeRunRead:
-    user = repo.get_me()
     source = _ensure_source_in_current_workspace(repo, user, payload.source_id)
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     _consume_free_scrape_credit(
@@ -905,9 +817,9 @@ async def create_scrape_run(
 )
 async def create_scrape_runs_batch(
     payload: ScrapeRunBatchCreate,
+    user: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ScrapeRunRead]:
-    user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     sources = [
         _ensure_source_in_current_workspace(repo, user, source_id)
@@ -1476,14 +1388,6 @@ def _or_404(callback):
         return callback()
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-
-
-def _job_search_source_limit(tenant_plan: str) -> int:
-    if tenant_plan == "scale":
-        return 24
-    if tenant_plan == "growth":
-        return PRO_SOURCE_LIMIT
-    return STARTER_SOURCE_LIMIT
 
 
 def _consume_free_scrape_credit(

@@ -39,11 +39,40 @@ class PostgresStateStore:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT payload FROM app_state WHERE key = %s", ("repository",))
                 row = cursor.fetchone()
-        return row[0] if row else None
+                cursor.execute(
+                    """
+                    SELECT id, name, adapter_id, type, url, is_active, priority,
+                           cadence_minutes, tags, required_env, created_at, updated_at
+                    FROM source_catalog
+                    ORDER BY priority, name
+                    """
+                )
+                catalog_rows = cursor.fetchall()
+        payload = row[0] if row else None
+        if payload is not None and catalog_rows:
+            payload["source_catalog"] = {
+                source[0]: {
+                    "id": source[0],
+                    "name": source[1],
+                    "adapter_id": source[2],
+                    "type": source[3],
+                    "url": source[4],
+                    "is_active": source[5],
+                    "priority": source[6],
+                    "cadence_minutes": source[7],
+                    "tags": source[8],
+                    "required_env": source[9],
+                    "created_at": source[10],
+                    "updated_at": source[11],
+                }
+                for source in catalog_rows
+            }
+        return payload
 
     def save(self, payload: dict) -> None:
         import psycopg
 
+        catalog = payload.get("source_catalog") or {}
         with psycopg.connect(self.database_url) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -55,6 +84,41 @@ class PostgresStateStore:
                     """,
                     ("repository", json.dumps(payload, separators=(",", ":"))),
                 )
+                for source in catalog.values():
+                    cursor.execute(
+                        """
+                        INSERT INTO source_catalog (
+                          id, name, adapter_id, type, url, is_active, priority,
+                          cadence_minutes, tags, required_env, created_at, updated_at
+                        )
+                        VALUES (
+                          %(id)s, %(name)s, %(adapter_id)s, %(type)s, %(url)s,
+                          %(is_active)s, %(priority)s, %(cadence_minutes)s,
+                          %(tags)s, %(required_env)s, %(created_at)s, %(updated_at)s
+                        )
+                        ON CONFLICT (id)
+                        DO UPDATE SET
+                          name = EXCLUDED.name,
+                          adapter_id = EXCLUDED.adapter_id,
+                          type = EXCLUDED.type,
+                          url = EXCLUDED.url,
+                          is_active = EXCLUDED.is_active,
+                          priority = EXCLUDED.priority,
+                          cadence_minutes = EXCLUDED.cadence_minutes,
+                          tags = EXCLUDED.tags,
+                          required_env = EXCLUDED.required_env,
+                          updated_at = EXCLUDED.updated_at
+                        """,
+                        source,
+                    )
+                catalog_ids = list(catalog)
+                if catalog_ids:
+                    cursor.execute(
+                        "DELETE FROM source_catalog WHERE NOT (id = ANY(%s))",
+                        (catalog_ids,),
+                    )
+                else:
+                    cursor.execute("DELETE FROM source_catalog")
             connection.commit()
 
     def _ensure_table(self) -> None:
@@ -71,4 +135,29 @@ class PostgresStateStore:
                     )
                     """
                 )
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS source_catalog (
+                      id text PRIMARY KEY,
+                      name text NOT NULL,
+                      adapter_id text NOT NULL,
+                      type text NOT NULL,
+                      url text NOT NULL,
+                      is_active boolean NOT NULL DEFAULT true,
+                      priority integer NOT NULL DEFAULT 100,
+                      cadence_minutes integer NOT NULL DEFAULT 180,
+                      tags text[] NOT NULL DEFAULT '{}',
+                      required_env text[] NOT NULL DEFAULT '{}',
+                      created_at timestamptz NOT NULL DEFAULT now(),
+                      updated_at timestamptz NOT NULL DEFAULT now()
+                    )
+                    """
+                )
+                cursor.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_source_catalog_active_priority
+                    ON source_catalog (is_active, priority, name)
+                    """
+                )
+                cursor.execute("ALTER TABLE source_catalog ENABLE ROW LEVEL SECURITY")
             connection.commit()

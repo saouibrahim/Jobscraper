@@ -13,6 +13,29 @@ CREATE TABLE IF NOT EXISTS public.app_state (
 CREATE INDEX IF NOT EXISTS idx_app_state_updated_at
   ON public.app_state (updated_at DESC);
 
+-- Owner-managed global job-site catalog.
+-- Customers never select or mutate these records directly. The API matches
+-- active entries to saved Preferences through country/city/region tags.
+CREATE TABLE IF NOT EXISTS public.source_catalog (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  adapter_id text NOT NULL,
+  type text NOT NULL,
+  url text NOT NULL,
+  is_active boolean NOT NULL DEFAULT true,
+  priority integer NOT NULL DEFAULT 100,
+  cadence_minutes integer NOT NULL DEFAULT 180,
+  tags text[] NOT NULL DEFAULT '{}',
+  required_env text[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_source_catalog_active_priority
+  ON public.source_catalog (is_active, priority, name);
+
+ALTER TABLE public.source_catalog ENABLE ROW LEVEL SECURITY;
+
 -- Private CV file bucket.
 -- This bucket is used by the backend API through Supabase's S3-compatible storage endpoint.
 INSERT INTO storage.buckets (

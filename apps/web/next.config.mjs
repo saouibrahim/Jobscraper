@@ -12,8 +12,7 @@ const nextConfig = {
       { source: "/onboarding", destination: "/app/job-preferences", permanent: false },
       { source: "/profile", destination: "/app/profile", permanent: false },
       { source: "/resumes", destination: "/app/resumes", permanent: false },
-      { source: "/settings", destination: "/app/settings", permanent: false },
-      { source: "/sources", destination: "/app/sources", permanent: false }
+      { source: "/settings", destination: "/app/settings", permanent: false }
     ];
   }
 };

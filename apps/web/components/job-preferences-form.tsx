@@ -101,12 +101,12 @@ export function JobPreferencesForm() {
         kind: "success",
         title: "Preferences saved",
         message: isFirstSave
-          ? "Your profile is ready. Choose the public sources you want to search."
+          ? "Your profile is ready. JobScraper can now find matching jobs automatically."
           : "Your job search profile was updated."
       });
       if (isFirstSave) {
         setIsFirstSave(false);
-        router.push("/app/sources");
+        router.push("/app/listings");
       }
     } catch (error) {
       notify({

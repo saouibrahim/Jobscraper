@@ -86,7 +86,15 @@ function MetricCard({
 
 function NextActionCard({ data }: { data: DashboardData }) {
   const t = useTranslations("Dashboard");
-  const action = data.setup.hasAnalyzedCv
+  const action = !data.setup.hasAnalyzedCv
+    ? {
+        title: t("startCvTitle"),
+        body: t("startCvBody"),
+        cta: t("openCv"),
+        href: "/app/resumes",
+        icon: FileText
+      }
+    : !data.setup.hasPreferences
     ? {
         title: t("addPreferencesTitle"),
         body: t("addPreferencesBody"),
@@ -95,11 +103,11 @@ function NextActionCard({ data }: { data: DashboardData }) {
         icon: SlidersHorizontal
       }
     : {
-        title: t("startCvTitle"),
-        body: t("startCvBody"),
-        cta: t("openCv"),
-        href: "/app/resumes",
-        icon: FileText
+        title: t("automaticSearchTitle"),
+        body: t("automaticSearchBody"),
+        cta: t("openListings"),
+        href: "/app/listings",
+        icon: BriefcaseBusiness
       };
   const ActionIcon = action.icon;
 
@@ -143,9 +151,9 @@ function ChecklistCard({ data }: { data: DashboardData }) {
       href: "/app/job-preferences"
     },
     {
-      label: t("sourcesConnected"),
-      done: data.sources.length > 0,
-      href: "/app/sources"
+      label: t("firstSearch"),
+      done: data.setup.hasCompletedScrape,
+      href: "/app/listings"
     },
     {
       label: t("applicationsConnected"),

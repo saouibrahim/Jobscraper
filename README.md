@@ -4,7 +4,7 @@ JobScraper is a powerful job search automation platform: a multi-tenant SaaS pro
 
 The repository currently uses [Scrapling](https://github.com/D4Vinci/Scrapling) as a Git submodule in [scrapling](A:/codeProjects/Jobscraper/scrapling). The application scaffold keeps Scrapling isolated as the scraping engine and wraps it with a production scraper service that can be queued, monitored, and scaled independently.
 
-The current app flow supports location-based source discovery: users enter a country, city/state, and role keywords, choose legal public sources such as ATS boards, career pages, and configured official APIs, then start a progressive scrape run. Listings are saved as each source returns, deduplicated, and scored against the selected/default CV when available.
+The current app flow uses automatic location-based coverage. Users save countries or cities and target roles in Preferences, then start a progressive search directly from Listings. The API matches every active owner-configured catalog entry covering those locations, and listings are saved, deduplicated, and scored against the selected/default CV as each job site responds.
 
 ## What Is Included
 
@@ -22,20 +22,19 @@ The current app flow supports location-based source discovery: users enter a cou
 
 ## Current MVP Workflow
 
-1. Complete CV Studio and Preferences, then open Sources.
-2. Click `Find sources` to discover public sources for the saved location and target roles.
-3. Select up to three public sources on Free and click `Save sources`.
-4. Open Listings and click `Start scraper`. Saving never consumes an ad credit; Free scrape starts may require one rewarded ad.
-5. Listings update while the selected sources continue running in the background.
-6. Each discovered job is normalized, deduplicated, saved, and displayed with a CV compatibility percentage.
+1. Complete CV Studio and save target roles and countries/cities in Preferences.
+2. Open Listings and click `Start scraper`. Free scrape starts may require one rewarded ad when ads are enabled.
+3. The API automatically resolves all configured catalog entries whose location tags cover the saved Preferences.
+4. Listings update while those job sites continue running in the background.
+5. Each discovered job is normalized, filtered for role/location relevance, deduplicated, saved, and displayed with a CV compatibility percentage.
 
 The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. General source discovery prioritizes regional job sources and configured official APIs. Employer-specific Greenhouse, Lever, Ashby, SmartRecruiters, and Teamtailor feeds are only appropriate when a real company board has been identified; the app no longer presents an ATS vendor's own hiring page as a global job search source.
 
 Official API adapters currently include France Travail, USAJOBS, Adzuna, and
 Jooble. Job titles must match the user's target roles and results must match the
 requested city, region, country, or an allowed remote location before they are
-saved. API-backed sources are omitted from customer source choices until every
-required owner credential is configured.
+saved. Catalog entries requiring credentials are ignored until every required
+owner environment variable is configured.
 
 The website and CRM use `next-intl`. Interface language is independent from job
 search location, and scraped job content remains in the language published by
@@ -45,7 +44,7 @@ Selectable discovery examples always use real public URLs. The landing-page exam
 
 Authenticated app sessions expire after one hour without pointer, keyboard, touch, or scroll activity. Login offers `Remember me`; disabling it keeps the local session in browser-session storage instead of persistent storage.
 
-Free users can replace or reorganize their three saved sources at any time. The three-hour cadence applies to Pro automatic monitoring, not source editing. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours; one short ad unlocks one manual scrape across all selected sources. Pro runs are ad-free.
+Free users receive the same configured market coverage during manual searches. The three-hour cadence applies to Pro automatic monitoring. When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours; one short ad unlocks one automatic manual search across all matching catalog entries. Pro runs are ad-free.
 
 ## Target Stack
 

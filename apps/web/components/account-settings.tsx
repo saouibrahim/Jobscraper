@@ -95,12 +95,12 @@ export function AccountSettingsPanel() {
         <div className="rounded-lg border border-border bg-background/70 p-4">
           <h3 className="text-sm font-semibold">Data controls</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your selected CV powers source recommendations and listing compatibility. CV deletion and default selection live in CV Studio.
+            Your selected CV powers automatic job matching and listing compatibility. CV deletion and default selection live in CV Studio.
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-muted-foreground">
             <span className="rounded-full bg-muted px-2.5 py-1">CV library</span>
             <span className="rounded-full bg-muted px-2.5 py-1">Application pipeline</span>
-            <span className="rounded-full bg-muted px-2.5 py-1">Saved sources</span>
+            <span className="rounded-full bg-muted px-2.5 py-1">Search preferences</span>
             <span className="rounded-full bg-muted px-2.5 py-1">Analytics</span>
           </div>
         </div>
@@ -215,7 +215,7 @@ function DeleteAccountControl({ afterDataDeleted }: { afterDataDeleted: () => Pr
         <div>
           <h3 className="text-sm font-semibold">Delete my account</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Permanently removes your JobScraper workspace data, CV records, listings, applications, saved sources, and saved searches.
+            Permanently removes your JobScraper workspace data, CV records, listings, applications, preferences, and saved searches.
           </p>
         </div>
       </div>

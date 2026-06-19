@@ -129,22 +129,12 @@ python scripts/check-python-tests.py
 docker compose --profile app --profile web config
 ```
 
-## Try Source Discovery Locally
+## Try Automatic Job Search Locally
 
 Save Preferences first. Target locations are stored as either a whole supported
 country (`France`) or one or more specific cities (`Paris, France`,
-`Lyon, France`). Source discovery then reads those preferences instead of
-maintaining a second search form.
-
-With the API and scraper running, discover the verified France market pack:
-
-```powershell
-Invoke-RestMethod `
-  -Method Post `
-  -Uri http://localhost:8000/v1/job-search/discover-sources `
-  -ContentType "application/json" `
-  -Body '{"country":"France","city":"Paris","locations":["Paris, France","Lyon, France"],"keywords":["data scientist","machine learning engineer"],"remote_allowed":true}'
-```
+`Lyon, France`). The start endpoint reads those Preferences and automatically
+matches the internal source catalog.
 
 Start a progressive run:
 
@@ -153,7 +143,7 @@ Invoke-RestMethod `
   -Method Post `
   -Uri http://localhost:8000/v1/job-search/start `
   -ContentType "application/json" `
-  -Body '{"country":"France","city":"Paris","locations":["Paris, France","Lyon, France"],"keywords":["data scientist"],"selected_sources":["fr_mistral_lever","fr_qonto_lever","fr_alan_ashby"],"remote_allowed":true}'
+  -Body '{}'
 ```
 
 Then poll the returned run ID:
@@ -163,14 +153,12 @@ Invoke-RestMethod http://localhost:8000/v1/job-search/runs/YOUR_RUN_ID/listings
 ```
 
 The web flow is the same: choose countries or cities in Preferences, open
-Sources, find the verified market coverage, save the choices, and start
-scraping from Listings. The Listings page refreshes while results arrive.
+Listings, and start scraping. The Listings page refreshes while results arrive.
 
 France currently uses live public feeds for Mistral AI and Qonto on Lever, Alan
-on Ashby, and 360Learning on Lever. France Travail and Adzuna appear only when
-their API credentials are configured. Earlier informational APEC, Welcome to
-the Jungle, and Wellfound records are retired during state loading because they
-do not yet have production-ready executable connectors.
+on Ashby, and 360Learning on Lever for their tagged cities. France Travail and
+Adzuna provide country-wide coverage only when their API credentials are
+configured. Unsupported informational records are not part of the catalog.
 
 The landing-page discovery demo reads current jobs from public ATS feeds and
 opens the returned job-detail URL, not a company careers homepage. The
@@ -284,12 +272,11 @@ every 24 hours so the Free plan remains usable.
 
 ## Optional Official Source API Keys
 
-Discovery only shows an API-backed source when all credentials required by that
-source are configured. Empty variables omit the source entirely, so customers
-never see integrations that the JobScraper owner has not enabled.
+Automatic catalog matching uses an API-backed entry only when all credentials
+required by that entry are configured. Empty variables skip it entirely.
 
 Add the same credentials to both the Railway `api` service and Railway
-`scraper` service. The API uses them to decide whether a source is selectable;
+`scraper` service. The API uses them to decide whether an entry is executable;
 the scraper uses them to retrieve jobs.
 
 ```env

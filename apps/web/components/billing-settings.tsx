@@ -28,7 +28,7 @@ const plans: Array<{
     name: "Free",
     price: "$0",
     description: "For one job seeker starting a focused search.",
-    features: ["3 selected sources", "CV analysis", "Listing inbox", "Application pipeline"]
+    features: ["Manual location-based searches", "CV analysis", "Listing inbox", "Application pipeline"]
   },
   {
     id: "growth",
@@ -36,7 +36,7 @@ const plans: Array<{
     price: "$49",
     description: "For active searches across several markets.",
     highlighted: true,
-    features: ["10 selected sources", "Change sources anytime", "Custom sources", "Priority support"]
+    features: ["Automatic monitoring", "Broader market coverage", "No advertising", "Priority support"]
   }
 ];
 
@@ -192,7 +192,7 @@ export function BillingSettingsPanel() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Billing</p>
           <h2 className="mt-1 text-lg font-semibold tracking-normal">Subscription and plan limits</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Upgrade through Stripe Checkout, manage invoices in the Stripe portal, and keep source limits predictable as your search grows.
+            Upgrade through Stripe Checkout, manage invoices in the Stripe portal, and choose the search cadence that fits your job hunt.
           </p>
         </div>
 

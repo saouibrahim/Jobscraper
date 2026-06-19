@@ -3,7 +3,6 @@
 import { useClerk } from "@clerk/nextjs";
 import {
   BriefcaseBusiness,
-  DatabaseZap,
   FileText,
   KanbanSquare,
   LayoutDashboard,
@@ -30,7 +29,6 @@ const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "dashboard", icon: LayoutDashboard },
   { href: "/app/job-preferences", label: "preferences", icon: SlidersHorizontal },
   { href: "/app/resumes", label: "cvStudio", icon: FileText },
-  { href: "/app/sources", label: "sources", icon: DatabaseZap },
   { href: "/app/listings", label: "listings", icon: BriefcaseBusiness },
   { href: "/app/applications", label: "pipeline", icon: KanbanSquare }
 ];
@@ -160,7 +158,6 @@ function tourId(href: string) {
     "/app": "dashboard",
     "/app/job-preferences": "preferences",
     "/app/resumes": "cv-studio",
-    "/app/sources": "sources",
     "/app/listings": "listings",
     "/app/applications": "pipeline",
     "/app/profile": "profile",

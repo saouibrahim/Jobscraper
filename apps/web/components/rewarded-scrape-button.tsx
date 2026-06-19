@@ -177,7 +177,7 @@ export function RewardedScrapeButton({
             </div>
             <h2 id="rewarded-ad-title" className="mt-4 text-lg font-semibold">Watch a short ad to start</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Free searches are supported by a short video ad. After the reward is confirmed, JobScraper will check all your selected sources in one run.
+              Free searches are supported by a short video ad. After the reward is confirmed, JobScraper will check every configured job site matching your saved locations.
             </p>
             {message ? (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
