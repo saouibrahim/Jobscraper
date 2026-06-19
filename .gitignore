@@ -126,3 +126,6 @@ desktop.ini
 # agent-based generated files adn skills
 .agents/skills/
 .codex/
+
+# Graphify files
+graphify-out/
