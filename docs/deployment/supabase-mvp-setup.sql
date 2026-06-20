@@ -27,12 +27,30 @@ CREATE TABLE IF NOT EXISTS public.source_catalog (
   cadence_minutes integer NOT NULL DEFAULT 180,
   tags text[] NOT NULL DEFAULT '{}',
   required_env text[] NOT NULL DEFAULT '{}',
+  access_method text NOT NULL DEFAULT 'public_feed',
+  verification_status text NOT NULL DEFAULT 'verified',
+  permission_required boolean NOT NULL DEFAULT false,
+  permission_reference text,
+  authorization_url text,
+  documentation_url text,
+  terms_url text,
+  setup_steps text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_source_catalog_active_priority
   ON public.source_catalog (is_active, priority, name);
+
+ALTER TABLE public.source_catalog
+  ADD COLUMN IF NOT EXISTS access_method text NOT NULL DEFAULT 'public_feed',
+  ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT 'verified',
+  ADD COLUMN IF NOT EXISTS permission_required boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS permission_reference text,
+  ADD COLUMN IF NOT EXISTS authorization_url text,
+  ADD COLUMN IF NOT EXISTS documentation_url text,
+  ADD COLUMN IF NOT EXISTS terms_url text,
+  ADD COLUMN IF NOT EXISTS setup_steps text[] NOT NULL DEFAULT '{}';
 
 ALTER TABLE public.source_catalog ENABLE ROW LEVEL SECURITY;
 

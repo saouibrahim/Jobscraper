@@ -191,6 +191,14 @@ class SourceCatalogCreate(BaseModel):
     cadence_minutes: int = Field(default=180, ge=15, le=10080)
     tags: list[str] = Field(default_factory=list)
     required_env: list[str] = Field(default_factory=list)
+    access_method: str = Field(default="public_feed", max_length=80)
+    verification_status: str = Field(default="verified", max_length=80)
+    permission_required: bool = False
+    permission_reference: str | None = Field(default=None, max_length=500)
+    authorization_url: AnyHttpUrl | None = None
+    documentation_url: AnyHttpUrl | None = None
+    terms_url: AnyHttpUrl | None = None
+    setup_steps: list[str] = Field(default_factory=list)
 
 
 class SourceCatalogUpdate(BaseModel):
@@ -203,6 +211,14 @@ class SourceCatalogUpdate(BaseModel):
     cadence_minutes: int | None = Field(default=None, ge=15, le=10080)
     tags: list[str] | None = None
     required_env: list[str] | None = None
+    access_method: str | None = Field(default=None, max_length=80)
+    verification_status: str | None = Field(default=None, max_length=80)
+    permission_required: bool | None = None
+    permission_reference: str | None = Field(default=None, max_length=500)
+    authorization_url: AnyHttpUrl | None = None
+    documentation_url: AnyHttpUrl | None = None
+    terms_url: AnyHttpUrl | None = None
+    setup_steps: list[str] | None = None
 
 
 class SourceCatalogRead(SourceCatalogCreate):

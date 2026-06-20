@@ -153,6 +153,14 @@ class ScraplingJobRunner:
             return self._adzuna_jobs(source, limit)
         if source.source_type == SourceType.JOOBLE:
             return self._jooble_jobs(source, limit)
+        if source.source_type == SourceType.ARBEITNOW:
+            return self._arbeitnow_jobs(source, limit)
+        if source.source_type == SourceType.REMOTIVE:
+            return self._remotive_jobs(source, limit)
+        if source.source_type == SourceType.REMOTEOK:
+            return self._remoteok_jobs(source, limit)
+        if source.source_type == SourceType.JOBICY:
+            return self._jobicy_jobs(source, limit)
         return None
 
     def _france_travail_jobs(
@@ -336,13 +344,117 @@ class ScraplingJobRunner:
             if isinstance(item, dict)
         ]
 
+    def _arbeitnow_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        payload = _request_json(
+            "https://www.arbeitnow.com/api/job-board-api",
+            headers={"Accept": "application/json", "User-Agent": "JobScraper/1.0"},
+        )
+        items = payload.get("data", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("title"),
+                company=item.get("company_name") or "Employer",
+                location=item.get("location"),
+                description=item.get("description"),
+                apply_url=item.get("url"),
+                raw=item,
+            )
+            for item in items[: max(limit * 4, 50)]
+            if isinstance(item, dict)
+        ]
+
+    def _remotive_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        keywords = self._metadata_values(source, "keyword")
+        params = {
+            "search": " ".join(keywords[:3]),
+            "limit": str(min(max(limit * 3, 20), 100)),
+        }
+        payload = _request_json(
+            f"https://remotive.com/api/remote-jobs?{urlencode(params)}",
+            headers={"Accept": "application/json", "User-Agent": "JobScraper/1.0"},
+        )
+        items = payload.get("jobs", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("title"),
+                company=item.get("company_name") or "Employer",
+                location=item.get("candidate_required_location") or "Remote",
+                description=item.get("description"),
+                apply_url=item.get("url"),
+                raw=item,
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+
+    def _remoteok_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        payload = _request_json(
+            "https://remoteok.com/api",
+            headers={"Accept": "application/json", "User-Agent": "JobScraper/1.0"},
+        )
+        items = payload if isinstance(payload, list) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("position"),
+                company=item.get("company") or "Employer",
+                location=item.get("location") or "Worldwide",
+                description=item.get("description"),
+                apply_url=item.get("apply_url") or item.get("url"),
+                raw=item,
+            )
+            for item in items[: max(limit * 5, 100)]
+            if isinstance(item, dict) and item.get("position")
+        ]
+
+    def _jobicy_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        params = {
+            "count": str(min(max(limit * 3, 20), 50)),
+        }
+        payload = _request_json(
+            f"https://jobicy.com/api/v2/remote-jobs?{urlencode(params)}",
+            headers={"Accept": "application/json", "User-Agent": "JobScraper/1.0"},
+        )
+        items = payload.get("jobs", []) if isinstance(payload, dict) else []
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("jobTitle"),
+                company=item.get("companyName") or "Employer",
+                location=item.get("jobGeo") or "Remote",
+                description=item.get("jobDescription") or item.get("jobExcerpt"),
+                apply_url=item.get("url"),
+                raw=item,
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+
     def _greenhouse_jobs(self, payload: Any, source: SourceConfig) -> list[RawJobListing]:
         items = payload.get("jobs", []) if isinstance(payload, dict) else []
         return [
             self._raw_api_job(
                 source,
                 title=item.get("title"),
-                company="Greenhouse",
+                company=self._source_company(source, "Greenhouse employer"),
                 location=(item.get("location") or {}).get("name"),
                 description=item.get("content"),
                 apply_url=item.get("absolute_url"),
@@ -358,7 +470,7 @@ class ScraplingJobRunner:
             self._raw_api_job(
                 source,
                 title=item.get("text"),
-                company="360Learning",
+                company=self._source_company(source, "Lever employer"),
                 location=(item.get("categories") or {}).get("location"),
                 description=item.get("descriptionPlain") or item.get("description"),
                 apply_url=item.get("hostedUrl") or item.get("applyUrl"),
@@ -374,7 +486,7 @@ class ScraplingJobRunner:
             self._raw_api_job(
                 source,
                 title=item.get("title"),
-                company="Ashby",
+                company=self._source_company(source, "Ashby employer"),
                 location=item.get("location"),
                 description=item.get("descriptionPlain") or item.get("descriptionHtml"),
                 apply_url=item.get("jobUrl") or item.get("applyUrl"),
@@ -430,6 +542,14 @@ class ScraplingJobRunner:
         ]
         value = ", ".join(str(part) for part in parts if part)
         return value or None
+
+    def _source_company(self, source: SourceConfig, fallback: str) -> str:
+        name = str(source.metadata.get("source_name") or "").strip()
+        for suffix in (" careers", " jobs", " job board"):
+            if name.lower().endswith(suffix):
+                name = name[: -len(suffix)].strip()
+                break
+        return name or fallback
 
     def _filter_jobs(self, jobs: list[RawJobListing], source: SourceConfig) -> list[RawJobListing]:
         keywords = self._metadata_values(source, "keyword")
@@ -772,10 +892,8 @@ def _request_json(
     method: str = "GET",
     data: bytes | None = None,
     headers: dict[str, str] | None = None,
-) -> dict[str, Any]:
+) -> Any:
     request = Request(url, data=data, headers=headers or {}, method=method)
     with urlopen(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    if not isinstance(payload, dict):
-        raise RuntimeError(f"Official API returned an unexpected response for {url}.")
     return payload

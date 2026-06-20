@@ -83,6 +83,12 @@ This polling endpoint returns `running`, `completed`, `completed_with_errors`, o
 
 Catalog mutation routes require a platform administrator. Customers cannot create, edit, or delete catalog entries. Internal tenant execution records remain tenant-scoped and are not exposed as a customer management workflow.
 
+Restricted catalog records include their partner application URL,
+documentation, terms, setup checklist, permission requirement, and agreement
+reference. Activation is rejected until written permission is recorded and a
+verified source-specific approved API/feed/export adapter replaces the generic
+candidate adapter.
+
 When rewarded ads are enabled, Free includes three ad-supported scrape starts per rolling 24 hours, and manual Free searches require a short-lived, single-use `rewarded_ad_credit`. Pro and Enterprise plans bypass the ad credit and are eligible for scheduled scraping. The scheduler does not queue Free-plan execution records.
 
 ## GraphQL Read Models

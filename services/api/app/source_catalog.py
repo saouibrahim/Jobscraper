@@ -10,6 +10,7 @@ from app.models import (
     SourceCreate,
     SourceType,
 )
+from app.market_source_inventory import iter_market_source_candidates
 
 LEGACY_CITY_COUNTRIES = {
     "paris": "france",
@@ -22,10 +23,88 @@ LEGACY_CITY_COUNTRIES = {
     "new york city": "united states",
 }
 
+ADZUNA_MARKETS = {
+    "austria": "Austria",
+    "france": "France",
+    "germany": "Germany",
+    "india": "India",
+    "italy": "Italy",
+    "netherlands": "Netherlands",
+    "poland": "Poland",
+    "singapore": "Singapore",
+    "spain": "Spain",
+    "switzerland": "Switzerland",
+    "united kingdom": "United Kingdom",
+    "united states": "United States",
+}
+
+GLOBAL_PUBLIC_BOARDS = [
+    (
+        "global_cloudflare_greenhouse",
+        "Cloudflare careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs?content=true",
+    ),
+    (
+        "global_datadog_greenhouse",
+        "Datadog careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/datadog/jobs?content=true",
+    ),
+    (
+        "global_stripe_greenhouse",
+        "Stripe careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=true",
+    ),
+    (
+        "global_gitlab_greenhouse",
+        "GitLab careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true",
+    ),
+    (
+        "global_twilio_greenhouse",
+        "Twilio careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/twilio/jobs?content=true",
+    ),
+    (
+        "global_mongodb_greenhouse",
+        "MongoDB careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/mongodb/jobs?content=true",
+    ),
+    (
+        "global_elastic_greenhouse",
+        "Elastic careers",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/elastic/jobs?content=true",
+    ),
+    (
+        "global_notion_ashby",
+        "Notion careers",
+        "ashby",
+        "https://api.ashbyhq.com/posting-api/job-board/notion",
+    ),
+    (
+        "global_linear_ashby",
+        "Linear careers",
+        "ashby",
+        "https://api.ashbyhq.com/posting-api/job-board/linear",
+    ),
+    (
+        "global_openai_ashby",
+        "OpenAI careers",
+        "ashby",
+        "https://api.ashbyhq.com/posting-api/job-board/openai",
+    ),
+]
+
 
 def default_source_catalog() -> list[SourceCatalogRead]:
     now = datetime.now(timezone.utc)
-    return [
+    catalog = [
         _catalog_source(
             "france_travail",
             "France Travail",
@@ -42,15 +121,74 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             now,
         ),
         _catalog_source(
-            "adzuna_france",
-            "Adzuna France",
-            "adzuna",
+            "usajobs",
+            "USAJOBS",
+            "usajobs",
             SourceType.api,
-            "https://api.adzuna.com/",
-            20,
-            ["country:france", "partner-api", "aggregator"],
-            ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
+            "https://data.usajobs.gov/api/Search",
+            15,
+            ["country:united states", "official-api", "public-employment"],
+            ["USAJOBS_API_KEY", "USAJOBS_USER_AGENT"],
             now,
+        ),
+        _catalog_source(
+            "jooble_global",
+            "Jooble",
+            "jooble",
+            SourceType.api,
+            "https://jooble.org/api/about",
+            25,
+            ["global", "partner-api", "aggregator"],
+            ["JOOBLE_API_KEY"],
+            now,
+        ),
+        _catalog_source(
+            "arbeitnow_germany",
+            "Arbeitnow",
+            "arbeitnow",
+            SourceType.api,
+            "https://www.arbeitnow.com/api/job-board-api",
+            30,
+            ["country:germany", "public-api", "aggregator", "direct-job-links"],
+            [],
+            now,
+            cadence_minutes=180,
+        ),
+        _catalog_source(
+            "remotive_global",
+            "Remotive",
+            "remotive",
+            SourceType.api,
+            "https://remotive.com/api/remote-jobs",
+            32,
+            ["global", "remote-only", "public-api", "attribution-required"],
+            [],
+            now,
+            cadence_minutes=360,
+        ),
+        _catalog_source(
+            "remoteok_global",
+            "Remote OK",
+            "remoteok",
+            SourceType.api,
+            "https://remoteok.com/api",
+            34,
+            ["global", "remote-only", "public-api", "attribution-required"],
+            [],
+            now,
+            cadence_minutes=360,
+        ),
+        _catalog_source(
+            "jobicy_global",
+            "Jobicy",
+            "jobicy",
+            SourceType.api,
+            "https://jobicy.com/api/v2/remote-jobs",
+            36,
+            ["global", "remote-only", "public-api", "attribution-required"],
+            [],
+            now,
+            cadence_minutes=360,
         ),
         _catalog_source(
             "fr_mistral_lever",
@@ -121,6 +259,68 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             now,
         ),
     ]
+    catalog.extend(
+        _catalog_source(
+            f"adzuna_{country.replace(' ', '_')}",
+            f"Adzuna {label}",
+            "adzuna",
+            SourceType.api,
+            "https://api.adzuna.com/",
+            20,
+            [f"country:{country}", "partner-api", "aggregator"],
+            ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
+            now,
+        )
+        for country, label in ADZUNA_MARKETS.items()
+    )
+    catalog.extend(
+        _catalog_source(
+            source_id,
+            name,
+            adapter_id,
+            SourceType.ats,
+            url,
+            80 + index,
+            ["global", "company-careers", "public-ats", "direct-job-links"],
+            [],
+            now,
+        )
+        for index, (source_id, name, adapter_id, url) in enumerate(
+            GLOBAL_PUBLIC_BOARDS
+        )
+    )
+    catalog.extend(
+        _catalog_source(
+            str(candidate["id"]),
+            str(candidate["name"]),
+            "generic_career_page",
+            SourceType.job_board,
+            str(candidate["url"]),
+            1000 + int(candidate["rank"]),
+            list(candidate["tags"]),
+            [],
+            now,
+            cadence_minutes=1440,
+            is_active=False,
+            access_method=(
+                "permission_required"
+                if "restricted" in candidate["tags"]
+                else "unverified_public_site"
+            ),
+            verification_status=(
+                "permission_required"
+                if "restricted" in candidate["tags"]
+                else "verification_required"
+            ),
+            permission_required="restricted" in candidate["tags"],
+            authorization_url=candidate.get("authorization_url"),
+            documentation_url=candidate.get("documentation_url"),
+            terms_url=candidate.get("terms_url"),
+            setup_steps=list(candidate.get("setup_steps", [])),
+        )
+        for candidate in iter_market_source_candidates()
+    )
+    return catalog
 
 
 def matching_catalog_sources(
@@ -128,11 +328,19 @@ def matching_catalog_sources(
     preferences: JobSearchPreferences,
 ) -> list[SourceCatalogRead]:
     targets = _target_markets(preferences.target_locations)
+    remote_allowed = preferences.remote_preference in {
+        "remote",
+        "hybrid_or_remote",
+        "any",
+    }
     matched = [
         source
         for source in catalog
         if source.is_active
+        and source.verification_status in {"verified", "requires_configuration"}
+        and (not source.permission_required or bool(source.permission_reference))
         and _configured(source)
+        and (remote_allowed or "remote-only" not in source.tags)
         and _covers_any_target(source.tags, targets)
     ]
     return sorted(matched, key=lambda source: (source.priority, source.name.lower()))
@@ -184,6 +392,16 @@ def _catalog_source(
     tags: list[str],
     required_env: list[str],
     now: datetime,
+    cadence_minutes: int = 180,
+    is_active: bool = True,
+    access_method: str | None = None,
+    verification_status: str | None = None,
+    permission_required: bool = False,
+    permission_reference: str | None = None,
+    authorization_url: str | None = None,
+    documentation_url: str | None = None,
+    terms_url: str | None = None,
+    setup_steps: list[str] | None = None,
 ) -> SourceCatalogRead:
     return SourceCatalogRead(
         id=source_id,
@@ -191,11 +409,22 @@ def _catalog_source(
         adapter_id=adapter_id,
         type=source_type,
         url=url,
-        is_active=True,
+        is_active=is_active,
         priority=priority,
-        cadence_minutes=180,
+        cadence_minutes=cadence_minutes,
         tags=tags,
         required_env=required_env,
+        access_method=access_method or _access_method_for_tags(tags),
+        verification_status=(
+            verification_status
+            or ("requires_configuration" if required_env else "verified")
+        ),
+        permission_required=permission_required,
+        permission_reference=permission_reference,
+        authorization_url=authorization_url,
+        documentation_url=documentation_url,
+        terms_url=terms_url,
+        setup_steps=setup_steps or [],
         created_at=now,
         updated_at=now,
     )
@@ -203,6 +432,19 @@ def _catalog_source(
 
 def _configured(source: SourceCatalogRead) -> bool:
     return all(os.getenv(name, "").strip() for name in source.required_env)
+
+
+def _access_method_for_tags(tags: list[str]) -> str:
+    normalized = {normalize_tag(tag) for tag in tags}
+    if "official api" in normalized:
+        return "official_api"
+    if "partner api" in normalized:
+        return "partner_api"
+    if "public api" in normalized:
+        return "public_api"
+    if "public ats" in normalized:
+        return "public_ats"
+    return "public_feed"
 
 
 def _target_markets(locations: list[str]) -> list[tuple[str, str | None, str | None]]:

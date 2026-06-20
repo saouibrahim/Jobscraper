@@ -18,6 +18,9 @@ elif settings.state_file_path:
 
 if state_store is not None:
     repository.load_snapshot(state_store.load())
+    # Synchronize newly shipped catalog entries and metadata during deployment,
+    # while preserving owner-managed fields merged by the repository.
+    state_store.save(repository.snapshot())
 
 
 def persist_repository_state() -> None:

@@ -172,9 +172,25 @@ class InMemoryRepository:
                 payload.get("source_catalog"),
                 SourceCatalogRead,
             )
-            self.source_catalog = loaded_catalog or {
+            default_catalog = {
                 source.id: source for source in default_source_catalog()
             }
+            for source_id, loaded_source in loaded_catalog.items():
+                default_source = default_catalog.get(source_id)
+                if default_source is None:
+                    default_catalog[source_id] = loaded_source
+                    continue
+                metadata_defaults = {
+                    "authorization_url": loaded_source.authorization_url or default_source.authorization_url,
+                    "documentation_url": loaded_source.documentation_url or default_source.documentation_url,
+                    "terms_url": loaded_source.terms_url or default_source.terms_url,
+                    "setup_steps": loaded_source.setup_steps or default_source.setup_steps,
+                }
+                default_catalog[source_id] = _copy_model(
+                    loaded_source,
+                    update=metadata_defaults,
+                )
+            self.source_catalog = default_catalog
             self.scrape_runs = _load_collection(payload.get("scrape_runs"), ScrapeRunRead)
             self.job_search_runs = _load_collection(payload.get("job_search_runs"), JobSearchRunRead)
             self.job_search_run_items = {
@@ -503,6 +519,9 @@ class InMemoryRepository:
             self.source_catalog.values(),
             key=lambda source: (source.priority, source.name.lower()),
         )
+
+    def get_catalog_source(self, source_id: str) -> SourceCatalogRead:
+        return self._get(self.source_catalog, "catalog source", source_id)
 
     def create_catalog_source(self, payload: SourceCatalogCreate) -> SourceCatalogRead:
         now = _now()

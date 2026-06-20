@@ -37,6 +37,17 @@ France is the first curated market pack. It currently includes:
 
 APEC and Welcome to the Jungle are not currently returned as executable sources because JobScraper does not yet have production-ready adapters for them. They can be reintroduced only after a connector and live smoke test are added.
 
+The catalog also contains ten researched sites for every country exposed by
+Preferences. These 320 market candidates remain inactive until access-policy,
+parser, job-detail URL, and relevance checks pass. The active cross-market
+layer currently includes Adzuna-supported countries, Jooble when configured,
+Arbeitnow, three public remote APIs, and verified global employer ATS feeds.
+See `docs/research/job-source-market-inventory.md`.
+
+Restricted catalog entries require both a written permission reference and a
+source-specific approved API/feed/export adapter. The API rejects attempts to
+activate them through the generic browser connector.
+
 Preferences store canonical target locations as either a whole country (`France`) or a specific city (`Paris, France`). A catalog entry can carry several city tags. A city-tagged company board is not used for a different city merely because both are in the same country; country-wide APIs omit city restrictions.
 
 ## Worker Types

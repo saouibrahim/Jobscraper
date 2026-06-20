@@ -454,6 +454,7 @@ def create_source_catalog_entry(
     _admin: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceCatalogRead:
+    _validate_catalog_activation(payload)
     return repo.create_catalog_source(payload)
 
 
@@ -468,6 +469,8 @@ def update_source_catalog_entry(
     _admin: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> SourceCatalogRead:
+    current = _or_404(lambda: repo.get_catalog_source(source_id))
+    _validate_catalog_activation(payload, current)
     return _or_404(lambda: repo.update_catalog_source(source_id, payload))
 
 
@@ -1388,6 +1391,64 @@ def _or_404(callback):
         return callback()
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def _validate_catalog_activation(
+    payload: SourceCatalogCreate | SourceCatalogUpdate,
+    current: SourceCatalogRead | None = None,
+) -> None:
+    updates = payload.model_dump(exclude_unset=True)
+    is_active = updates.get("is_active", current.is_active if current else True)
+    if not is_active:
+        return
+
+    verification_status = updates.get(
+        "verification_status",
+        current.verification_status if current else "verified",
+    )
+    permission_required = updates.get(
+        "permission_required",
+        current.permission_required if current else False,
+    )
+    permission_reference = updates.get(
+        "permission_reference",
+        current.permission_reference if current else None,
+    )
+    access_method = updates.get(
+        "access_method",
+        current.access_method if current else "public_feed",
+    )
+    adapter_id = updates.get(
+        "adapter_id",
+        current.adapter_id if current else "",
+    )
+
+    if verification_status not in {"verified", "requires_configuration"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This source must pass access, parser, and job-detail verification before activation.",
+        )
+    if permission_required and not str(permission_reference or "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Record the written permission or partner agreement reference before activating this source.",
+        )
+    if permission_required and access_method not in {
+        "official_api",
+        "partner_api",
+        "partner_feed",
+        "authorized_export",
+        "licensed_feed",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Restricted sources require an approved API, partner feed, licensed feed, or authorized export.",
+        )
+    if permission_required and adapter_id == "generic_career_page":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Implement and verify the approved source-specific connector before activation.",
+        )
 
 
 def _consume_free_scrape_credit(

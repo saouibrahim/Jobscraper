@@ -15,6 +15,8 @@ The current app flow uses automatic location-based coverage. Users save countrie
 - [Install and run guide](A:/codeProjects/Jobscraper/docs/install-and-run.md)
 - [Railway deployment guide](A:/codeProjects/Jobscraper/docs/deployment/railway.md)
 - [Supabase MVP setup SQL](A:/codeProjects/Jobscraper/docs/deployment/supabase-mvp-setup.sql)
+- [32-country job-source inventory](A:/codeProjects/Jobscraper/docs/research/job-source-market-inventory.md)
+- [Restricted source authorization guide](A:/codeProjects/Jobscraper/docs/research/restricted-source-authorization-guide.md)
 - [Local infrastructure compose file](A:/codeProjects/Jobscraper/docker-compose.yml)
 - [FastAPI API scaffold](A:/codeProjects/Jobscraper/services/api)
 - [Scrapling scraper service scaffold](A:/codeProjects/Jobscraper/services/scraper)
@@ -35,6 +37,13 @@ Jooble. Job titles must match the user's target roles and results must match the
 requested city, region, country, or an allowed remote location before they are
 saved. Catalog entries requiring credentials are ignored until every required
 owner environment variable is configured.
+
+No-key executable feeds also include Arbeitnow, Remotive, Remote OK, and
+Jobicy. Public ATS feeds are configured for Cloudflare, Datadog, Stripe,
+GitLab, Twilio, MongoDB, Elastic, Notion, Linear, OpenAI, Mistral AI, Qonto,
+Alan, and 360Learning. Run `.\.venv\Scripts\python.exe
+scripts\verify-job-sources.py` to confirm that every configured executable
+source still returns real job-detail URLs.
 
 The website and CRM use `next-intl`. Interface language is independent from job
 search location, and scraped job content remains in the language published by

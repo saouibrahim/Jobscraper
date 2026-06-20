@@ -184,6 +184,17 @@ $env:PYTHONPATH="services/scraper/app"
 python -m unittest discover -s services/scraper/tests -v
 ```
 
+Verify every currently configured executable source against its live public
+feed:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify-job-sources.py
+```
+
+The verifier loads the ignored root `.env`, skips integrations whose required
+keys are absent, uses Scrapling for public ATS feeds, and fails when a source
+does not return a real job-detail URL.
+
 Dynamic company pages require Playwright Chromium. Set `INSTALL_PLAYWRIGHT_BROWSERS=true` when building the scraper image if you want the dynamic fallback enabled. Public ATS JSON feeds work with the static Scrapling fetcher and do not require a browser binary.
 
 ## Configure External AI Analysis

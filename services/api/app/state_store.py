@@ -42,7 +42,11 @@ class PostgresStateStore:
                 cursor.execute(
                     """
                     SELECT id, name, adapter_id, type, url, is_active, priority,
-                           cadence_minutes, tags, required_env, created_at, updated_at
+                           cadence_minutes, tags, required_env, access_method,
+                           verification_status, permission_required,
+                           permission_reference, authorization_url,
+                           documentation_url, terms_url, setup_steps,
+                           created_at, updated_at
                     FROM source_catalog
                     ORDER BY priority, name
                     """
@@ -62,8 +66,16 @@ class PostgresStateStore:
                     "cadence_minutes": source[7],
                     "tags": source[8],
                     "required_env": source[9],
-                    "created_at": source[10],
-                    "updated_at": source[11],
+                    "access_method": source[10],
+                    "verification_status": source[11],
+                    "permission_required": source[12],
+                    "permission_reference": source[13],
+                    "authorization_url": source[14],
+                    "documentation_url": source[15],
+                    "terms_url": source[16],
+                    "setup_steps": source[17],
+                    "created_at": source[18],
+                    "updated_at": source[19],
                 }
                 for source in catalog_rows
             }
@@ -89,12 +101,20 @@ class PostgresStateStore:
                         """
                         INSERT INTO source_catalog (
                           id, name, adapter_id, type, url, is_active, priority,
-                          cadence_minutes, tags, required_env, created_at, updated_at
+                          cadence_minutes, tags, required_env, access_method,
+                          verification_status, permission_required,
+                          permission_reference, authorization_url,
+                          documentation_url, terms_url, setup_steps,
+                          created_at, updated_at
                         )
                         VALUES (
                           %(id)s, %(name)s, %(adapter_id)s, %(type)s, %(url)s,
                           %(is_active)s, %(priority)s, %(cadence_minutes)s,
-                          %(tags)s, %(required_env)s, %(created_at)s, %(updated_at)s
+                          %(tags)s, %(required_env)s, %(access_method)s,
+                          %(verification_status)s, %(permission_required)s,
+                          %(permission_reference)s, %(authorization_url)s,
+                          %(documentation_url)s, %(terms_url)s, %(setup_steps)s,
+                          %(created_at)s, %(updated_at)s
                         )
                         ON CONFLICT (id)
                         DO UPDATE SET
@@ -107,6 +127,14 @@ class PostgresStateStore:
                           cadence_minutes = EXCLUDED.cadence_minutes,
                           tags = EXCLUDED.tags,
                           required_env = EXCLUDED.required_env,
+                          access_method = EXCLUDED.access_method,
+                          verification_status = EXCLUDED.verification_status,
+                          permission_required = EXCLUDED.permission_required,
+                          permission_reference = EXCLUDED.permission_reference,
+                          authorization_url = EXCLUDED.authorization_url,
+                          documentation_url = EXCLUDED.documentation_url,
+                          terms_url = EXCLUDED.terms_url,
+                          setup_steps = EXCLUDED.setup_steps,
                           updated_at = EXCLUDED.updated_at
                         """,
                         source,
@@ -148,10 +176,42 @@ class PostgresStateStore:
                       cadence_minutes integer NOT NULL DEFAULT 180,
                       tags text[] NOT NULL DEFAULT '{}',
                       required_env text[] NOT NULL DEFAULT '{}',
+                      access_method text NOT NULL DEFAULT 'public_feed',
+                      verification_status text NOT NULL DEFAULT 'verified',
+                      permission_required boolean NOT NULL DEFAULT false,
+                      permission_reference text,
+                      authorization_url text,
+                      documentation_url text,
+                      terms_url text,
+                      setup_steps text[] NOT NULL DEFAULT '{}',
                       created_at timestamptz NOT NULL DEFAULT now(),
                       updated_at timestamptz NOT NULL DEFAULT now()
                     )
                     """
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS access_method text NOT NULL DEFAULT 'public_feed'"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT 'verified'"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS permission_required boolean NOT NULL DEFAULT false"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS permission_reference text"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS authorization_url text"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS documentation_url text"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS terms_url text"
+                )
+                cursor.execute(
+                    "ALTER TABLE source_catalog ADD COLUMN IF NOT EXISTS setup_steps text[] NOT NULL DEFAULT '{}'"
                 )
                 cursor.execute(
                     """

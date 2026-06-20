@@ -12,6 +12,7 @@ from app.models import (
 from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
 from app.scraper_client import _request_for_source
 from app.source_catalog import matching_catalog_sources, source_create_from_catalog
+from app.market_source_inventory import LOCAL_MARKET_SITES, iter_market_source_candidates
 
 
 class JobSearchWorkflowTests(unittest.TestCase):
@@ -102,7 +103,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
             )
 
         api_source_ids = {source.id for source in sources if source.type == SourceType.api}
-        self.assertEqual(api_source_ids, {"france_travail", "adzuna_france"})
+        self.assertTrue({"france_travail", "adzuna_france"}.issubset(api_source_ids))
 
     def test_city_tagged_company_source_is_not_used_for_another_city(self) -> None:
         repo = InMemoryRepository()
@@ -174,6 +175,125 @@ class JobSearchWorkflowTests(unittest.TestCase):
             {source.id for source in restored.list_catalog_sources()},
             {source.id for source in repo.list_catalog_sources()},
         )
+
+    def test_market_inventory_contains_ten_candidates_per_supported_country(self) -> None:
+        candidates = list(iter_market_source_candidates())
+        counts = {
+            country: sum(
+                candidate["country"] == country
+                for candidate in candidates
+            )
+            for country in LOCAL_MARKET_SITES
+        }
+
+        self.assertEqual(len(LOCAL_MARKET_SITES), 32)
+        self.assertEqual(set(counts.values()), {10})
+        self.assertEqual(len(candidates), 320)
+
+    def test_unverified_market_candidates_never_enter_customer_searches(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Security Analyst"],
+                "target_locations": ["Tokyo, Japan"],
+                "remote_preference": "any",
+            }
+        )
+
+        matched = matching_catalog_sources(repo.list_catalog_sources(), preferences)
+
+        self.assertTrue(matched)
+        self.assertTrue(all(source.is_active for source in matched))
+        self.assertFalse(
+            any("catalog-candidate" in source.tags for source in matched)
+        )
+
+    def test_linkedin_catalog_entry_requires_permission_and_specific_connector(self) -> None:
+        client = self._test_client()
+        catalog = client.get("/v1/admin/source-catalog").json()
+        linkedin = next(
+            source
+            for source in catalog
+            if source["name"] == "LinkedIn Jobs"
+        )
+
+        without_permission = client.patch(
+            f"/v1/admin/source-catalog/{linkedin['id']}",
+            json={
+                "is_active": True,
+                "verification_status": "verified",
+            },
+        )
+        without_connector = client.patch(
+            f"/v1/admin/source-catalog/{linkedin['id']}",
+            json={
+                "is_active": True,
+                "verification_status": "verified",
+                "permission_reference": "LinkedIn agreement example",
+                "access_method": "partner_feed",
+            },
+        )
+
+        self.assertEqual(without_permission.status_code, 409)
+        self.assertEqual(without_connector.status_code, 409)
+
+    def test_restricted_catalog_entries_include_owner_authorization_guidance(self) -> None:
+        repo = InMemoryRepository()
+        restricted = {
+            source.name: source
+            for source in repo.list_catalog_sources()
+            if source.permission_required
+        }
+
+        self.assertEqual(set(restricted), {"LinkedIn Jobs", "Indeed", "Glassdoor Jobs"})
+        for source in restricted.values():
+            self.assertIsNotNone(source.authorization_url)
+            self.assertIsNotNone(source.documentation_url)
+            self.assertIsNotNone(source.terms_url)
+            self.assertGreaterEqual(len(source.setup_steps), 6)
+            self.assertFalse(source.is_active)
+
+    def test_existing_catalog_snapshot_receives_new_authorization_metadata(self) -> None:
+        repo = InMemoryRepository()
+        snapshot = repo.snapshot()
+        linkedin_id = next(
+            source.id
+            for source in repo.list_catalog_sources()
+            if source.name == "LinkedIn Jobs"
+        )
+        snapshot["source_catalog"][linkedin_id].pop("authorization_url", None)
+        snapshot["source_catalog"][linkedin_id].pop("documentation_url", None)
+        snapshot["source_catalog"][linkedin_id].pop("terms_url", None)
+        snapshot["source_catalog"][linkedin_id].pop("setup_steps", None)
+
+        restored = InMemoryRepository()
+        restored.load_snapshot(snapshot)
+        linkedin = restored.get_catalog_source(linkedin_id)
+
+        self.assertIsNotNone(linkedin.authorization_url)
+        self.assertIsNotNone(linkedin.documentation_url)
+        self.assertIsNotNone(linkedin.terms_url)
+        self.assertGreaterEqual(len(linkedin.setup_steps), 6)
+
+    def test_every_supported_country_has_executable_onsite_coverage(self) -> None:
+        repo = InMemoryRepository()
+        catalog = repo.list_catalog_sources()
+
+        for country in LOCAL_MARKET_SITES:
+            with self.subTest(country=country):
+                preferences = repo.preferences.model_copy(
+                    update={
+                        "target_titles": ["Software Engineer"],
+                        "target_locations": [country],
+                        "remote_preference": "onsite",
+                    }
+                )
+                matched = matching_catalog_sources(catalog, preferences)
+
+                self.assertGreaterEqual(len(matched), 10)
+                self.assertFalse(
+                    any("catalog-candidate" in source.tags for source in matched)
+                )
 
     def test_legacy_unsupported_france_sources_are_retired_without_deleting_jobs(self) -> None:
         repo = InMemoryRepository()

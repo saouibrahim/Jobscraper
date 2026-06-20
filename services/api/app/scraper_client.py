@@ -16,6 +16,10 @@ PUBLIC_FEED_ADAPTERS = {
     "usajobs",
     "adzuna",
     "jooble",
+    "arbeitnow",
+    "remotive",
+    "remoteok",
+    "jobicy",
 }
 
 

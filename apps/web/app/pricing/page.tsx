@@ -15,7 +15,7 @@ const plans = [
   },
   {
     name: "Pro",
-    price: "$49",
+    price: "$15",
     description: "For active searches across multiple markets.",
     cta: "Choose Pro",
     href: "/signup",
@@ -53,9 +53,8 @@ export default function PricingPage() {
           {plans.map((plan) => (
             <article
               key={plan.name}
-              className={`rounded-lg border p-6 shadow-soft ${
-                plan.highlighted ? "border-primary bg-primary/10" : "border-border bg-card"
-              }`}
+              className={`rounded-lg border p-6 shadow-soft ${plan.highlighted ? "border-primary bg-primary/10" : "border-border bg-card"
+                }`}
             >
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{plan.name}</h2>
@@ -73,11 +72,10 @@ export default function PricingPage() {
               </div>
               <Link
                 href={plan.href}
-                className={`mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${
-                  plan.highlighted
+                className={`mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${plan.highlighted
                     ? "bg-primary text-primary-foreground hover:bg-primary-hover"
                     : "border border-border bg-background text-foreground"
-                }`}
+                  }`}
               >
                 {plan.cta}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

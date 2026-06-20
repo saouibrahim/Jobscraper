@@ -219,6 +219,45 @@ class ScrapingUtilityTests(unittest.TestCase):
         self.assertEqual([job.title for job in jobs], ["Security Analyst"])
         self.assertEqual(jobs[0].apply_url, "https://in.jooble.org/jdp/123")
 
+    def test_public_no_key_job_apis_are_normalized(self) -> None:
+        cases = [
+            (
+                SourceType.ARBEITNOW,
+                {"data": [{"title": "Security Analyst", "company_name": "SecureCo", "location": "Berlin", "description": "Monitor threats.", "url": "https://www.arbeitnow.com/jobs/security"}]},
+                "https://www.arbeitnow.com/api/job-board-api",
+            ),
+            (
+                SourceType.REMOTIVE,
+                {"jobs": [{"title": "Security Analyst", "company_name": "RemoteCo", "candidate_required_location": "Worldwide", "description": "Monitor threats.", "url": "https://remotive.com/remote-jobs/security"}]},
+                "https://remotive.com/api/remote-jobs",
+            ),
+            (
+                SourceType.REMOTEOK,
+                [{"legal": "notice"}, {"position": "Security Analyst", "company": "Remote OK Co", "location": "Worldwide", "description": "Monitor threats.", "apply_url": "https://remoteok.com/remote-jobs/security"}],
+                "https://remoteok.com/api",
+            ),
+            (
+                SourceType.JOBICY,
+                {"jobs": [{"jobTitle": "Security Analyst", "companyName": "Jobicy Co", "jobGeo": "Worldwide", "jobDescription": "Monitor threats.", "url": "https://jobicy.com/jobs/security"}]},
+                "https://jobicy.com/api/v2/remote-jobs",
+            ),
+        ]
+
+        for source_type, payload, url in cases:
+            with self.subTest(source_type=source_type):
+                source = SourceConfig(source_type=source_type, url=url)
+                with patch(
+                    "jobscraper_scraper.scrapling_runner._request_json",
+                    return_value=payload,
+                ):
+                    jobs = ScraplingJobRunner().scrape_preview(
+                        ScrapeRequest(source=source, limit=10)
+                    )
+
+                self.assertEqual(len(jobs), 1)
+                self.assertEqual(jobs[0].title, "Security Analyst")
+                self.assertTrue(str(jobs[0].apply_url).startswith("https://"))
+
     def test_city_filter_allows_explicit_remote_role(self) -> None:
         source = SourceConfig(
             source_type=SourceType.ASHBY,
