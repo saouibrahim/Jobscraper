@@ -1,19 +1,28 @@
 from collections.abc import Iterable
+import hashlib
 from html import unescape
 import json
 import os
+import random
 import re
+import time
 import unicodedata
 from typing import Any
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin
 from urllib.request import Request, urlopen
 
 from .fetchers import LayeredScraplingFetcher
 from .models import RawJobListing, ScrapeRequest, SourceConfig, SourceType
+from .normalization import normalize_employment_type
+from .provider_coordination import ProviderCoordinator, provider_coordinator
 
 
 class ScraplingJobRunner:
     """Small synchronous runner used by previews and reusable from queue workers."""
+
+    def __init__(self, coordinator: ProviderCoordinator | None = None) -> None:
+        self._coordinator = coordinator or provider_coordinator
 
     def scrape_preview(self, request: ScrapeRequest) -> list[RawJobListing]:
         official_jobs = self._fetch_official_api_jobs(request.source, request.limit)
@@ -151,6 +160,8 @@ class ScraplingJobRunner:
             return self._usajobs_jobs(source, limit)
         if source.source_type == SourceType.ADZUNA:
             return self._adzuna_jobs(source, limit)
+        if source.source_type == SourceType.REED:
+            return self._reed_jobs(source, limit)
         if source.source_type == SourceType.JOOBLE:
             return self._jooble_jobs(source, limit)
         if source.source_type == SourceType.ARBEITNOW:
@@ -170,45 +181,28 @@ class ScraplingJobRunner:
     ) -> list[RawJobListing]:
         client_id = _required_env("FRANCE_TRAVAIL_CLIENT_ID")
         client_secret = _required_env("FRANCE_TRAVAIL_CLIENT_SECRET")
-        token_url = os.getenv(
-            "FRANCE_TRAVAIL_TOKEN_URL",
-            "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire",
-        )
-        scope = os.getenv(
-            "FRANCE_TRAVAIL_SCOPE",
-            "api_offresdemploiv2 o2dsoffre",
-        )
-        token_payload = urlencode(
-            {
-                "grant_type": "client_credentials",
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "scope": scope,
-            }
-        ).encode("utf-8")
-        token = _request_json(
-            token_url,
-            method="POST",
-            data=token_payload,
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        ).get("access_token")
-        if not token:
-            raise RuntimeError("France Travail authentication did not return an access token.")
-
-        keywords = self._metadata_values(source, "keyword")
-        params = {
-            "motsCles": " ".join(keywords[:3]),
-            "range": "0-149",
-        }
+        token = self._france_travail_token(client_id, client_secret)
+        city = next(iter(self._metadata_values(source, "city")), "")
         endpoint = os.getenv(
             "FRANCE_TRAVAIL_SEARCH_URL",
             "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search",
         )
-        payload = _request_json(
-            f"{endpoint}?{urlencode(params)}",
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-        )
-        items = payload.get("resultats", []) if isinstance(payload, dict) else []
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {
+                "motsCles": query,
+                "range": "0-149",
+                "commune": FRANCE_TRAVAIL_COMMUNE_CODES.get(_normalized_text(city)),
+            }
+            search_url = f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}"
+            payload = self._france_travail_json(
+                search_url,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                cache_key=_provider_cache_key("france_travail", "search", search_url),
+                cache_ttl=_env_int("FRANCE_TRAVAIL_CACHE_TTL_SECONDS", 120, minimum=15),
+            )
+            results = payload.get("resultats", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
         return [
             self._raw_api_job(
                 source,
@@ -221,11 +215,142 @@ class ScraplingJobRunner:
                     or (item.get("contact") or {}).get("urlPostulation")
                     or f"https://candidat.francetravail.fr/offres/recherche/detail/{item.get('id')}"
                 ),
+                employment_type=_joined_values(
+                    item.get("typeContrat"),
+                    item.get("typeContratLibelle"),
+                    item.get("natureContrat"),
+                ),
                 raw=item,
             )
-            for item in items
-            if isinstance(item, dict)
+            for item in _deduplicate_api_items(items)
         ]
+
+    def _france_travail_token(self, client_id: str, client_secret: str) -> str:
+        token_key = _provider_cache_key("france_travail", "oauth", client_id)
+        cached_token = self._coordinator.get_text(token_key)
+        if cached_token:
+            return cached_token
+
+        with self._coordinator.singleflight(token_key):
+            cached_token = self._coordinator.get_text(token_key)
+            if cached_token:
+                return cached_token
+
+            token_url = os.getenv(
+                "FRANCE_TRAVAIL_TOKEN_URL",
+                "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire",
+            )
+            scope = os.getenv(
+                "FRANCE_TRAVAIL_SCOPE",
+                "api_offresdemploiv2 o2dsoffre",
+            )
+            token_payload = urlencode(
+                {
+                    "grant_type": "client_credentials",
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "scope": scope,
+                }
+            ).encode("utf-8")
+            payload = self._france_travail_json(
+                token_url,
+                method="POST",
+                data=token_payload,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            token = payload.get("access_token") if isinstance(payload, dict) else None
+            if not token:
+                raise RuntimeError("France Travail authentication did not return an access token.")
+            expires_in = int(payload.get("expires_in") or 1499)
+            safety_seconds = _env_int(
+                "FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS",
+                60,
+                minimum=15,
+            )
+            self._coordinator.set_text(
+                token_key,
+                str(token),
+                max(60, expires_in - safety_seconds),
+            )
+            return str(token)
+
+    def _france_travail_json(
+        self,
+        url: str,
+        *,
+        method: str = "GET",
+        data: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        cache_key: str | None = None,
+        cache_ttl: int = 0,
+    ) -> Any:
+        if cache_key:
+            cached = self._coordinator.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        if cache_key:
+            with self._coordinator.singleflight(cache_key):
+                cached = self._coordinator.get_json(cache_key)
+                if cached is not None:
+                    return cached
+                return self._france_travail_json_uncached(
+                    url,
+                    method=method,
+                    data=data,
+                    headers=headers,
+                    cache_key=cache_key,
+                    cache_ttl=cache_ttl,
+                )
+        return self._france_travail_json_uncached(
+            url,
+            method=method,
+            data=data,
+            headers=headers,
+            cache_key=None,
+            cache_ttl=0,
+        )
+
+    def _france_travail_json_uncached(
+        self,
+        url: str,
+        *,
+        method: str,
+        data: bytes | None,
+        headers: dict[str, str] | None,
+        cache_key: str | None,
+        cache_ttl: int,
+    ) -> Any:
+        require_redis = _env_bool(
+            "FRANCE_TRAVAIL_REQUIRE_REDIS",
+            os.getenv("ENVIRONMENT", "").strip().lower() == "production",
+        )
+        if require_redis and not self._coordinator.distributed_available:
+            raise RuntimeError(
+                "France Travail is temporarily unavailable because shared quota coordination is offline."
+            )
+
+        max_retries = _env_int("FRANCE_TRAVAIL_MAX_RETRIES", 3, minimum=0, maximum=6)
+        rate_limit = _env_int(
+            "FRANCE_TRAVAIL_RATE_LIMIT_PER_SECOND",
+            8,
+            minimum=1,
+            maximum=9,
+        )
+        for attempt in range(max_retries + 1):
+            self._coordinator.wait_for_slot("france_travail", limit=rate_limit)
+            try:
+                payload = _request_json(url, method=method, data=data, headers=headers)
+                if cache_key and cache_ttl > 0:
+                    self._coordinator.set_json(cache_key, payload, cache_ttl)
+                return payload
+            except HTTPError as exc:
+                if exc.code != 429 or attempt >= max_retries:
+                    raise
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                delay = _retry_delay(attempt, retry_after)
+                time.sleep(delay)
+        raise RuntimeError("France Travail request retries were exhausted.")
 
     def _usajobs_jobs(
         self,
@@ -234,28 +359,30 @@ class ScraplingJobRunner:
     ) -> list[RawJobListing]:
         api_key = _required_env("USAJOBS_API_KEY")
         user_agent = _required_env("USAJOBS_USER_AGENT")
-        keywords = self._metadata_values(source, "keyword")
         location = self._preferred_location(source)
-        params = {
-            "Keyword": " ".join(keywords[:3]),
-            "LocationName": location,
-            "ResultsPerPage": str(min(limit, 500)),
-        }
         endpoint = os.getenv("USAJOBS_SEARCH_URL", "https://data.usajobs.gov/api/Search")
-        payload = _request_json(
-            f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
-            headers={
-                "Host": "data.usajobs.gov",
-                "User-Agent": user_agent,
-                "Authorization-Key": api_key,
-                "Accept": "application/json",
-            },
-        )
-        result = payload.get("SearchResult", {}) if isinstance(payload, dict) else {}
-        items = result.get("SearchResultItems", []) if isinstance(result, dict) else []
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {
+                "Keyword": query,
+                "LocationName": location,
+                "ResultsPerPage": str(min(limit, 500)),
+            }
+            payload = _request_json(
+                f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
+                headers={
+                    "Host": "data.usajobs.gov",
+                    "User-Agent": user_agent,
+                    "Authorization-Key": api_key,
+                    "Accept": "application/json",
+                },
+            )
+            result = payload.get("SearchResult", {}) if isinstance(payload, dict) else {}
+            results = result.get("SearchResultItems", []) if isinstance(result, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
         jobs = []
-        for item in items:
-            descriptor = item.get("MatchedObjectDescriptor", {}) if isinstance(item, dict) else {}
+        for item in _deduplicate_api_items(items):
+            descriptor = item.get("MatchedObjectDescriptor", {})
             details = ((descriptor.get("UserArea") or {}).get("Details") or {})
             jobs.append(
                 self._raw_api_job(
@@ -265,6 +392,11 @@ class ScraplingJobRunner:
                     location=descriptor.get("PositionLocationDisplay"),
                     description=details.get("JobSummary") or details.get("MajorDuties"),
                     apply_url=descriptor.get("PositionURI"),
+                    employment_type=_joined_values(
+                        descriptor.get("PositionSchedule"),
+                        descriptor.get("PositionOfferingType"),
+                        details.get("JobCategory"),
+                    ),
                     raw=item,
                 )
             )
@@ -281,21 +413,23 @@ class ScraplingJobRunner:
         country_code = ADZUNA_COUNTRY_CODES.get(_normalized_text(country))
         if not country_code:
             raise RuntimeError(f"Adzuna is not configured for the selected country: {country or 'unknown'}.")
-        keywords = self._metadata_values(source, "keyword")
-        params = {
-            "app_id": app_id,
-            "app_key": app_key,
-            "results_per_page": str(min(limit, 50)),
-            "what": " ".join(keywords[:3]),
-            "where": self._preferred_location(source),
-            "content-type": "application/json",
-        }
         endpoint = f"https://api.adzuna.com/v1/api/jobs/{country_code}/search/1"
-        payload = _request_json(
-            f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
-            headers={"Accept": "application/json"},
-        )
-        items = payload.get("results", []) if isinstance(payload, dict) else []
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {
+                "app_id": app_id,
+                "app_key": app_key,
+                "results_per_page": str(min(limit, 50)),
+                "what": query,
+                "where": self._preferred_location(source),
+                "content-type": "application/json",
+            }
+            payload = _request_json(
+                f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
+                headers={"Accept": "application/json"},
+            )
+            results = payload.get("results", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
         return [
             self._raw_api_job(
                 source,
@@ -304,10 +438,61 @@ class ScraplingJobRunner:
                 location=((item.get("location") or {}).get("display_name")),
                 description=item.get("description"),
                 apply_url=item.get("redirect_url"),
+                employment_type=_joined_values(
+                    item.get("contract_type"),
+                    item.get("contract_time"),
+                ),
                 raw=item,
             )
-            for item in items
-            if isinstance(item, dict)
+            for item in _deduplicate_api_items(items)
+        ]
+
+    def _reed_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        api_key = _required_env("REED_API_KEY")
+        endpoint = os.getenv(
+            "REED_SEARCH_URL",
+            "https://www.reed.co.uk/api/1.0/search",
+        )
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {
+                "keywords": query,
+                "locationName": self._preferred_location(source),
+                "resultsToTake": str(min(limit, 100)),
+            }
+            payload = _request_json(
+                f"{endpoint}?{urlencode({key: value for key, value in params.items() if value})}",
+                headers={
+                    "Accept": "application/json",
+                    "Authorization": _basic_auth_username(api_key),
+                    "User-Agent": "JobScraper/1.0",
+                },
+            )
+            results = payload.get("results", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("jobTitle"),
+                company=item.get("employerName") or "Employer",
+                location=item.get("locationName"),
+                description=item.get("jobDescription") or item.get("description"),
+                apply_url=item.get("jobUrl") or item.get("externalUrl"),
+                employment_type=" ".join(
+                    str(value)
+                    for value in (
+                        item.get("contractType"),
+                        item.get("jobType"),
+                    )
+                    if value
+                ),
+                raw=item,
+            )
+            for item in _deduplicate_api_items(items)
         ]
 
     def _jooble_jobs(
@@ -316,20 +501,23 @@ class ScraplingJobRunner:
         limit: int,
     ) -> list[RawJobListing]:
         api_key = _required_env("JOOBLE_API_KEY")
-        payload = _request_json(
-            f"https://jooble.org/api/{api_key}",
-            method="POST",
-            data=json.dumps(
-                {
-                    "keywords": " ".join(self._metadata_values(source, "keyword")[:3]),
-                    "location": self._preferred_location(source),
-                    "page": 1,
-                    "ResultOnPage": min(limit, 50),
-                }
-            ).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
-        )
-        items = payload.get("jobs", []) if isinstance(payload, dict) else []
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            payload = _request_json(
+                f"https://jooble.org/api/{api_key}",
+                method="POST",
+                data=json.dumps(
+                    {
+                        "keywords": query,
+                        "location": self._preferred_location(source),
+                        "page": 1,
+                        "ResultOnPage": min(limit, 50),
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Accept": "application/json"},
+            )
+            results = payload.get("jobs", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
         return [
             self._raw_api_job(
                 source,
@@ -338,10 +526,10 @@ class ScraplingJobRunner:
                 location=item.get("location"),
                 description=item.get("snippet"),
                 apply_url=item.get("link"),
+                employment_type=_joined_values(item.get("type")),
                 raw=item,
             )
-            for item in items
-            if isinstance(item, dict)
+            for item in _deduplicate_api_items(items)
         ]
 
     def _arbeitnow_jobs(
@@ -362,6 +550,7 @@ class ScraplingJobRunner:
                 location=item.get("location"),
                 description=item.get("description"),
                 apply_url=item.get("url"),
+                employment_type=_joined_values(item.get("job_types")),
                 raw=item,
             )
             for item in items[: max(limit * 4, 50)]
@@ -391,6 +580,7 @@ class ScraplingJobRunner:
                 location=item.get("candidate_required_location") or "Remote",
                 description=item.get("description"),
                 apply_url=item.get("url"),
+                employment_type=_joined_values(item.get("job_type")),
                 raw=item,
             )
             for item in items
@@ -442,6 +632,7 @@ class ScraplingJobRunner:
                 location=item.get("jobGeo") or "Remote",
                 description=item.get("jobDescription") or item.get("jobExcerpt"),
                 apply_url=item.get("url"),
+                employment_type=_joined_values(item.get("jobType")),
                 raw=item,
             )
             for item in items
@@ -474,6 +665,9 @@ class ScraplingJobRunner:
                 location=(item.get("categories") or {}).get("location"),
                 description=item.get("descriptionPlain") or item.get("description"),
                 apply_url=item.get("hostedUrl") or item.get("applyUrl"),
+                employment_type=_joined_values(
+                    (item.get("categories") or {}).get("commitment"),
+                ),
                 raw=item,
             )
             for item in items
@@ -490,6 +684,7 @@ class ScraplingJobRunner:
                 location=item.get("location"),
                 description=item.get("descriptionPlain") or item.get("descriptionHtml"),
                 apply_url=item.get("jobUrl") or item.get("applyUrl"),
+                employment_type=_joined_values(item.get("employmentType")),
                 raw=item,
             )
             for item in items
@@ -506,6 +701,7 @@ class ScraplingJobRunner:
                 location=self._smartrecruiters_location(item.get("location") or {}),
                 description=((item.get("jobAd") or {}).get("sections") or {}).get("jobDescription", {}).get("text"),
                 apply_url=item.get("ref"),
+                employment_type=_joined_values(item.get("typeOfEmployment")),
                 raw=item,
             )
             for item in items
@@ -522,6 +718,7 @@ class ScraplingJobRunner:
         description: Any,
         apply_url: Any,
         raw: dict[str, Any],
+        employment_type: Any = None,
     ) -> RawJobListing:
         return RawJobListing(
             source_type=source.source_type,
@@ -531,6 +728,11 @@ class ScraplingJobRunner:
             location=_clean_extracted_value(str(location)) if location else None,
             description=_clean_extracted_value(str(description)) if description else None,
             apply_url=str(apply_url) if apply_url else None,
+            employment_type=(
+                _clean_extracted_value(str(employment_type))
+                if employment_type
+                else None
+            ),
             raw={**raw, "extractor": f"{source.source_type.value}_public_api"},
         )
 
@@ -556,6 +758,11 @@ class ScraplingJobRunner:
         cities = self._metadata_values(source, "city")
         regions = self._metadata_values(source, "region")
         countries = self._metadata_values(source, "country")
+        employment_types = {
+            value.replace("-", "_").lower()
+            for value in self._metadata_values(source, "employment-type")
+            if value and value.lower() != "any"
+        }
         remote_allowed = "remote-allowed" in {
             str(tag).strip().lower()
             for tag in source.metadata.get("tags", [])
@@ -572,6 +779,7 @@ class ScraplingJobRunner:
                 regions,
                 countries,
                 remote_allowed,
+                employment_types,
             ),
             reverse=True,
         )
@@ -585,6 +793,7 @@ class ScraplingJobRunner:
                 regions,
                 countries,
                 remote_allowed,
+                employment_types,
             )
             > 0
         ]
@@ -597,6 +806,7 @@ class ScraplingJobRunner:
         regions: list[str],
         countries: list[str],
         remote_allowed: bool,
+        employment_types: set[str],
     ) -> int:
         title = _normalized_text(job.title or "")
         description = _normalized_text(job.description or "")
@@ -619,6 +829,15 @@ class ScraplingJobRunner:
         )
         if (cities or regions or countries) and location_score <= 0:
             return 0
+        if employment_types:
+            job_type = normalize_employment_type(
+                job.employment_type,
+                job.title,
+                job.description,
+                job.raw,
+            )
+            if job_type not in employment_types:
+                return 0
         return keyword_score + location_score
 
     def _role_match_score(self, keyword: str, title: str, description: str) -> int:
@@ -662,6 +881,25 @@ class ScraplingJobRunner:
             for tag in source.metadata.get("tags", [])
             if isinstance(tag, str) and tag.lower().startswith(marker)
         ]
+
+    def _api_search_queries(self, source: SourceConfig) -> list[str]:
+        keywords = self._metadata_values(source, "keyword")[:3] or [""]
+        employment_types = [
+            value.replace("-", "_").lower()
+            for value in self._metadata_values(source, "employment-type")
+            if value and value.lower() != "any"
+        ]
+        country = next(iter(self._metadata_values(source, "country")), "")
+        qualifier = (
+            _employment_query_qualifier(employment_types[0], country)
+            if len(employment_types) == 1
+            else ""
+        )
+        queries = [
+            " ".join(part for part in (keyword, qualifier) if part).strip()
+            for keyword in keywords
+        ]
+        return list(dict.fromkeys(query for query in queries if query)) or [""]
 
     def _preferred_location(self, source: SourceConfig) -> str:
         parts = [
@@ -823,6 +1061,26 @@ ADZUNA_COUNTRY_CODES = {
     "usa": "us",
     "us": "us",
 }
+FRANCE_TRAVAIL_COMMUNE_CODES = {
+    "bordeaux": "33063",
+    "lille": "59350",
+    "lyon": "69123",
+    "nantes": "44109",
+    "paris": "75056",
+    "toulouse": "31555",
+}
+EMPLOYMENT_QUERY_TERMS = {
+    "apprenticeship": {"france": "alternance", "default": "apprenticeship"},
+    "internship": {"france": "stage", "default": "internship"},
+    "fixed_term": {"france": "CDD", "default": "fixed term"},
+    "permanent": {"france": "CDI", "default": "permanent"},
+    "temporary": {"france": "intérim", "default": "temporary"},
+    "part_time": {"default": "part time"},
+    "full_time": {"default": "full time"},
+    "freelance": {"default": "freelance"},
+    "contract": {"default": "contract"},
+    "volunteer": {"default": "volunteer"},
+}
 
 
 def _clean_extracted_value(value: str) -> str | None:
@@ -884,6 +1142,93 @@ def _required_env(name: str) -> str:
     if not value:
         raise RuntimeError(f"{name} is required for this official job source.")
     return value
+
+
+def _env_int(
+    name: str,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int | None = None,
+) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except ValueError:
+        value = default
+    value = max(minimum, value)
+    return min(value, maximum) if maximum is not None else value
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _provider_cache_key(provider: str, purpose: str, value: str) -> str:
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:24]
+    return f"jobscraper:provider:{provider}:{purpose}:{digest}"
+
+
+def _retry_delay(attempt: int, retry_after: str | None) -> float:
+    if retry_after:
+        try:
+            return min(30.0, max(0.5, float(retry_after)))
+        except ValueError:
+            pass
+    return min(30.0, (2**attempt) + random.uniform(0.1, 0.5))
+
+
+def _basic_auth_username(username: str) -> str:
+    import base64
+
+    token = base64.b64encode(f"{username}:".encode("utf-8")).decode("ascii")
+    return f"Basic {token}"
+
+
+def _joined_values(*values: Any) -> str | None:
+    parts: list[str] = []
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, dict):
+            parts.extend(str(item) for item in value.values() if item is not None)
+        elif isinstance(value, (list, tuple, set)):
+            for item in value:
+                if isinstance(item, dict):
+                    parts.extend(str(nested) for nested in item.values() if nested is not None)
+                elif item is not None:
+                    parts.append(str(item))
+        else:
+            parts.append(str(value))
+    joined = " ".join(parts).strip()
+    return joined or None
+
+
+def _employment_query_qualifier(employment_type: str, country: str) -> str:
+    terms = EMPLOYMENT_QUERY_TERMS.get(employment_type, {})
+    return terms.get(_normalized_text(country), terms.get("default", ""))
+
+
+def _deduplicate_api_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    unique: list[dict[str, Any]] = []
+    for item in items:
+        identity = str(
+            item.get("id")
+            or item.get("jobId")
+            or item.get("positionId")
+            or item.get("redirect_url")
+            or item.get("jobUrl")
+            or item.get("link")
+            or item
+        )
+        if identity in seen:
+            continue
+        seen.add(identity)
+        unique.append(item)
+    return unique
 
 
 def _request_json(

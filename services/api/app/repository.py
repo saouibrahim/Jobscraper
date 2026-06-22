@@ -129,6 +129,7 @@ class InMemoryRepository:
             target_locations=["Remote", "Paris", "New York"],
             remote_preference="remote",
             seniority="mid_senior",
+            employment_types=["any"],
             salary_min=100000,
             salary_currency="USD",
             industries=["SaaS", "AI", "Developer tools"],
@@ -281,6 +282,7 @@ class InMemoryRepository:
                     target_locations=[],
                     remote_preference="hybrid_or_remote",
                     seniority="mid_senior",
+                    employment_types=["any"],
                     salary_min=None,
                     salary_currency="USD",
                     industries=[],
@@ -986,6 +988,11 @@ class InMemoryRepository:
             company = _clean_text(item.get("company")) or "Unknown company"
             location = _clean_text(item.get("location")) or "Remote"
             description = _clean_text(item.get("description")) or ""
+            employment_type = _normalize_employment_type(
+                item.get("employment_type"),
+                title,
+                description,
+            )
             url = _clean_text(item.get("apply_url")) or _clean_text(item.get("source_url")) or str(source.url)
 
             existing = self._find_existing_job(source.tenant_id, source.id, url, title, company, location)
@@ -1002,6 +1009,7 @@ class InMemoryRepository:
                     company=company[:180],
                     location=location[:180],
                     remote=_looks_remote(location, description),
+                    employment_type=employment_type,
                     url=url,
                     description=description,
                     tags=_job_tags(source, item),
@@ -1082,6 +1090,7 @@ class InMemoryRepository:
             company=payload.company,
             location=payload.location,
             remote=payload.remote,
+            employment_type=payload.employment_type,
             url=payload.url,
             description=payload.description,
             salary_min=payload.salary_min,
@@ -1788,7 +1797,55 @@ def _job_tags(source: SourceRead, item: dict) -> list[str]:
     source_type = _clean_text(item.get("source_type"))
     if source_type:
         tags.append(source_type.replace("_", " "))
-    return list(dict.fromkeys(tags))[:8]
+    employment_type = _normalize_employment_type(
+        item.get("employment_type"),
+        item.get("title"),
+        item.get("description"),
+    )
+    if employment_type != "unspecified":
+        tags.append(f"employment-type:{employment_type}")
+    return list(dict.fromkeys(tags))[:10]
+
+
+EMPLOYMENT_TYPE_MARKERS = (
+    ("apprenticeship", ("alternance", "apprentissage", "apprenti", "apprentice", "apprenticeship", "work study")),
+    ("internship", ("stage", "stagiaire", "internship", "intern")),
+    ("freelance", ("freelance", "indépendant", "independant", "self employed")),
+    ("fixed_term", ("cdd", "fixed term", "durée déterminée", "duree determinee")),
+    ("temporary", ("intérim", "interim", "temporary", "temp contract")),
+    ("permanent", ("cdi", "permanent", "durée indéterminée", "duree indeterminee")),
+    ("part_time", ("temps partiel", "part time")),
+    ("full_time", ("temps plein", "full time")),
+    ("contract", ("contractor", "contract", "mission")),
+    ("volunteer", ("bénévole", "benevole", "bénévolat", "benevolat", "volunteer")),
+)
+
+
+def _normalize_employment_type(
+    explicit_value: object,
+    title: object,
+    description: object,
+) -> str:
+    searchable = " ".join(
+        str(value)
+        for value in (explicit_value, title, description)
+        if value
+    ).casefold()
+    normalized = (
+        searchable.replace("-", " ")
+        .replace("/", " ")
+        .replace("’", "'")
+    )
+    for employment_type, markers in EMPLOYMENT_TYPE_MARKERS:
+        if any(_contains_term(normalized, marker) for marker in markers):
+            return employment_type
+    return "unspecified"
+
+
+def _contains_term(text: str, marker: str) -> bool:
+    import re
+
+    return bool(re.search(rf"(?<!\w){re.escape(marker)}(?!\w)", text))
 
 
 def _keywords(text: str) -> set[str]:

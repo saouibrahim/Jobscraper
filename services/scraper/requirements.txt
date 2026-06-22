@@ -4,3 +4,4 @@ pydantic>=2.8
 celery>=5.4
 redis>=5.0
 scrapling[fetchers]==0.4.8
+sentry-sdk>=2.54

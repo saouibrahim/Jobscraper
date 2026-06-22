@@ -24,6 +24,10 @@ Recommended:
 - PostHog for product analytics
 - AWS or GCP for production deployment
 
+The initial commercial deployment can stay on Vercel and Railway. Kubernetes
+is an optional later migration; see `docs/deployment/kubernetes.md` when
+measured load justifies it.
+
 ## Run With Docker
 
 From the repository root:
@@ -155,10 +159,24 @@ Invoke-RestMethod http://localhost:8000/v1/job-search/runs/YOUR_RUN_ID/listings
 The web flow is the same: choose countries or cities in Preferences, open
 Listings, and start scraping. The Listings page refreshes while results arrive.
 
-France currently uses live public feeds for Mistral AI and Qonto on Lever, Alan
-on Ashby, and 360Learning on Lever for their tagged cities. France Travail and
-Adzuna provide country-wide coverage only when their API credentials are
-configured. Unsupported informational records are not part of the catalog.
+The launch catalog supports France, the United Kingdom, and the United States.
+It combines verified public ATS feeds with broad official or documented APIs:
+
+- France: France Travail and Adzuna, plus public ATS career feeds.
+- United Kingdom: Reed and Adzuna, plus public ATS career feeds.
+- United States: USAJOBS and Adzuna, plus public ATS career feeds.
+
+API-backed sources are included only when all required environment variables
+are non-empty. Unsupported informational records never enter a customer run.
+JobScraper normalizes French and English work-type terms, including `stage`,
+`alternance`, `apprentissage`, `internship`, `apprenticeship`, `CDI`, and
+`CDD`, so work-type preferences can filter results.
+
+France Travail requests use the scraper service's shared Redis connection to
+stay below the provider quota across all users and replicas. Configure the
+four `FRANCE_TRAVAIL_*` coordination variables shown in `.env.example` on the
+Railway scraper service. Identical searches are cached briefly, while OAuth
+tokens are reused until shortly before expiry.
 
 The landing-page discovery demo reads current jobs from public ATS feeds and
 opens the returned job-detail URL, not a company careers homepage. The
@@ -196,6 +214,37 @@ keys are absent, uses Scrapling for public ATS feeds, and fails when a source
 does not return a real job-detail URL.
 
 Dynamic company pages require Playwright Chromium. Set `INSTALL_PLAYWRIGHT_BROWSERS=true` when building the scraper image if you want the dynamic fallback enabled. Public ATS JSON feeds work with the static Scrapling fetcher and do not require a browser binary.
+
+## Configure Sentry
+
+Create separate Sentry projects for the web, API, AI, and scraper services.
+
+Vercel web variables:
+
+```env
+NEXT_PUBLIC_SENTRY_DSN=https://YOUR_WEB_DSN
+SENTRY_AUTH_TOKEN=YOUR_SECRET_SOURCE_MAP_TOKEN
+SENTRY_ORG=YOUR_ORGANIZATION_SLUG
+SENTRY_PROJECT=jobscraper-web
+SENTRY_ENVIRONMENT=production
+```
+
+Each Railway service needs its own project DSN:
+
+```env
+SENTRY_DSN=https://YOUR_SERVICE_DSN
+SENTRY_ENVIRONMENT=production
+```
+
+Set `SENTRY_TRACES_SAMPLE_RATE=0.1` for the API and AI services, and `0.05`
+for the scraper. JobScraper does not enable Sentry logs, profiling, session
+replay, default PII, request bodies, or local-variable capture. Sensitive CV
+content, credentials, authorization headers, cookies, and provider query
+parameters are filtered before transmission.
+
+After adding or changing Vercel variables, redeploy the web project so the
+browser SDK and source-map upload receive the build-time configuration.
+Railway services must also be redeployed after their DSNs are added.
 
 ## Configure External AI Analysis
 
@@ -297,6 +346,7 @@ USAJOBS_API_KEY=
 USAJOBS_USER_AGENT=the-email-used-for-your-usajobs-api-request@example.com
 ADZUNA_APP_ID=
 ADZUNA_APP_KEY=
+REED_API_KEY=
 JOOBLE_API_KEY=
 ```
 
@@ -306,7 +356,8 @@ Current key-backed sources:
 | --- | --- | --- |
 | France Travail | France | Developer application client ID and client secret |
 | USAJOBS | United States federal jobs | API key and the email used as the `User-Agent` |
-| Adzuna | Australia, Austria, Brazil, Canada, France, Germany, India, Italy, Netherlands, New Zealand, Poland, Singapore, South Africa, Spain, Switzerland, United Kingdom, United States | App ID and app key |
+| Adzuna | France, United Kingdom, United States | App ID and app key |
+| Reed | United Kingdom | Jobseeker API key |
 | Jooble | Broad international coverage | REST API key |
 
 Registration:
@@ -314,6 +365,7 @@ Registration:
 - France Travail API catalogue: https://www.data.gouv.fr/fr/organizations/france-travail/dataservices/
 - USAJOBS developer portal: https://developer.usajobs.gov/
 - Adzuna developer portal: https://developer.adzuna.com/
+- Reed Jobseeker API: https://www.reed.co.uk/developers/jobseeker
 - Jooble REST API: https://jooble.org/api/about
 
 No API key is currently required for configured public company career pages or
@@ -321,12 +373,16 @@ public job-board pages. JobScraper does not mark an unsupported source as
 selectable. New country-specific APIs should only be added after their access
 terms, rate limits, and production reliability have been reviewed.
 
+La Bonne Alternance is intentionally not an executable commercial source. Its
+official documentation says the data API is free for non-profit use and
+prohibits commercial resale or charging candidates for access. Do not add it
+to paid JobScraper runs without a separate written commercial agreement.
+
 ## Interface Languages
 
 The website and CRM use `next-intl`. Users can change the interface language
 from either header without changing the country or city used for job search.
 The selected locale is stored in the `jobscraper.locale` cookie.
 
-Initial interface locales are English, French, Spanish, German, Arabic, and
-Hindi. Scraped job titles and descriptions remain in the language published by
-the source.
+The launch interface locales are English and French. Scraped job titles and
+descriptions remain in the language published by the source.

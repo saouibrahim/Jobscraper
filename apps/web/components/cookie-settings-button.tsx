@@ -1,10 +1,12 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { openCookiePreferences } from "@/components/google-analytics";
 
 export function CookieSettingsButton({ compact = false }: { compact?: boolean }) {
+  const t = useTranslations("SettingsPage");
   return (
     <button
       type="button"
@@ -16,7 +18,7 @@ export function CookieSettingsButton({ compact = false }: { compact?: boolean })
       }
     >
       {!compact ? <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> : null}
-      Cookie settings
+      {t("cookieSettings")}
     </button>
   );
 }

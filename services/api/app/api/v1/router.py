@@ -18,6 +18,7 @@ from app.billing import (
 )
 from app.config import settings
 from app.dependencies import get_repository, persist_repository_state
+from app.observability import capture_exception
 from app.models import (
     AIScoreRead,
     AIScoreRequest,
@@ -940,6 +941,11 @@ async def _execute_job_search_run(
                 repo.complete_scrape_run(source_run.id, jobs_discovered=len(jobs))
                 persist_repository_state()
             except Exception as exc:
+                capture_exception(
+                    exc,
+                    operation="job_search_source",
+                    source_type=source.source_type.value,
+                )
                 message = str(exc)
                 errors.append(f"{source.name}: {message}")
                 repo.complete_scrape_run(
@@ -952,6 +958,7 @@ async def _execute_job_search_run(
         repo.complete_job_search_run(run_id, errors)
         persist_repository_state()
     except Exception as exc:
+        capture_exception(exc, operation="job_search_run")
         try:
             repo.complete_job_search_run(run_id, [str(exc)])
             persist_repository_state()

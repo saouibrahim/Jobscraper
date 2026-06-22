@@ -24,16 +24,7 @@ LEGACY_CITY_COUNTRIES = {
 }
 
 ADZUNA_MARKETS = {
-    "austria": "Austria",
     "france": "France",
-    "germany": "Germany",
-    "india": "India",
-    "italy": "Italy",
-    "netherlands": "Netherlands",
-    "poland": "Poland",
-    "singapore": "Singapore",
-    "spain": "Spain",
-    "switzerland": "Switzerland",
     "united kingdom": "United Kingdom",
     "united states": "United States",
 }
@@ -132,6 +123,28 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             now,
         ),
         _catalog_source(
+            "reed_uk",
+            "Reed",
+            "reed",
+            SourceType.api,
+            "https://www.reed.co.uk/api/1.0/search",
+            18,
+            [
+                "country:united kingdom",
+                "job-board-api",
+                "broad-employment",
+                "direct-job-links",
+            ],
+            ["REED_API_KEY"],
+            now,
+            documentation_url="https://www.reed.co.uk/developers/jobseeker",
+            setup_steps=[
+                "Create a Reed developer account and request a Jobseeker API key.",
+                "Add REED_API_KEY to both the Railway API and scraper services.",
+                "Keep Reed attribution and links to the original job in the listing details.",
+            ],
+        ),
+        _catalog_source(
             "jooble_global",
             "Jooble",
             "jooble",
@@ -153,6 +166,7 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             [],
             now,
             cadence_minutes=180,
+            is_active=False,
         ),
         _catalog_source(
             "remotive_global",
@@ -359,6 +373,11 @@ def source_create_from_catalog(
     ]
     tags.extend(_matching_preference_location_tags(source.tags, preferences.target_locations))
     tags.extend(f"keyword:{title}" for title in preferences.target_titles[:12])
+    tags.extend(
+        f"employment-type:{employment_type}"
+        for employment_type in preferences.employment_types
+        if employment_type and employment_type != "any"
+    )
     if "remote" in preferences.remote_preference.lower():
         tags.append("remote-allowed")
     return SourceCreate(

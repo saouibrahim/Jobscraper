@@ -56,6 +56,7 @@ export type JobSearchPreferences = {
   target_locations: string[];
   remote_preference: string;
   seniority: string;
+  employment_types: string[];
   salary_min?: number | null;
   salary_currency: string;
   industries: string[];
@@ -302,7 +303,15 @@ export async function getDashboardClientData(): Promise<DashboardResult> {
     ]);
 
     return {
-      data: composeDashboardData(sources, jobs, kanban, analytics, resumes, preferences),
+      data: composeDashboardData(
+        sources,
+        jobs,
+        kanban,
+        analytics,
+        resumes,
+        preferences,
+        document.documentElement.lang || "en"
+      ),
       mode: "api",
       apiUrl: browserApiUrl
     };

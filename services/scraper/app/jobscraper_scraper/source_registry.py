@@ -1,12 +1,17 @@
 from .adapters import (
+    AdzunaAdapter,
     AshbyAdapter,
     FakeDemoAdapter,
+    FranceTravailAdapter,
     GenericCareerPageAdapter,
     GreenhouseAdapter,
     JobSourceAdapter,
+    JoobleAdapter,
     LeverAdapter,
+    ReedAdapter,
     SmartRecruitersAdapter,
     TeamtailorAdapter,
+    USAJobsAdapter,
 )
 
 
@@ -16,6 +21,11 @@ ADAPTERS: dict[str, type[JobSourceAdapter]] = {
     "ashby": AshbyAdapter,
     "smartrecruiters": SmartRecruitersAdapter,
     "teamtailor": TeamtailorAdapter,
+    "france_travail": FranceTravailAdapter,
+    "usajobs": USAJobsAdapter,
+    "adzuna": AdzunaAdapter,
+    "reed": ReedAdapter,
+    "jooble": JoobleAdapter,
     "generic_career_page": GenericCareerPageAdapter,
     "fake_demo": FakeDemoAdapter,
 }

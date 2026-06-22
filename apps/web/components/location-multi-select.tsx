@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import {
   jobMarkets,
+  localizedMarketLocationLabel,
   marketCityLabel,
   marketCityValue,
   marketLocationValues,
@@ -85,7 +86,7 @@ export function LocationMultiSelect({
   }
 
   return (
-    <fieldset className="grid gap-3 md:col-span-2">
+    <fieldset id="target_locations_group" className="grid gap-3 md:col-span-2">
       <legend className="text-sm font-medium">
         {t("targetLocations")}<span className="text-danger"> *</span>
       </legend>
@@ -99,12 +100,14 @@ export function LocationMultiSelect({
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-3 text-sm font-medium text-primary"
             >
               <MapPin className="h-4 w-4" aria-hidden="true" />
-              {value}
+              {localizedMarketLocationLabel(value, locale)}
               <button
                 type="button"
                 onClick={() => remove(value)}
                 className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-primary/10"
-                aria-label={t("removeLocation", { location: value })}
+                aria-label={t("removeLocation", {
+                  location: localizedMarketLocationLabel(value, locale)
+                })}
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

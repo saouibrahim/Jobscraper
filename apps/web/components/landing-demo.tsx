@@ -18,7 +18,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { MotionCard, MotionReveal } from "@/components/motion-primitives";
 
 type JobType = "Product Engineer" | "Data Analyst" | "Marketing Manager" | "UX Designer";
-type Country = "France" | "United States" | "United Kingdom" | "Germany";
+type Country = "France" | "United States" | "United Kingdom";
 
 type DemoJob = {
   id: string;
@@ -28,8 +28,8 @@ type DemoJob = {
   source: string;
   applyUrl: string;
   relevanceScore: number;
-  posted: string;
-  salary: string;
+  posted: string | null;
+  salary: string | null;
   tags: string[];
 };
 
@@ -46,11 +46,10 @@ const jobTypes: Array<{ value: JobType; label: "productEngineer" | "dataAnalyst"
   { value: "Marketing Manager", label: "marketingManager" },
   { value: "UX Designer", label: "uxDesigner" }
 ];
-const countries: Array<{ value: Country; label: "france" | "unitedStates" | "unitedKingdom" | "germany" }> = [
+const countries: Array<{ value: Country; label: "france" | "unitedStates" | "unitedKingdom" }> = [
   { value: "France", label: "france" },
   { value: "United States", label: "unitedStates" },
-  { value: "United Kingdom", label: "unitedKingdom" },
-  { value: "Germany", label: "germany" }
+  { value: "United Kingdom", label: "unitedKingdom" }
 ];
 
 export function LandingDemo() {
@@ -251,11 +250,11 @@ export function LandingDemo() {
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-                        {job.posted}
+                        {formatDemoDate(job.posted, locale, t)}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        {job.salary}
+                        {job.salary ?? t("salaryOnListing")}
                       </span>
                     </div>
                   </MotionCard>
@@ -279,4 +278,24 @@ export function LandingDemo() {
       </div>
     </section>
   );
+}
+
+function formatDemoDate(
+  value: string | null,
+  locale: string,
+  t: ReturnType<typeof useTranslations<"LandingDemo">>
+) {
+  if (!value) {
+    return t("recentlyPublished");
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return t("recentlyPublished");
+  }
+  return t("updatedOn", {
+    date: new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric"
+    }).format(date)
+  });
 }

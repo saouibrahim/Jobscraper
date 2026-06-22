@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 
 import {
   getPreferences,
@@ -8,8 +9,12 @@ import {
   type JobSearchPreferences,
   type UserProfile
 } from "@/lib/client-api";
+import { localizedMarketLocationLabel } from "@/lib/job-markets";
 
 export function ProfileClient() {
+  const locale = useLocale();
+  const t = useTranslations("ProfilePage");
+  const preferencesT = useTranslations("Preferences");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [preferences, setPreferences] = useState<JobSearchPreferences | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,42 +25,68 @@ export function ProfileClient() {
         setProfile(profileData);
         setPreferences(preferenceData);
       })
-      .catch((unknownError) => {
-        setError(unknownError instanceof Error ? unknownError.message : "Unable to load profile");
+      .catch(() => {
+        setError(t("loadError"));
       });
-  }, []);
+  }, [t]);
 
   if (error) {
-    return <Panel title="Profile unavailable">{error}</Panel>;
+    return <Panel title={t("unavailable")}>{error}</Panel>;
   }
 
   if (!profile || !preferences) {
-    return <Panel title="Loading profile">Loading your job search profile...</Panel>;
+    return <Panel title={t("loadingTitle")}>{t("loadingBody")}</Panel>;
   }
 
   return (
     <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-      <Panel title="Personal information">
+      <Panel title={t("personal")}>
         <dl className="grid gap-3 text-sm">
-          <Row label="Name" value={profile.name} />
-          <Row label="Email" value={profile.email} />
-          <Row label="Location" value={profile.location ?? "Not set"} />
-          <Row label="Current title" value={profile.current_title ?? "Not set"} />
-          <Row label="Experience" value={profile.years_experience ? `${profile.years_experience} years` : "Not set"} />
-          <Row label="Work authorization" value={profile.work_authorization ?? "Not set"} />
-          <Row label="Languages" value={profile.languages.join(", ") || "Not set"} />
+          <Row label={t("name")} value={profile.name} />
+          <Row label={t("email")} value={profile.email} />
+          <Row label={t("location")} value={profile.location ?? t("notSet")} />
+          <Row label={t("currentTitle")} value={profile.current_title ?? t("notSet")} />
+          <Row label={t("experience")} value={profile.years_experience ? t("years", { count: profile.years_experience }) : t("notSet")} />
+          <Row
+            label={t("workAuthorization")}
+            value={localizedWorkAuthorization(profile.work_authorization, preferencesT, t("notSet"))}
+          />
+          <Row
+            label={t("languages")}
+            value={localizedLanguages(profile.languages, locale).join(", ") || t("notSet")}
+          />
         </dl>
       </Panel>
-      <Panel title="Job search preferences">
+      <Panel title={t("preferences")}>
         <div className="grid gap-4 text-sm md:grid-cols-2">
-          <Preference label="Target titles" values={preferences.target_titles} />
-          <Preference label="Locations" values={preferences.target_locations} />
-          <Preference label="Industries" values={preferences.industries} />
-          <Preference label="Skills" values={preferences.skills} />
-          <Row label="Remote" value={preferences.remote_preference} />
-          <Row label="Seniority" value={preferences.seniority} />
-          <Row label="Minimum salary" value={`${preferences.salary_currency} ${preferences.salary_min ?? 0}`} />
-          <Row label="Excluded" value={preferences.excluded_keywords.join(", ") || "None"} />
+          <Preference label={t("targetTitles")} values={preferences.target_titles} emptyLabel={t("notSet")} />
+          <Preference
+            label={t("locations")}
+            values={preferences.target_locations.map((value) => localizedMarketLocationLabel(value, locale))}
+            emptyLabel={t("notSet")}
+          />
+          <Preference
+            label={t("industries")}
+            values={preferences.industries.map((value) => localizedIndustry(value, preferencesT))}
+            emptyLabel={t("notSet")}
+          />
+          <Preference label={t("skills")} values={preferences.skills} emptyLabel={t("notSet")} />
+          <Preference
+            label={t("employmentTypes")}
+            values={preferences.employment_types.map((value) => localizedEmploymentType(value, preferencesT))}
+            emptyLabel={t("notSet")}
+          />
+          <Row label={t("remote")} value={localizedRemotePreference(preferences.remote_preference, preferencesT)} />
+          <Row label={t("seniority")} value={localizedSeniority(preferences.seniority, preferencesT)} />
+          <Row
+            label={t("minimumSalary")}
+            value={
+              preferences.salary_min === null
+                ? t("notSet")
+                : `${preferences.salary_currency} ${preferences.salary_min}`
+            }
+          />
+          <Row label={t("excluded")} value={preferences.excluded_keywords.join(", ") || t("none")} />
         </div>
       </Panel>
     </div>
@@ -80,12 +111,12 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Preference({ label, values }: { label: string; values: string[] }) {
+function Preference({ label, values, emptyLabel }: { label: string; values: string[]; emptyLabel: string }) {
   return (
     <div>
       <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {(values.length ? values : ["Not set"]).map((value) => (
+        {(values.length ? values : [emptyLabel]).map((value) => (
           <span key={value} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
             {value}
           </span>
@@ -94,3 +125,146 @@ function Preference({ label, values }: { label: string; values: string[] }) {
     </div>
   );
 }
+
+type PreferencesTranslator = ReturnType<typeof useTranslations<"Preferences">>;
+
+function localizedEmploymentType(value: string, t: PreferencesTranslator) {
+  const keys: Record<string, string> = {
+    any: "any",
+    permanent: "permanent",
+    fixed_term: "fixedTerm",
+    full_time: "fullTime",
+    part_time: "partTime",
+    internship: "internship",
+    apprenticeship: "apprenticeship",
+    temporary: "temporary",
+    contract: "contract",
+    freelance: "freelance",
+    volunteer: "volunteer"
+  };
+  const key = keys[value];
+  return key ? t(`employmentTypeOptions.${key}`) : value;
+}
+
+function localizedRemotePreference(value: string, t: PreferencesTranslator) {
+  const keys: Record<string, string> = {
+    remote: "remoteOnly",
+    hybrid_or_remote: "hybridOrRemote",
+    hybrid: "hybridOnly",
+    onsite: "onsiteOnly",
+    any: "noPreference"
+  };
+  const key = keys[value];
+  return key ? t(`remoteOptions.${key}`) : value;
+}
+
+function localizedSeniority(value: string, t: PreferencesTranslator) {
+  const keys: Record<string, string> = {
+    student: "student",
+    internship: "student",
+    entry: "entry",
+    junior: "junior",
+    mid_senior: "mid",
+    senior: "senior",
+    lead: "lead",
+    manager: "manager",
+    director: "director",
+    executive: "executive",
+    any: "any"
+  };
+  const key = keys[value];
+  return key ? t(`seniorityOptions.${key}`) : value;
+}
+
+function localizedWorkAuthorization(
+  value: string | null | undefined,
+  t: PreferencesTranslator,
+  fallback: string
+) {
+  if (!value) {
+    return fallback;
+  }
+  const keys: Record<string, string> = {
+    citizen_or_permanent_resident: "citizen",
+    unrestricted: "unrestricted",
+    existing_work_visa: "existingVisa",
+    student_or_graduate_visa: "studentVisa",
+    requires_sponsorship: "sponsorship",
+    other: "other"
+  };
+  const key = keys[value];
+  return key ? t(`workAuthorizationOptions.${key}`) : value;
+}
+
+function localizedIndustry(value: string, t: PreferencesTranslator) {
+  const keys: Record<string, string> = {
+    "Cybersecurity": "cybersecurity",
+    "Information technology": "informationTechnology",
+    "Software / SaaS": "software",
+    "Artificial intelligence": "artificialIntelligence",
+    "Data / analytics": "data",
+    "Fintech": "fintech",
+    "Banking": "banking",
+    "Insurance": "insurance",
+    "Healthcare": "healthcare",
+    "Biotechnology": "biotechnology",
+    "Telecommunications": "telecommunications",
+    "Cloud infrastructure": "cloud",
+    "Developer tools": "developerTools",
+    "E-commerce": "ecommerce",
+    "Gaming": "gaming",
+    "Education technology": "educationTechnology",
+    "Climate technology": "climateTechnology",
+    "Energy": "energy",
+    "Manufacturing": "manufacturing",
+    "Consulting": "consulting",
+    "Government / public sector": "publicSector",
+    "Defense": "defense",
+    "Media": "media",
+    "Retail": "retail",
+    "Logistics": "logistics"
+  };
+  const key = keys[value];
+  return key ? t(`industryOptions.${key}`) : value;
+}
+
+function localizedLanguages(values: string[], locale: string) {
+  const displayNames = new Intl.DisplayNames([locale], { type: "language" });
+  return values.map((value) => {
+    const code = languageCodes[value];
+    return code ? displayNames.of(code) ?? value : value;
+  });
+}
+
+const languageCodes: Record<string, string> = {
+  English: "en",
+  French: "fr",
+  Spanish: "es",
+  German: "de",
+  Arabic: "ar",
+  Hindi: "hi",
+  Urdu: "ur",
+  Bengali: "bn",
+  Punjabi: "pa",
+  Chinese: "zh",
+  Japanese: "ja",
+  Korean: "ko",
+  Portuguese: "pt",
+  Italian: "it",
+  Dutch: "nl",
+  Polish: "pl",
+  Russian: "ru",
+  Turkish: "tr",
+  Vietnamese: "vi",
+  Thai: "th",
+  Indonesian: "id",
+  Malay: "ms",
+  Tagalog: "tl",
+  Swedish: "sv",
+  Danish: "da",
+  Finnish: "fi",
+  Czech: "cs",
+  Greek: "el",
+  Hebrew: "he",
+  Persian: "fa"
+};

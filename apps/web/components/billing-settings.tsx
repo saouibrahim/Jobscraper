@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, FlaskConical, LoaderCircle, Receipt, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { useAppFeedback } from "@/components/app-feedback";
 import {
@@ -13,40 +14,19 @@ import {
   type TenantPlan,
   type TenantRecord
 } from "@/lib/client-api";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { errorDetail, reportSupportEvent } from "@/lib/support";
 
-const plans: Array<{
+type PlanDefinition = {
   id: TenantPlan;
   name: string;
   price: string;
   description: string;
   features: string[];
   highlighted?: boolean;
-}> = [
-  {
-    id: "starter",
-    name: "Free",
-    price: "$0",
-    description: "For one job seeker starting a focused search.",
-    features: ["Manual location-based searches", "CV analysis", "Listing inbox", "Application pipeline"]
-  },
-  {
-    id: "growth",
-    name: "Pro",
-    price: "$49",
-    description: "For active searches across several markets.",
-    highlighted: true,
-    features: ["Automatic monitoring", "Broader market coverage", "No advertising", "Priority support"]
-  }
-];
-
-const statusLabels: Record<string, string> = {
-  active: "Active",
-  trialing: "Trial",
-  suspended: "Suspended"
 };
 
 export function BillingSettingsPanel() {
+  const t = useTranslations("Billing");
   const { notify } = useAppFeedback();
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>();
@@ -55,18 +35,48 @@ export function BillingSettingsPanel() {
   const [isPortalLoading, setIsPortalLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const currentPlan = useMemo(() => {
-    if (tenant?.plan === "scale") {
-      return {
-        id: "scale" as TenantPlan,
-        name: "Enterprise",
-        price: "Custom",
-        description: "Custom plan",
-        features: []
-      };
+  const plans: PlanDefinition[] = [
+    {
+      id: "starter",
+      name: t("free"),
+      price: "$0",
+      description: t("freeBody"),
+      features: [
+        t("features.manualSearch"),
+        t("features.cvAnalysis"),
+        t("features.inbox"),
+        t("features.pipeline")
+      ]
+    },
+    {
+      id: "growth",
+      name: t("pro"),
+      price: "$49",
+      description: t("proBody"),
+      highlighted: true,
+      features: [
+        t("features.monitoring"),
+        t("features.coverage"),
+        t("features.noAds"),
+        t("features.prioritySupport")
+      ]
     }
-    return plans.find((plan) => plan.id === tenant?.plan) ?? plans[0];
-  }, [tenant?.plan]);
+  ];
+  const currentPlan =
+    tenant?.plan === "scale"
+      ? {
+          id: "scale" as TenantPlan,
+          name: t("enterprise"),
+          price: t("custom"),
+          description: t("customPlan"),
+          features: []
+        }
+      : plans.find((plan) => plan.id === tenant?.plan) ?? plans[0];
+  const statusLabels: Record<string, string> = {
+    active: t("status.active"),
+    trialing: t("status.trial"),
+    suspended: t("status.suspended")
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +99,7 @@ export function BillingSettingsPanel() {
             message: errorDetail(error),
             severity: "medium"
           });
-          setNotice({ type: "error", message: customerSafeErrorMessage });
+          setNotice({ type: "error", message: t("genericError") });
         }
       }
     }
@@ -97,7 +107,7 @@ export function BillingSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   async function startCheckout(plan: TenantPlan) {
     if (busyPlan) {
@@ -123,7 +133,7 @@ export function BillingSettingsPanel() {
         userEmail,
         context: { plan, tenantId: tenant?.id }
       });
-      setNotice({ type: "error", message: customerSafeErrorMessage });
+      setNotice({ type: "error", message: t("genericError") });
       setBusyPlan(null);
     }
   }
@@ -148,7 +158,7 @@ export function BillingSettingsPanel() {
         userEmail,
         context: { tenantId: tenant?.id }
       });
-      setNotice({ type: "error", message: customerSafeErrorMessage });
+      setNotice({ type: "error", message: t("genericError") });
       setIsPortalLoading(false);
     }
   }
@@ -163,8 +173,8 @@ export function BillingSettingsPanel() {
       setTenant(updated);
       notify({
         kind: "success",
-        title: "Testing plan changed",
-        message: `Your workspace is now using ${plan === "growth" ? "Pro" : "Free"} features. No Stripe payment was created.`
+        title: t("testingChanged"),
+        message: t("testingChangedBody", { plan: plan === "growth" ? t("pro") : t("free") })
       });
     } catch (error) {
       void reportSupportEvent({
@@ -177,8 +187,8 @@ export function BillingSettingsPanel() {
       });
       notify({
         kind: "error",
-        title: "Plan could not be changed",
-        message: customerSafeErrorMessage
+        title: t("testingFailed"),
+        message: t("genericError")
       });
     } finally {
       setTestingPlanBusy(null);
@@ -189,32 +199,32 @@ export function BillingSettingsPanel() {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Billing</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Subscription and plan limits</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Upgrade through Stripe Checkout, manage invoices in the Stripe portal, and choose the search cadence that fits your job hunt.
+            {t("body")}
           </p>
         </div>
 
         <div className="rounded-lg border border-border bg-background p-4 lg:min-w-72">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Receipt className="h-4 w-4 text-primary" aria-hidden="true" />
-            Current subscription
+            {t("currentSubscription")}
           </div>
           <div className="mt-3 flex items-end justify-between gap-3">
             <div>
               <p className="text-2xl font-semibold">{currentPlan.name}</p>
               <p className="text-xs text-muted-foreground">
-                {tenant ? statusLabels[tenant.status] ?? tenant.status : "Loading"}
+                {tenant ? statusLabels[tenant.status] ?? tenant.status : t("loading")}
               </p>
             </div>
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              {currentPlan.price}/mo
+              {t("perMonth", { price: currentPlan.price })}
             </span>
           </div>
           {tenant?.current_period_end ? (
             <p className="mt-3 text-xs text-muted-foreground">
-              Current period ends {new Date(tenant.current_period_end).toLocaleDateString()}
+              {t("periodEnds", { date: new Date(tenant.current_period_end).toLocaleDateString() })}
             </p>
           ) : null}
           <button
@@ -224,7 +234,7 @@ export function BillingSettingsPanel() {
             className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CreditCard className="h-4 w-4" aria-hidden="true" />
-            {isPortalLoading ? "Opening..." : "Manage billing"}
+            {isPortalLoading ? t("opening") : t("manageBilling")}
           </button>
         </div>
       </div>
@@ -254,9 +264,9 @@ export function BillingSettingsPanel() {
                 <FlaskConical className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-semibold">Owner testing controls</p>
+                <p className="text-sm font-semibold">{t("ownerControls")}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Switch your own workspace between Free and Pro while testing. This does not create, cancel, or modify a Stripe subscription.
+                  {t("ownerControlsBody")}
                 </p>
               </div>
             </div>
@@ -274,7 +284,7 @@ export function BillingSettingsPanel() {
                     }`}
                   >
                     {testingPlanBusy === plan ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                    {plan === "growth" ? "Pro" : "Free"}
+                    {plan === "growth" ? t("pro") : t("free")}
                   </button>
                 );
               })}
@@ -301,14 +311,14 @@ export function BillingSettingsPanel() {
                 {isCurrent ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Current
+                    {t("current")}
                   </span>
                 ) : null}
               </div>
 
               <div className="mt-4 flex items-end gap-1">
                 <span className="text-3xl font-semibold">{plan.price}</span>
-                <span className="pb-1 text-sm text-muted-foreground">/month</span>
+                <span className="pb-1 text-sm text-muted-foreground">{t("perMonth")}</span>
               </div>
 
               <button
@@ -321,7 +331,7 @@ export function BillingSettingsPanel() {
                     : "border border-border bg-card text-foreground"
                 }`}
               >
-                {busyPlan === plan.id ? "Opening..." : isCurrent ? "Current plan" : "Choose plan"}
+                {busyPlan === plan.id ? t("opening") : isCurrent ? t("currentPlan") : t("choosePlan")}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </button>
 
@@ -339,7 +349,7 @@ export function BillingSettingsPanel() {
       </div>
 
       <p className="mt-4 text-xs leading-5 text-muted-foreground">
-        Stripe handles card details, invoices, cancellations, and receipts. Enterprise solutions for schools, academies, and placement teams are handled through Contact.
+        {t("stripeFootnote")}
       </p>
     </section>
   );

@@ -2,11 +2,11 @@
   "Language": {
     "label": "Langue de l'interface",
     "en": "Anglais",
-    "fr": "Français",
-    "es": "Espagnol",
-    "de": "Allemand",
-    "ar": "Arabe",
-    "hi": "Hindi"
+    "fr": "Français"
+  },
+  "Metadata": {
+    "title": "JobScraper | Automatisation puissante de la recherche d'emploi",
+    "description": "Trouvez des offres pertinentes, vérifiez les sources, classez les opportunités et gérez vos candidatures plus rapidement."
   },
   "SiteHeader": {
     "tagline": "Automatisation puissante de la recherche d'emploi",
@@ -15,6 +15,8 @@
     "contact": "Contact",
     "login": "Connexion",
     "startFree": "Commencer gratuitement",
+    "home": "Accueil JobScraper",
+    "mobileNavigation": "Navigation mobile",
     "openNavigation": "Ouvrir la navigation",
     "closeNavigation": "Fermer la navigation"
   },
@@ -27,6 +29,10 @@
     "pipeline": "Candidatures",
     "profile": "Profil",
     "settings": "Paramètres",
+    "home": "Accueil JobScraper",
+    "workspace": "Espace de recherche d'emploi",
+    "applicationMenu": "Menu de l'application",
+    "mobileMenu": "Menu mobile de l'application",
     "openMenu": "Ouvrir le menu de l'application",
     "closeMenu": "Fermer le menu de l'application"
   },
@@ -40,8 +46,10 @@
     "Applications": "Candidatures",
     "CRM pipeline": "Suivi des candidatures",
     "Job Preferences": "Préférences d'emploi",
+    "Personalization": "Personnalisation",
     "Candidate search profile": "Profil de recherche",
     "CV Studio": "Studio CV",
+    "AI resume analysis": "Analyse intelligente du CV",
     "Resume analysis": "Analyse du CV",
     "Profile": "Profil",
     "Candidate identity": "Identité du candidat",
@@ -84,7 +92,27 @@
     "crawler": {
       "cvScore": "Score CV",
       "location": "Paris + Télétravail",
-      "strongFits": "fortes correspondances"
+      "strongFits": "fortes correspondances",
+      "productEngineer": "Ingénieur produit",
+      "backendDeveloper": "Développeur backend",
+      "dataAnalyst": "Analyste de données",
+      "companyCareers": "Page carrières"
+    },
+    "hiddenDemo": {
+      "commandCenter": "Centre de contrôle JobScraper",
+      "search": "Paris · Ingénieur produit · Télétravail possible",
+      "newRoles": "182 nouvelles offres",
+      "highMatches": "17 fortes correspondances",
+      "seniorProductEngineer": "Ingénieur produit senior",
+      "fullStackEngineer": "Développeur full stack",
+      "backendPlatformEngineer": "Ingénieur plateforme backend",
+      "companyPage": "Page de l'entreprise",
+      "cvAnalysis": "Analyse du CV",
+      "profileAdvice": "Profil solide : ajoutez des résultats mesurables à vos projets principaux.",
+      "followUpQueue": "Suivis à effectuer",
+      "interviews": "3 entretiens à préparer",
+      "checkIns": "5 candidatures à relancer",
+      "savedRoles": "12 offres enregistrées prêtes à recevoir une candidature"
     }
   },
   "LandingDemo": {
@@ -105,6 +133,9 @@
     "closestMatch": "Aucune correspondance exacte n'était disponible pour {country}. Voici les offres en direct les plus proches.",
     "demoRelevance": "{score} % de pertinence démo",
     "openJob": "Ouvrir l'offre",
+    "recentlyPublished": "Publication récente",
+    "updatedOn": "Mise à jour le {date}",
+    "salaryOnListing": "Salaire indiqué sur l'offre originale",
     "empty": "Aucune offre en direct n'a été renvoyée. Essayez un autre filtre.",
     "jobTypes": {
       "productEngineer": "Ingénieur produit",
@@ -115,8 +146,7 @@
     "countries": {
       "france": "France",
       "unitedStates": "États-Unis",
-      "unitedKingdom": "Royaume-Uni",
-      "germany": "Allemagne"
+      "unitedKingdom": "Royaume-Uni"
     }
   },
   "Footer": {
@@ -154,6 +184,8 @@
     "restricted": "Restreinte",
     "unavailable": "Indisponible",
     "close": "Fermer",
+    "closeApplicationQuestion": "Fermer la question de candidature",
+    "closeDetails": "Fermer les détails de l'offre",
     "cancel": "Annuler",
     "savedLimitTitle": "Limite de sources atteinte",
     "selectionFullTitle": "La sélection est complète",
@@ -203,6 +235,7 @@
     "noLocationsFound": "Aucun pays ou ville pris en charge ne correspond à cette recherche.",
     "remotePreference": "Préférence de télétravail",
     "seniority": "Niveau d'expérience",
+    "employmentTypes": "Types de contrat et d'activité",
     "minimumSalary": "Salaire minimum",
     "salaryCurrency": "Devise du salaire",
     "industries": "Secteurs",
@@ -210,14 +243,124 @@
     "excludedKeywords": "Mots-clés exclus",
     "visaSponsorship": "Visa sponsorisé requis",
     "optional": "Facultatif",
+    "loading": "Chargement de vos préférences...",
+    "stepNavigation": "Étapes de configuration des préférences",
+    "stepLabel": "Étape {current} sur {total}",
+    "back": "Retour",
+    "continue": "Continuer",
+    "optionalProfileTitle": "Informations de profil facultatives",
+    "steps": {
+      "target": {
+        "title": "Choisissez ce que vous recherchez",
+        "shortTitle": "Recherche",
+        "description": "Commencez par les postes, les lieux et les types d'activité que JobScraper doit rechercher."
+      },
+      "matching": {
+        "title": "Améliorez la pertinence",
+        "shortTitle": "Pertinence",
+        "description": "Ajoutez les compétences et les préférences de travail qui doivent influencer le classement."
+      },
+      "details": {
+        "title": "Finalisez vos préférences",
+        "shortTitle": "Détails",
+        "description": "Ajoutez le salaire, les exclusions et les informations facultatives, puis enregistrez votre recherche."
+      }
+    },
     "saving": "Enregistrement...",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "notSpecified": "Non renseigné",
+    "profileUnavailable": "Profil indisponible",
+    "incorrectInformation": "Informations incorrectes",
+    "savedTitle": "Préférences enregistrées",
+    "savedFirst": "Votre profil est prêt. JobScraper peut maintenant rechercher automatiquement les offres correspondantes.",
+    "savedUpdated": "Votre profil de recherche d'emploi a été mis à jour.",
+    "remoteOptions": {
+      "remoteOnly": "Télétravail uniquement",
+      "hybridOrRemote": "Hybride ou télétravail",
+      "hybridOnly": "Hybride uniquement",
+      "onsiteOnly": "Sur site uniquement",
+      "noPreference": "Aucune préférence"
+    },
+    "seniorityOptions": {
+      "student": "Étudiant / débutant",
+      "entry": "Premier emploi",
+      "junior": "Junior",
+      "mid": "Intermédiaire",
+      "senior": "Senior",
+      "lead": "Lead / principal",
+      "manager": "Responsable",
+      "director": "Directeur",
+      "executive": "Direction générale",
+      "any": "Tous les niveaux"
+    },
+    "employmentTypeOptions": {
+      "any": "Tout type d'activité",
+      "permanent": "CDI",
+      "fixedTerm": "CDD",
+      "fullTime": "Temps plein",
+      "partTime": "Temps partiel",
+      "internship": "Stage",
+      "apprenticeship": "Alternance / apprentissage",
+      "temporary": "Intérim",
+      "contract": "Contrat / mission",
+      "freelance": "Freelance",
+      "volunteer": "Bénévolat"
+    },
+    "workAuthorizationOptions": {
+      "citizen": "Citoyen ou résident permanent",
+      "unrestricted": "Autorisé à travailler sans parrainage",
+      "existingVisa": "Visa de travail existant",
+      "studentVisa": "Visa étudiant ou jeune diplômé",
+      "sponsorship": "Parrainage employeur nécessaire",
+      "other": "Autre situation"
+    },
+    "industryOptions": {
+      "cybersecurity": "Cybersécurité",
+      "informationTechnology": "Technologies de l'information",
+      "software": "Logiciels / SaaS",
+      "artificialIntelligence": "Intelligence artificielle",
+      "data": "Données / analytique",
+      "fintech": "Fintech",
+      "banking": "Banque",
+      "insurance": "Assurance",
+      "healthcare": "Santé",
+      "biotechnology": "Biotechnologie",
+      "telecommunications": "Télécommunications",
+      "cloud": "Infrastructure cloud",
+      "developerTools": "Outils pour développeurs",
+      "ecommerce": "Commerce électronique",
+      "gaming": "Jeux vidéo",
+      "educationTechnology": "Technologies éducatives",
+      "climateTechnology": "Technologies climatiques",
+      "energy": "Énergie",
+      "manufacturing": "Industrie",
+      "consulting": "Conseil",
+      "publicSector": "Administration / secteur public",
+      "defense": "Défense",
+      "media": "Médias",
+      "retail": "Commerce",
+      "logistics": "Logistique"
+    },
+    "validation": {
+      "targetTitle": "Ajoutez au moins un poste recherché.",
+      "targetLocation": "Ajoutez au moins un lieu de recherche.",
+      "skill": "Ajoutez au moins une compétence pour permettre la mise en correspondance.",
+      "fullUrl": "{field} doit être une URL complète commençant par http:// ou https://.",
+      "checkFields": "Vérifiez les champs indiqués puis réessayez.",
+      "githubExample": "L'URL GitHub doit être complète, par exemple https://github.com/votrenom.",
+      "checkInformation": "Vérifiez vos informations puis réessayez."
+    }
   },
   "Loading": {
     "account": "Chargement de votre compte…",
     "redirecting": "Redirection vers la connexion…",
     "workspace": "Préparation de votre espace…",
-    "secureData": "Chargement sécurisé de vos données de recherche d'emploi."
+    "secureData": "Chargement sécurisé de vos données de recherche d'emploi.",
+    "workspaceUnavailable": "Les données de votre espace sont temporairement indisponibles.",
+    "workspaceData": "Chargement des données de l'espace",
+    "loading": "Chargement"
+    ,
+    "securingWorkspace": "Sécurisation de votre espace..."
   },
   "Dashboard": {
     "automaticSearchTitle": "Lancez votre première recherche",
@@ -255,8 +398,22 @@
     "saved": "Enregistrées",
     "interview": "Entretien",
     "offer": "Offre"
+    ,
+    "progress": "Progression",
+    "snapshot": "Aperçu de la recherche",
+    "applications": "Candidatures",
+    "listingCount": "{count, plural, =1 {1 offre} other {# offres}}",
+    "applicationCount": "{count, plural, =1 {1 candidature} other {# candidatures}}",
+    "days": {
+      "Mon": "Lun.",
+      "Tue": "Mar.",
+      "Wed": "Mer.",
+      "Thu": "Jeu.",
+      "Fri": "Ven."
+    }
   },
   "Listings": {
+    "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez.",
     "showingAutomatic": "{shown} offre(s) correspondante(s) affichée(s) sur {total}.",
     "scrapeFinishedWithIssues": "La recherche est terminée, avec certains sites indisponibles. {discovered} offre(s) trouvée(s).",
     "searchingJobSites": "Recherche sur les sites d'emploi correspondants",
@@ -296,7 +453,9 @@
     "cvCompatibility": "Compatibilité CV",
     "quickSummary": "Résumé rapide",
     "summaryFootnote": "Ouvrez l'annonce originale pour voir toutes les responsabilités et exigences.",
+    "summaryUnavailable": "Aucun résumé détaillé n'est disponible. Ouvrez l'annonce originale pour consulter le poste.",
     "source": "Source",
+    "jobType": "Type d'activité",
     "salary": "Salaire",
     "posted": "Publication",
     "workMode": "Mode de travail",
@@ -312,7 +471,7 @@
     "noFilterMatches": "Aucune offre ne correspond à ce filtre.",
     "role": "Poste",
     "cvFit": "Compatibilité CV",
-    "stage": "Étape",
+    "stage": "Statut",
     "actions": "Actions",
     "sortLowToHigh": "Trier la compatibilité CV par ordre croissant",
     "sortHighToLow": "Trier la compatibilité CV par ordre décroissant",
@@ -326,7 +485,20 @@
     "checkingSource": "Vérification de {source}.",
     "preparingSources": "Préparation des sources choisies.",
     "progressiveResults": "Les offres apparaissent dès qu'une source renvoie des résultats.",
-    "foundSoFar": "trouvées jusqu'ici"
+    "foundSoFar": "trouvées jusqu'ici",
+    "employmentTypes": {
+      "apprenticeship": "Alternance / apprentissage",
+      "internship": "Stage",
+      "freelance": "Freelance",
+      "fixedTerm": "CDD",
+      "temporary": "Intérim",
+      "permanent": "CDI",
+      "partTime": "Temps partiel",
+      "fullTime": "Temps plein",
+      "contract": "Contrat / mission",
+      "volunteer": "Bénévolat",
+      "unspecified": "Type non précisé"
+    }
   },
   "Applications": {
     "eyebrow": "Candidatures",
@@ -458,5 +630,10 @@
     "scorecard": "Détail du score",
     "priorityFixes": "Améliorations prioritaires",
     "noneYet": "Aucun élément"
+    ,
+    "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez.",
+    "unsafeFile": "Ce document contient des macros ou du contenu exécutable. Exportez une copie PDF ou DOCX propre puis importez-la à nouveau.",
+    "encryptedFile": "Ce document est chiffré ou protégé par mot de passe. Importez une copie PDF ou DOCX déverrouillée.",
+    "unreadableFile": "Le document ne contient pas assez de texte lisible. Exportez-le à nouveau en PDF avec texte sélectionnable ou en DOCX puis réessayez."
   }
 }

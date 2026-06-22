@@ -43,17 +43,6 @@ function ClerkAppAuthGate({ children }: { children: React.ReactNode }) {
     window.location.replace(loginUrl.toString());
   }, [isLoaded, userId]);
 
-  useEffect(() => {
-    if (!isLoaded || !userId) {
-      return;
-    }
-    const remembered = window.localStorage.getItem("jobscraper.rememberMe") !== "false";
-    const sameBrowserSession = window.sessionStorage.getItem("jobscraper.browserSession") === "active";
-    if (!remembered && !sameBrowserSession) {
-      void logout();
-    }
-  }, [isLoaded, logout, userId]);
-
   if (!isLoaded) {
     return <WorkspaceLoading fullScreen message={t("account")} />;
   }
@@ -134,9 +123,7 @@ function useInactivityLogout(enabled: boolean, logout: () => void | Promise<void
 }
 
 function activityStorage() {
-  return window.localStorage.getItem("jobscraper.rememberMe") === "false"
-    ? window.sessionStorage
-    : window.localStorage;
+  return window.localStorage;
 }
 
 function clearLocalAuthState() {

@@ -2,8 +2,10 @@
 
 import { LoaderCircle } from "lucide-react";
 import { m } from "motion/react";
+import { useTranslations } from "next-intl";
 
 export function LoadingOverlay({ message }: { message: string }) {
+  const t = useTranslations("Loading");
   return (
     <m.div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-background/86 px-4 backdrop-blur-md"
@@ -18,7 +20,7 @@ export function LoadingOverlay({ message }: { message: string }) {
         <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
         <div>
           <p className="text-sm font-semibold">{message}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Securing your workspace...</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("securingWorkspace")}</p>
         </div>
       </m.div>
     </m.div>

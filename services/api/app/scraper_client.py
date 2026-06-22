@@ -15,6 +15,7 @@ PUBLIC_FEED_ADAPTERS = {
     "france_travail",
     "usajobs",
     "adzuna",
+    "reed",
     "jooble",
     "arbeitnow",
     "remotive",

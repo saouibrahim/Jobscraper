@@ -68,6 +68,11 @@ POST /v1/job-search/start
 
 The API reads the authenticated user's saved Preferences, matches all configured catalog entries by country/city/region tags, creates or reuses internal tenant execution records, creates a `job_search_run`, and runs them in the background. A failure in one job site is stored on the run and does not stop the others.
 
+Preferences also carry canonical `employment_types` values. The API copies
+those values into hidden execution tags, and the scraper maps French and
+English terms such as `stage`, `alternance`, `internship`, `apprenticeship`,
+`CDI`, and `CDD` back to those canonical values before accepting a listing.
+
 ```json
 {
   "cv_profile_id": "resume_123",

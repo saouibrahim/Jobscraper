@@ -8,6 +8,8 @@ from jobscraper_scraper.compatibility import score_compatibility
 from jobscraper_scraper.deduplication import job_fingerprint, normalize_url
 from jobscraper_scraper.models import NormalizedJobListing, SourceType
 from jobscraper_scraper.models import FetchMode, ScrapeRequest, SourceConfig
+from jobscraper_scraper.normalization import normalize_employment_type, normalize_job
+from jobscraper_scraper.provider_coordination import ProviderCoordinator
 from jobscraper_scraper.scrapling_runner import ScraplingJobRunner
 from jobscraper_scraper.source_registry import adapter_for, registered_adapter_ids
 
@@ -28,6 +30,11 @@ class ScrapingUtilityTests(unittest.TestCase):
         ids = registered_adapter_ids()
         self.assertIn("greenhouse", ids)
         self.assertIn("lever", ids)
+        self.assertIn("france_travail", ids)
+        self.assertIn("usajobs", ids)
+        self.assertIn("adzuna", ids)
+        self.assertIn("reed", ids)
+        self.assertIn("jooble", ids)
         self.assertIsInstance(adapter_for("greenhouse"), JobSourceAdapter)
 
     def test_fake_demo_adapter_streams_test_listing(self) -> None:
@@ -66,6 +73,68 @@ class ScrapingUtilityTests(unittest.TestCase):
         self.assertGreaterEqual(result["score"], 70)
         self.assertIn("Python", result["matched_skills"])
         self.assertIn("Spark", result["missing_skills"])
+
+    def test_french_and_english_job_types_are_normalized(self) -> None:
+        cases = {
+            "Alternance cybersécurité": "apprenticeship",
+            "Apprenti développeur": "apprenticeship",
+            "Stage analyste SOC": "internship",
+            "Security internship": "internship",
+            "Développeur CDI": "permanent",
+            "Data analyst CDD": "fixed_term",
+            "Part-time support engineer": "part_time",
+        }
+
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(
+                    normalize_employment_type(None, title, None),
+                    expected,
+                )
+        self.assertEqual(
+            normalize_employment_type(None, "Stage Manager", None),
+            "unspecified",
+        )
+
+    def test_api_searches_keep_target_roles_separate_and_localize_work_type(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.ADZUNA,
+            url="https://api.adzuna.com/",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "keyword:Penetration Tester",
+                    "country:France",
+                    "employment-type:apprenticeship",
+                ]
+            },
+        )
+
+        self.assertEqual(
+            ScraplingJobRunner()._api_search_queries(source),
+            [
+                "Security Analyst alternance",
+                "Penetration Tester alternance",
+            ],
+        )
+
+    def test_normalized_listing_exposes_employment_type(self) -> None:
+        job = normalize_job(
+            ScraplingJobRunner()._raw_api_job(
+                SourceConfig(
+                    source_type=SourceType.FRANCE_TRAVAIL,
+                    url="https://api.francetravail.io/",
+                ),
+                title="Alternance - Analyste cybersécurité",
+                company="Secure France",
+                location="Paris, France",
+                description="Contrat d'apprentissage.",
+                apply_url="https://example.com/jobs/alternance",
+                raw={},
+            )
+        )
+
+        self.assertEqual(job.employment_type, "apprenticeship")
 
     def test_greenhouse_public_api_results_are_normalized(self) -> None:
         class JsonPage:
@@ -218,6 +287,222 @@ class ScrapingUtilityTests(unittest.TestCase):
 
         self.assertEqual([job.title for job in jobs], ["Security Analyst"])
         self.assertEqual(jobs[0].apply_url, "https://in.jooble.org/jdp/123")
+
+    def test_reed_api_results_are_normalized_and_filtered(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.REED,
+            url="https://www.reed.co.uk/api/1.0/search",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:London",
+                    "country:United Kingdom",
+                    "employment-type:internship",
+                ]
+            },
+        )
+        payload = {
+            "results": [
+                {
+                    "jobTitle": "Security Analyst Internship",
+                    "employerName": "Secure UK",
+                    "locationName": "London",
+                    "jobDescription": "Investigate security alerts.",
+                    "jobUrl": "https://www.reed.co.uk/jobs/security-analyst-internship/123",
+                    "contractType": "Temporary",
+                    "jobType": "Full Time",
+                },
+                {
+                    "jobTitle": "Senior Security Analyst",
+                    "employerName": "Secure UK",
+                    "locationName": "London",
+                    "jobDescription": "Lead incident response.",
+                    "jobUrl": "https://www.reed.co.uk/jobs/senior-security-analyst/456",
+                    "contractType": "Permanent",
+                    "jobType": "Full Time",
+                },
+            ]
+        }
+
+        with patch.dict("os.environ", {"REED_API_KEY": "test-key"}), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            return_value=payload,
+        ):
+            jobs = ScraplingJobRunner().scrape_preview(
+                ScrapeRequest(source=source, limit=10)
+            )
+
+        self.assertEqual([job.title for job in jobs], ["Security Analyst Internship"])
+        self.assertEqual(
+            jobs[0].apply_url,
+            "https://www.reed.co.uk/jobs/security-analyst-internship/123",
+        )
+
+    def test_adzuna_contract_fields_drive_job_type_filtering(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.ADZUNA,
+            url="https://api.adzuna.com/",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                    "employment-type:internship",
+                ]
+            },
+        )
+        payload = {
+            "results": [
+                {
+                    "title": "Security Analyst",
+                    "company": {"display_name": "Secure France"},
+                    "location": {"display_name": "Paris, France"},
+                    "description": "Participate in incident response.",
+                    "redirect_url": "https://www.adzuna.fr/details/123",
+                    "contract_type": "stage",
+                    "contract_time": "full_time",
+                },
+                {
+                    "title": "Security Analyst",
+                    "company": {"display_name": "Secure France"},
+                    "location": {"display_name": "Paris, France"},
+                    "description": "Lead incident response.",
+                    "redirect_url": "https://www.adzuna.fr/details/456",
+                    "contract_type": "permanent",
+                    "contract_time": "full_time",
+                },
+            ]
+        }
+
+        with patch.dict(
+            "os.environ",
+            {"ADZUNA_APP_ID": "test-id", "ADZUNA_APP_KEY": "test-key"},
+        ), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            return_value=payload,
+        ):
+            jobs = ScraplingJobRunner().scrape_preview(
+                ScrapeRequest(source=source, limit=10)
+            )
+
+        self.assertEqual([job.apply_url for job in jobs], ["https://www.adzuna.fr/details/123"])
+        self.assertEqual(normalize_job(jobs[0]).employment_type, "internship")
+
+    def test_france_travail_uses_supported_city_code_and_contract_fields(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.FRANCE_TRAVAIL,
+            url="https://api.francetravail.io/",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                    "employment-type:apprenticeship",
+                ]
+            },
+        )
+        payloads = [
+            {"access_token": "token"},
+            {
+                "resultats": [
+                    {
+                        "id": "123",
+                        "intitule": "Security Analyst",
+                        "entreprise": {"nom": "Secure France"},
+                        "lieuTravail": {"libelle": "Paris 01, France"},
+                        "description": "Participer à la réponse aux incidents.",
+                        "typeContrat": "Alternance",
+                        "natureContrat": "Contrat d'apprentissage",
+                    }
+                ]
+            },
+        ]
+
+        with patch.dict(
+            "os.environ",
+            {
+                "FRANCE_TRAVAIL_CLIENT_ID": "client",
+                "FRANCE_TRAVAIL_CLIENT_SECRET": "secret",
+            },
+        ), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            side_effect=payloads,
+        ) as request_json:
+            jobs = ScraplingJobRunner(
+                coordinator=ProviderCoordinator(redis_url="")
+            ).scrape_preview(
+                ScrapeRequest(source=source, limit=10)
+            )
+
+        search_url = request_json.call_args_list[1].args[0]
+        self.assertIn("commune=75056", search_url)
+        self.assertEqual(normalize_job(jobs[0]).employment_type, "apprenticeship")
+
+    def test_france_travail_reuses_token_and_identical_search_response(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.FRANCE_TRAVAIL,
+            url="https://api.francetravail.io/",
+            metadata={
+                "tags": [
+                    "keyword:Security Analyst",
+                    "city:Paris",
+                    "country:France",
+                ]
+            },
+        )
+        coordinator = ProviderCoordinator(redis_url="")
+        runner = ScraplingJobRunner(coordinator=coordinator)
+        payloads = [
+            {"access_token": "shared-token", "expires_in": 1200},
+            {
+                "resultats": [
+                    {
+                        "id": "cached-job",
+                        "intitule": "Security Analyst",
+                        "entreprise": {"nom": "Secure France"},
+                        "lieuTravail": {"libelle": "Paris, France"},
+                        "description": "Investigate security incidents.",
+                    }
+                ]
+            },
+        ]
+
+        with patch.dict(
+            "os.environ",
+            {
+                "FRANCE_TRAVAIL_CLIENT_ID": "cache-client",
+                "FRANCE_TRAVAIL_CLIENT_SECRET": "cache-secret",
+                "FRANCE_TRAVAIL_CACHE_TTL_SECONDS": "120",
+            },
+        ), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            side_effect=payloads,
+        ) as request_json:
+            first = runner.scrape_preview(ScrapeRequest(source=source, limit=10))
+            second = runner.scrape_preview(ScrapeRequest(source=source, limit=10))
+
+        self.assertEqual(len(first), 1)
+        self.assertEqual(len(second), 1)
+        self.assertEqual(request_json.call_count, 2)
+
+    def test_france_travail_production_mode_does_not_bypass_shared_quota(self) -> None:
+        runner = ScraplingJobRunner(coordinator=ProviderCoordinator(redis_url=""))
+
+        with patch.dict(
+            "os.environ",
+            {
+                "ENVIRONMENT": "production",
+                "FRANCE_TRAVAIL_REQUIRE_REDIS": "true",
+            },
+        ), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+        ) as request_json:
+            with self.assertRaisesRegex(RuntimeError, "quota coordination"):
+                runner._france_travail_json(
+                    "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
+                )
+
+        request_json.assert_not_called()
 
     def test_public_no_key_job_apis_are_normalized(self) -> None:
         cases = [

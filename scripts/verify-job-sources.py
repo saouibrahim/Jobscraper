@@ -19,9 +19,15 @@ def main() -> int:
     runner = ScraplingJobRunner()
     failures: list[str] = []
     verified = 0
+    skipped_configuration = 0
 
     for source in default_source_catalog():
-        if not source.is_active or not _configured(source.required_env):
+        if not source.is_active:
+            continue
+        missing_env = _missing_configuration(source.required_env)
+        if missing_env:
+            skipped_configuration += 1
+            print(f"SKIP {source.id}: missing {', '.join(missing_env)}")
             continue
         try:
             source_type = SourceType(source.adapter_id)
@@ -34,7 +40,7 @@ def main() -> int:
                 url=source.url,
                 metadata={
                     "source_name": source.name,
-                    "tags": [],
+                    "tags": _verification_tags(source.adapter_id, source.tags),
                 },
             ),
             limit=3,
@@ -58,6 +64,10 @@ def main() -> int:
         print(f"PASS {source.id}: {len(valid)} job(s), sample={valid[0].apply_url}")
 
     print(f"\nVerified {verified} executable source(s).")
+    if skipped_configuration:
+        print(
+            f"Skipped {skipped_configuration} source(s) that need owner credentials."
+        )
     if failures:
         print("Failures:")
         for failure in failures:
@@ -66,8 +76,24 @@ def main() -> int:
     return 0
 
 
-def _configured(required_env: list[str]) -> bool:
-    return all(os.getenv(name, "").strip() for name in required_env)
+def _missing_configuration(required_env: list[str]) -> list[str]:
+    return [name for name in required_env if not os.getenv(name, "").strip()]
+
+
+def _verification_tags(adapter_id: str, source_tags: list[str]) -> list[str]:
+    """Keep only routing metadata required to call a provider.
+
+    Connector verification checks transport, parsing, and direct job URLs.
+    User-role and location relevance are covered separately by unit tests and
+    must not make a healthy source look unavailable.
+    """
+    if adapter_id != "adzuna":
+        return []
+    return [
+        tag
+        for tag in source_tags
+        if tag.strip().lower().startswith("country:")
+    ][:1]
 
 
 def _load_local_env(path: Path) -> None:

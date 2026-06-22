@@ -5,6 +5,7 @@ from .models import ScrapeRun, ScrapeRunStatus, ScrapeRequest
 from .normalization import normalize_job
 from .policy import validate_source_policy
 from .scrapling_runner import ScraplingJobRunner
+from .observability import capture_exception
 
 
 class InMemoryScrapeRunStore:
@@ -38,6 +39,11 @@ class InMemoryScrapeRunStore:
             run.raw_count = len(raw_jobs)
             run.normalized_count = len(normalized_jobs)
         except Exception as exc:
+            capture_exception(
+                exc,
+                operation="scrape_run",
+                source_type=request.source.source_type.value,
+            )
             run.status = ScrapeRunStatus.FAILED
             run.error = str(exc)
 

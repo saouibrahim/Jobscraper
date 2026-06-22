@@ -32,22 +32,31 @@ The current app flow uses automatic location-based coverage. Users save countrie
 
 The scraper uses Scrapling static fetching first, escalates to dynamic fetching for incomplete JavaScript-rendered pages, and keeps restricted sources disabled unless an official or customer-authorized path is configured. General source discovery prioritizes regional job sources and configured official APIs. Employer-specific Greenhouse, Lever, Ashby, SmartRecruiters, and Teamtailor feeds are only appropriate when a real company board has been identified; the app no longer presents an ATS vendor's own hiring page as a global job search source.
 
-Official API adapters currently include France Travail, USAJOBS, Adzuna, and
-Jooble. Job titles must match the user's target roles and results must match the
+Official API adapters currently include France Travail, USAJOBS, Adzuna, Reed,
+and Jooble. Launch location coverage is limited to France, the United Kingdom,
+and the United States. Job titles must match the user's target roles and results must match the
 requested city, region, country, or an allowed remote location before they are
 saved. Catalog entries requiring credentials are ignored until every required
 owner environment variable is configured.
 
-No-key executable feeds also include Arbeitnow, Remotive, Remote OK, and
-Jobicy. Public ATS feeds are configured for Cloudflare, Datadog, Stripe,
+Broad API adapters search the first three saved target roles separately instead
+of concatenating them into one over-constrained query. When the user selects one
+specific work type, the API query also receives the market term, such as
+`stage`, `alternance`, `internship`, or `apprenticeship`; normalized contract
+fields are checked again before a listing is accepted.
+
+No-key executable feeds also include Remotive, Remote OK, and Jobicy for
+remote roles. Public ATS feeds are configured for Cloudflare, Datadog, Stripe,
 GitLab, Twilio, MongoDB, Elastic, Notion, Linear, OpenAI, Mistral AI, Qonto,
 Alan, and 360Learning. Run `.\.venv\Scripts\python.exe
 scripts\verify-job-sources.py` to confirm that every configured executable
-source still returns real job-detail URLs.
+source still responds, parses correctly, and returns real job-detail URLs.
+This health check intentionally does not apply a synthetic job-title filter;
+role, location, and work-type relevance have separate automated tests.
 
 The website and CRM use `next-intl`. Interface language is independent from job
 search location, and scraped job content remains in the language published by
-the source.
+the source. The launch interface supports English and French.
 
 Selectable discovery examples always use real public URLs. The landing-page examples link to real company career sites, and the web health route rechecks each displayed link with a 24-hour cache.
 
@@ -128,6 +137,12 @@ For the first commercial launch, deploy four Railway services from the same GitH
 - `jobscraper-scraper` using [services/scraper/railway.json](A:/codeProjects/Jobscraper/services/scraper/railway.json)
 
 Use repository root `/` for all four services so the Dockerfiles can access shared workspace files and the local `scrapling` folder. Full setup steps and production variables are in [docs/deployment/railway.md](A:/codeProjects/Jobscraper/docs/deployment/railway.md).
+
+An optional future Kubernetes target for the API, scraper, and AI services is
+documented in
+[docs/deployment/kubernetes.md](A:/codeProjects/Jobscraper/docs/deployment/kubernetes.md).
+Vercel plus Railway remains the recommended launch setup until real traffic,
+queue depth, reliability, or cost data makes a cluster worthwhile.
 
 ## Service Scaffolds
 

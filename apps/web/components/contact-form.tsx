@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { CheckCircle2, CircleAlert, Send } from "lucide-react";
+import { useTranslations } from "next-intl";
 
-import { customerSafeErrorMessage, reportSupportEvent } from "@/lib/support";
+import { reportSupportEvent } from "@/lib/support";
 
 export function ContactForm() {
+  const t = useTranslations("ContactPage");
   const [status, setStatus] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<"success" | "error">("success");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,11 +41,11 @@ export function ContactForm() {
         throw new Error("Support webhook delivery failed.");
       }
       setStatusKind("success");
-      setStatus("Thanks, we received your message. We will reply as soon as possible.");
+      setStatus(t("received"));
       form.reset();
     } catch {
       setStatusKind("error");
-      setStatus(customerSafeErrorMessage);
+      setStatus(t("error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -53,7 +55,7 @@ export function ContactForm() {
     <form onSubmit={submit} className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="grid gap-4">
         <label className="grid gap-2 text-sm font-medium">
-          Name
+          {t("name")}
           <input
             name="name"
             required
@@ -61,7 +63,7 @@ export function ContactForm() {
           />
         </label>
         <label className="grid gap-2 text-sm font-medium">
-          Email
+          {t("email")}
           <input
             name="email"
             type="email"
@@ -70,21 +72,21 @@ export function ContactForm() {
           />
         </label>
         <label className="grid gap-2 text-sm font-medium">
-          Topic
+          {t("topic")}
           <select
             name="topic"
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
             className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
           >
-            <option value="support">Support</option>
-            <option value="billing">Billing</option>
-            <option value="sources">Source or listing issue</option>
-            <option value="enterprise">Enterprise solution</option>
+            <option value="support">{t("support")}</option>
+            <option value="billing">{t("billing")}</option>
+            <option value="sources">{t("listingIssue")}</option>
+            <option value="enterprise">{t("enterprise")}</option>
           </select>
         </label>
         <label className="grid gap-2 text-sm font-medium">
-          Message
+          {t("message")}
           <textarea
             name="message"
             required
@@ -99,7 +101,7 @@ export function ContactForm() {
         className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
-        {isSubmitting ? "Sending..." : "Send message"}
+        {isSubmitting ? t("sending") : t("send")}
       </button>
       {status ? (
         <div

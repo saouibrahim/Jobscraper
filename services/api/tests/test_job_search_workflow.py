@@ -105,6 +105,26 @@ class JobSearchWorkflowTests(unittest.TestCase):
         api_source_ids = {source.id for source in sources if source.type == SourceType.api}
         self.assertTrue({"france_travail", "adzuna_france"}.issubset(api_source_ids))
 
+    def test_configured_reed_api_joins_united_kingdom_coverage(self) -> None:
+        repo = InMemoryRepository()
+        preferences = repo.preferences.model_copy(
+            update={
+                "target_titles": ["Security Analyst"],
+                "target_locations": ["London, United Kingdom"],
+            }
+        )
+
+        with patch.dict(os.environ, {"REED_API_KEY": "test-key"}, clear=False):
+            source_ids = {
+                source.id
+                for source in matching_catalog_sources(
+                    repo.list_catalog_sources(),
+                    preferences,
+                )
+            }
+
+        self.assertIn("reed_uk", source_ids)
+
     def test_city_tagged_company_source_is_not_used_for_another_city(self) -> None:
         repo = InMemoryRepository()
         preferences = repo.preferences.model_copy(
@@ -133,6 +153,7 @@ class JobSearchWorkflowTests(unittest.TestCase):
                 "target_titles": ["Backend Engineer"],
                 "target_locations": ["Paris, France", "Lyon, France"],
                 "remote_preference": "hybrid_or_remote",
+                "employment_types": ["internship", "apprenticeship"],
             }
         )
         catalog = {source.id: source for source in repo.list_catalog_sources()}
@@ -146,6 +167,8 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertNotIn("city:lyon", mistral.tags)
         self.assertIn("keyword:Backend Engineer", mistral.tags)
         self.assertIn("remote-allowed", mistral.tags)
+        self.assertIn("employment-type:internship", mistral.tags)
+        self.assertIn("employment-type:apprenticeship", mistral.tags)
         self.assertNotEqual(str(mistral.url), str(qonto.url))
 
     def test_catalog_source_does_not_inherit_uncovered_country_tags(self) -> None:

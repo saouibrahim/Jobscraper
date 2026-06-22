@@ -3,6 +3,7 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export type FeedbackKind = "success" | "error" | "info";
 
@@ -72,6 +73,7 @@ function FeedbackToast({
   feedback: FeedbackState;
   onDismiss: () => void;
 }) {
+  const t = useTranslations("Common");
   const Icon =
     feedback.kind === "success"
       ? CheckCircle2
@@ -113,7 +115,7 @@ function FeedbackToast({
         type="button"
         onClick={onDismiss}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-        aria-label="Dismiss message"
+        aria-label={t("dismissMessage")}
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

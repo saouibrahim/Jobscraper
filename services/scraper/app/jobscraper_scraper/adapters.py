@@ -76,6 +76,36 @@ class TeamtailorAdapter(JobSourceAdapter):
     source_type = "ats"
 
 
+class FranceTravailAdapter(JobSourceAdapter):
+    id = "france_travail"
+    name = "France Travail official API"
+    source_type = "api"
+
+
+class USAJobsAdapter(JobSourceAdapter):
+    id = "usajobs"
+    name = "USAJOBS official API"
+    source_type = "api"
+
+
+class AdzunaAdapter(JobSourceAdapter):
+    id = "adzuna"
+    name = "Adzuna job search API"
+    source_type = "api"
+
+
+class ReedAdapter(JobSourceAdapter):
+    id = "reed"
+    name = "Reed job search API"
+    source_type = "api"
+
+
+class JoobleAdapter(JobSourceAdapter):
+    id = "jooble"
+    name = "Jooble job search API"
+    source_type = "api"
+
+
 class GenericCareerPageAdapter(JobSourceAdapter):
     id = "generic_career_page"
     name = "Generic company career page"

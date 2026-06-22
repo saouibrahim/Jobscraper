@@ -4,8 +4,10 @@ import { AppFrame } from "@/components/app-frame";
 import { BillingSettingsPanel } from "@/components/billing-settings";
 import { GuidanceSettings } from "@/components/guidance-settings";
 import { PrivacySettings } from "@/components/privacy-settings";
+import { getTranslations } from "next-intl/server";
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const t = await getTranslations("SettingsPage");
   return (
     <AppFrame title="Settings" eyebrow="Account preferences">
       <div className="grid gap-4">
@@ -16,16 +18,16 @@ export default function SettingsPage() {
         <BillingSettingsPanel />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Card
-            title="Email notifications"
-            body="New high-match jobs and saved-job reminders can be sent by email when notification delivery is connected."
+            title={t("emailTitle")}
+            body={t("emailBody")}
           />
           <Card
-            title="Saved job reminders"
-            body="JobScraper can remind you when a saved role has been waiting for more than 24 hours."
+            title={t("remindersTitle")}
+            body={t("remindersBody")}
           />
           <Card
-            title="Support"
-            body="Use Contact for billing questions, account help, source issues, or enterprise requests."
+            title={t("supportTitle")}
+            body={t("supportBody")}
           />
         </div>
       </div>

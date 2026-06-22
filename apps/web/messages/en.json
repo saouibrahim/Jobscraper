@@ -2,11 +2,11 @@
   "Language": {
     "label": "Interface language",
     "en": "English",
-    "fr": "French",
-    "es": "Spanish",
-    "de": "German",
-    "ar": "Arabic",
-    "hi": "Hindi"
+    "fr": "French"
+  },
+  "Metadata": {
+    "title": "JobScraper | Powerful job search automation",
+    "description": "Find relevant jobs, check real sources, organize listings, rank opportunities, and manage applications faster."
   },
   "SiteHeader": {
     "tagline": "Powerful job search automation",
@@ -15,6 +15,8 @@
     "contact": "Contact",
     "login": "Login",
     "startFree": "Start free",
+    "home": "JobScraper home",
+    "mobileNavigation": "Mobile navigation",
     "openNavigation": "Open navigation",
     "closeNavigation": "Close navigation"
   },
@@ -27,6 +29,10 @@
     "pipeline": "Pipeline",
     "profile": "Profile",
     "settings": "Settings",
+    "home": "JobScraper home",
+    "workspace": "Job search workspace",
+    "applicationMenu": "Application menu",
+    "mobileMenu": "Mobile application menu",
     "openMenu": "Open application menu",
     "closeMenu": "Close application menu"
   },
@@ -40,8 +46,10 @@
     "Applications": "Applications",
     "CRM pipeline": "CRM pipeline",
     "Job Preferences": "Job Preferences",
+    "Personalization": "Personalization",
     "Candidate search profile": "Candidate search profile",
     "CV Studio": "CV Studio",
+    "AI resume analysis": "AI resume analysis",
     "Resume analysis": "Resume analysis",
     "Profile": "Profile",
     "Candidate identity": "Candidate identity",
@@ -84,7 +92,27 @@
     "crawler": {
       "cvScore": "CV score",
       "location": "Paris + Remote",
-      "strongFits": "strong fits"
+      "strongFits": "strong fits",
+      "productEngineer": "Product Engineer",
+      "backendDeveloper": "Backend Developer",
+      "dataAnalyst": "Data Analyst",
+      "companyCareers": "Company careers"
+    },
+    "hiddenDemo": {
+      "commandCenter": "JobScraper command center",
+      "search": "Paris · Product Engineer · Remote OK",
+      "newRoles": "182 new roles",
+      "highMatches": "17 high matches",
+      "seniorProductEngineer": "Senior Product Engineer",
+      "fullStackEngineer": "Full Stack Engineer",
+      "backendPlatformEngineer": "Backend Platform Engineer",
+      "companyPage": "Company page",
+      "cvAnalysis": "CV analysis",
+      "profileAdvice": "Strong profile, add measurable impact to top projects.",
+      "followUpQueue": "Follow-up queue",
+      "interviews": "3 interviews to prepare",
+      "checkIns": "5 applications need a check-in",
+      "savedRoles": "12 saved roles ready to apply"
     }
   },
   "LandingDemo": {
@@ -105,6 +133,9 @@
     "closestMatch": "No exact {country} match was available in the responding feeds, so these are the closest live roles.",
     "demoRelevance": "{score}% demo relevance",
     "openJob": "Open job",
+    "recentlyPublished": "Recently published",
+    "updatedOn": "Updated {date}",
+    "salaryOnListing": "Salary shown on the original listing",
     "empty": "No live listings were returned by the responding feeds. Try another filter.",
     "jobTypes": {
       "productEngineer": "Product Engineer",
@@ -115,8 +146,7 @@
     "countries": {
       "france": "France",
       "unitedStates": "United States",
-      "unitedKingdom": "United Kingdom",
-      "germany": "Germany"
+      "unitedKingdom": "United Kingdom"
     }
   },
   "Footer": {
@@ -154,6 +184,8 @@
     "restricted": "Restricted",
     "unavailable": "Unavailable",
     "close": "Close",
+    "closeApplicationQuestion": "Close application question",
+    "closeDetails": "Close job details",
     "cancel": "Cancel",
     "savedLimitTitle": "Saved-source limit reached",
     "selectionFullTitle": "Source selection is full",
@@ -203,6 +235,7 @@
     "noLocationsFound": "No supported country or city matches this search.",
     "remotePreference": "Remote preference",
     "seniority": "Seniority",
+    "employmentTypes": "Types of work",
     "minimumSalary": "Minimum salary",
     "salaryCurrency": "Salary currency",
     "industries": "Industries",
@@ -210,14 +243,124 @@
     "excludedKeywords": "Excluded keywords",
     "visaSponsorship": "Visa sponsorship required",
     "optional": "Optional",
+    "loading": "Loading your preferences...",
+    "stepNavigation": "Preference setup steps",
+    "stepLabel": "Step {current} of {total}",
+    "back": "Back",
+    "continue": "Continue",
+    "optionalProfileTitle": "Optional profile details",
+    "steps": {
+      "target": {
+        "title": "Choose what you want",
+        "shortTitle": "Target",
+        "description": "Start with the roles, locations, and types of work JobScraper should search for."
+      },
+      "matching": {
+        "title": "Improve job matching",
+        "shortTitle": "Matching",
+        "description": "Add the skills and working preferences that should influence ranking."
+      },
+      "details": {
+        "title": "Set your final preferences",
+        "shortTitle": "Details",
+        "description": "Add optional salary, exclusions, and profile information, then save your search."
+      }
+    },
     "saving": "Saving...",
-    "save": "Save"
+    "save": "Save",
+    "notSpecified": "Not specified",
+    "profileUnavailable": "Profile unavailable",
+    "incorrectInformation": "Incorrect information",
+    "savedTitle": "Preferences saved",
+    "savedFirst": "Your profile is ready. JobScraper can now find matching jobs automatically.",
+    "savedUpdated": "Your job search profile was updated.",
+    "remoteOptions": {
+      "remoteOnly": "Remote only",
+      "hybridOrRemote": "Hybrid or remote",
+      "hybridOnly": "Hybrid only",
+      "onsiteOnly": "On-site only",
+      "noPreference": "No preference"
+    },
+    "seniorityOptions": {
+      "student": "Student / trainee",
+      "entry": "Entry level",
+      "junior": "Junior",
+      "mid": "Mid-level",
+      "senior": "Senior",
+      "lead": "Lead / principal",
+      "manager": "Manager",
+      "director": "Director",
+      "executive": "Executive",
+      "any": "Any seniority"
+    },
+    "employmentTypeOptions": {
+      "any": "Any type of work",
+      "permanent": "Permanent / CDI",
+      "fixedTerm": "Fixed-term / CDD",
+      "fullTime": "Full-time",
+      "partTime": "Part-time",
+      "internship": "Internship / stage",
+      "apprenticeship": "Apprenticeship / alternance",
+      "temporary": "Temporary / interim",
+      "contract": "Contract",
+      "freelance": "Freelance",
+      "volunteer": "Volunteer"
+    },
+    "workAuthorizationOptions": {
+      "citizen": "Citizen or permanent resident",
+      "unrestricted": "Authorized without sponsorship",
+      "existingVisa": "Existing work visa",
+      "studentVisa": "Student or graduate visa",
+      "sponsorship": "Requires employer sponsorship",
+      "other": "Other status"
+    },
+    "industryOptions": {
+      "cybersecurity": "Cybersecurity",
+      "informationTechnology": "Information technology",
+      "software": "Software / SaaS",
+      "artificialIntelligence": "Artificial intelligence",
+      "data": "Data / analytics",
+      "fintech": "Fintech",
+      "banking": "Banking",
+      "insurance": "Insurance",
+      "healthcare": "Healthcare",
+      "biotechnology": "Biotechnology",
+      "telecommunications": "Telecommunications",
+      "cloud": "Cloud infrastructure",
+      "developerTools": "Developer tools",
+      "ecommerce": "E-commerce",
+      "gaming": "Gaming",
+      "educationTechnology": "Education technology",
+      "climateTechnology": "Climate technology",
+      "energy": "Energy",
+      "manufacturing": "Manufacturing",
+      "consulting": "Consulting",
+      "publicSector": "Government / public sector",
+      "defense": "Defense",
+      "media": "Media",
+      "retail": "Retail",
+      "logistics": "Logistics"
+    },
+    "validation": {
+      "targetTitle": "Add at least one target job title.",
+      "targetLocation": "Add at least one target location.",
+      "skill": "Add at least one skill so matching can work.",
+      "fullUrl": "{field} must be a full URL starting with http:// or https://.",
+      "checkFields": "Please check the highlighted fields and try again.",
+      "githubExample": "GitHub URL must be a full URL, for example https://github.com/yourname.",
+      "checkInformation": "Please check your information and try again."
+    }
   },
   "Loading": {
     "account": "Loading your account…",
     "redirecting": "Redirecting to sign in…",
     "workspace": "Preparing your workspace…",
-    "secureData": "Loading your private job-search data securely."
+    "secureData": "Loading your private job-search data securely.",
+    "workspaceUnavailable": "Live workspace data could not be reached yet.",
+    "workspaceData": "Loading workspace data",
+    "loading": "Loading"
+    ,
+    "securingWorkspace": "Securing your workspace..."
   },
   "Dashboard": {
     "automaticSearchTitle": "Run your first job search",
@@ -255,8 +398,22 @@
     "saved": "Saved",
     "interview": "Interview",
     "offer": "Offer"
+    ,
+    "progress": "Progress",
+    "snapshot": "Job search snapshot",
+    "applications": "Applications",
+    "listingCount": "{count, plural, =1 {1 listing} other {# listings}}",
+    "applicationCount": "{count, plural, =1 {1 application} other {# applications}}",
+    "days": {
+      "Mon": "Mon",
+      "Tue": "Tue",
+      "Wed": "Wed",
+      "Thu": "Thu",
+      "Fri": "Fri"
+    }
   },
   "Listings": {
+    "genericError": "Sorry, something went wrong on our side. Please try again.",
     "showingAutomatic": "Showing {shown} of {total} matching listings.",
     "scrapeFinishedWithIssues": "The search finished with some job sites unavailable. {discovered} listing(s) were found.",
     "searchingJobSites": "Searching matching public job sites",
@@ -296,7 +453,9 @@
     "cvCompatibility": "CV compatibility",
     "quickSummary": "Quick summary",
     "summaryFootnote": "Open the original listing for the full responsibilities and requirements.",
+    "summaryUnavailable": "A detailed summary is not available yet. Open the original listing to review the role.",
     "source": "Source",
+    "jobType": "Type of work",
     "salary": "Salary",
     "posted": "Posted",
     "workMode": "Work mode",
@@ -326,7 +485,20 @@
     "checkingSource": "Checking {source}.",
     "preparingSources": "Preparing the selected sources.",
     "progressiveResults": "Listings appear here as soon as each source returns results.",
-    "foundSoFar": "found so far"
+    "foundSoFar": "found so far",
+    "employmentTypes": {
+      "apprenticeship": "Apprenticeship / alternance",
+      "internship": "Internship / stage",
+      "freelance": "Freelance",
+      "fixedTerm": "Fixed-term / CDD",
+      "temporary": "Temporary / interim",
+      "permanent": "Permanent / CDI",
+      "partTime": "Part-time",
+      "fullTime": "Full-time",
+      "contract": "Contract",
+      "volunteer": "Volunteer",
+      "unspecified": "Type not specified"
+    }
   },
   "Applications": {
     "eyebrow": "Applications",
@@ -458,5 +630,10 @@
     "scorecard": "Scorecard",
     "priorityFixes": "Priority fixes",
     "noneYet": "None yet"
+    ,
+    "genericError": "Sorry, something went wrong on our side. Please try again.",
+    "unsafeFile": "This document contains executable or macro content. Export a clean PDF or DOCX copy and upload it again.",
+    "encryptedFile": "This document is password-protected or encrypted. Upload an unlocked PDF or DOCX copy.",
+    "unreadableFile": "We could not read enough text from this document. Export it again as a text-based PDF or DOCX and retry."
   }
 }

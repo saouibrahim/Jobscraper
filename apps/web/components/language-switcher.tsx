@@ -20,7 +20,7 @@ export function LanguageSwitcher({ dark = false }: { dark?: boolean }) {
     setIsChanging(true);
     document.cookie = `${localeCookieName}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
     document.documentElement.lang = value;
-    document.documentElement.dir = value === "ar" ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
     router.refresh();
     window.setTimeout(() => setIsChanging(false), 500);
   }

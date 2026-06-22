@@ -4,14 +4,16 @@ import { useClerk } from "@clerk/nextjs";
 import { FileCheck2, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { acceptLegalTerms, getLegalAcceptance } from "@/lib/client-api";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { errorDetail, reportSupportEvent } from "@/lib/support";
 import { WorkspaceLoading } from "@/components/workspace-loading";
 
 type GateState = "loading" | "required" | "accepted" | "error";
 
 export function LegalAcceptanceGate({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("LegalGate");
   const [state, setState] = useState<GateState>("loading");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [processingAcknowledged, setProcessingAcknowledged] = useState(false);
@@ -31,10 +33,10 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
         message: errorDetail(error),
         severity: "high"
       });
-      setMessage(customerSafeErrorMessage);
+      setMessage(t("genericError"));
       setState("error");
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadAcceptance(), 0);
@@ -43,7 +45,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
 
   async function accept() {
     if (!termsAccepted || !processingAcknowledged) {
-      setMessage("Please confirm both required items before continuing.");
+      setMessage(t("confirmBoth"));
       return;
     }
 
@@ -59,7 +61,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
         message: errorDetail(error),
         severity: "high"
       });
-      setMessage(customerSafeErrorMessage);
+      setMessage(t("genericError"));
     } finally {
       setIsSubmitting(false);
     }
@@ -70,7 +72,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
   }
 
   if (state === "loading") {
-    return <WorkspaceLoading fullScreen message="Preparing your account" />;
+    return <WorkspaceLoading fullScreen message={t("prepare")} />;
   }
 
   return (
@@ -84,14 +86,14 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
         {state === "error" ? (
           <div className="flex min-h-64 flex-col items-center justify-center text-center">
             <ShieldCheck className="h-9 w-9 text-danger" aria-hidden="true" />
-            <h1 className="mt-4 text-xl font-semibold">We could not verify your agreements</h1>
+            <h1 className="mt-4 text-xl font-semibold">{t("verifyErrorTitle")}</h1>
             <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{message}</p>
             <button
               type="button"
               onClick={() => void loadAcceptance()}
               className="mt-5 h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground"
             >
-              Try again
+              {t("tryAgain")}
             </button>
           </div>
         ) : (
@@ -100,30 +102,28 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
               <FileCheck2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <h1 id="legal-acceptance-title" className="mt-5 text-2xl font-semibold tracking-normal">
-              Review JobScraper&apos;s terms
+              {t("title")}
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Before using the CRM, please review the agreements that govern the service and explain how your job-search data is processed.
+              {t("intro")}
             </p>
 
             <div className="mt-5 grid gap-3 rounded-lg border border-border bg-background/70 p-4 text-sm leading-6 text-muted-foreground">
               <p>
-                JobScraper processes your account identity, job preferences, CV content and analysis, listings,
-                application activity, and security logs to provide and protect the service.
+                {t("processingOne")}
               </p>
               <p>
-                Service providers may include Clerk, Vercel, Railway, Supabase, Stripe, storage providers, and the AI provider selected
-                by JobScraper. Optional analytics and advertising remain controlled separately through Cookie settings.
+                {t("processingTwo")}
               </p>
               <div className="flex flex-wrap gap-3 font-semibold">
                 <Link href="/terms" target="_blank" className="text-primary hover:underline">
-                  Terms of Service
+                  {t("terms")}
                 </Link>
                 <Link href="/privacy" target="_blank" className="text-primary hover:underline">
-                  Privacy Policy
+                  {t("privacy")}
                 </Link>
                 <Link href="/cookies" target="_blank" className="text-primary hover:underline">
-                  Cookie Policy
+                  {t("cookies")}
                 </Link>
               </div>
             </div>
@@ -137,7 +137,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
                   className="mt-1 h-4 w-4 accent-primary"
                 />
                 <span className="text-sm leading-6">
-                  I agree to the Terms of Service and confirm that I have read the Privacy Policy. <span className="text-danger">*</span>
+                  {t("agreeTerms")} <span className="text-danger">*</span>
                 </span>
               </label>
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
@@ -148,7 +148,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
                   className="mt-1 h-4 w-4 accent-primary"
                 />
                 <span className="text-sm leading-6">
-                  I understand that JobScraper must process the data I submit to analyze my CV, find jobs, rank matches, and track applications.{" "}
+                  {t("agreeProcessing")}{" "}
                   <span className="text-danger">*</span>
                 </span>
               </label>
@@ -164,7 +164,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
                 disabled={!termsAccepted || !processingAcknowledged || isSubmitting}
                 className="h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSubmitting ? "Saving..." : "Accept and continue"}
+                {isSubmitting ? t("saving") : t("accept")}
               </button>
             </div>
           </>
@@ -175,6 +175,7 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
 }
 
 function LegalExitButton() {
+  const t = useTranslations("LegalGate");
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return (
       <button
@@ -187,7 +188,7 @@ function LegalExitButton() {
         className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted"
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />
-        Sign out
+        {t("signOut")}
       </button>
     );
   }
@@ -196,6 +197,7 @@ function LegalExitButton() {
 }
 
 function ClerkLegalExitButton() {
+  const t = useTranslations("LegalGate");
   const { signOut } = useClerk();
   return (
     <button
@@ -204,7 +206,7 @@ function ClerkLegalExitButton() {
       className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted"
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
-      Sign out
+      {t("signOut")}
     </button>
   );
 }

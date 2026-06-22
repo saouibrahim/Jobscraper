@@ -1,5 +1,10 @@
 # Infrastructure
 
+Kubernetes manifests for the future backend deployment are in
+`infra/kubernetes`. Start with `docs/deployment/kubernetes.md`. The current
+Vercel and Railway setup remains the recommended launch configuration until
+measured load justifies operating a cluster.
+
 Planned production infrastructure:
 
 - Terraform modules for network, Kubernetes, database, cache, queue, object storage, secrets, and observability.

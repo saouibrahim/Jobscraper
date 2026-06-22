@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { useTheme } from "@/components/theme-provider";
 
@@ -11,10 +12,11 @@ export function ThemeToggle({
   className?: string;
   showLabel?: boolean;
 }) {
+  const t = useTranslations("SettingsPage");
   const { theme, setTheme } = useTheme();
   const nextTheme = theme === "dark" ? "light" : "dark";
   const Icon = theme === "dark" ? Sun : Moon;
-  const label = `Switch to ${nextTheme} mode`;
+  const label = nextTheme === "light" ? t("switchToLight") : t("switchToDark");
 
   return (
     <button
@@ -25,7 +27,7 @@ export function ThemeToggle({
       title={label}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
-      {showLabel ? <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span> : null}
+      {showLabel ? <span>{theme === "dark" ? t("lightMode") : t("darkMode")}</span> : null}
     </button>
   );
 }

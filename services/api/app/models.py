@@ -80,6 +80,7 @@ class JobSearchPreferences(BaseModel):
     target_locations: list[str] = Field(default_factory=list)
     remote_preference: str = "hybrid_or_remote"
     seniority: str = "mid_senior"
+    employment_types: list[str] = Field(default_factory=lambda: ["any"])
     salary_min: int | None = Field(default=None, ge=0)
     salary_currency: str = Field(default="USD", min_length=3, max_length=3)
     industries: list[str] = Field(default_factory=list)
@@ -94,6 +95,7 @@ class JobSearchPreferencesUpdate(BaseModel):
     target_locations: list[str] | None = None
     remote_preference: str | None = Field(default=None, max_length=80)
     seniority: str | None = Field(default=None, max_length=80)
+    employment_types: list[str] | None = None
     salary_min: int | None = Field(default=None, ge=0)
     salary_currency: str | None = Field(default=None, min_length=3, max_length=3)
     industries: list[str] | None = None
@@ -346,6 +348,7 @@ class JobCreate(BaseModel):
     company: str = Field(min_length=1, max_length=180)
     location: str = Field(default="Remote", max_length=180)
     remote: bool = True
+    employment_type: str = Field(default="unspecified", max_length=40)
     url: AnyHttpUrl
     source_id: str | None = None
     description: str = ""
@@ -364,6 +367,7 @@ class JobRead(BaseModel):
     company: str
     location: str
     remote: bool
+    employment_type: str = "unspecified"
     url: AnyHttpUrl
     description: str
     salary_min: int | None

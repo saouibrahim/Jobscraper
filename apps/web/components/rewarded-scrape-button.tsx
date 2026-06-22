@@ -2,13 +2,14 @@
 
 import { CircleAlert, LoaderCircle, Play, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 import {
   createRewardedAdSession,
   grantRewardedAdSession,
   type RewardedAdSession
 } from "@/lib/client-api";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { errorDetail, reportSupportEvent } from "@/lib/support";
 
 const rewardedAdsEnabled =
   process.env.NEXT_PUBLIC_REWARDED_ADS_ENABLED === "true" &&
@@ -62,10 +63,11 @@ export function RewardedScrapeButton({
   onUnlocked,
   disabled = false,
   busy = false,
-  label = "Start scraping",
-  busyLabel = "Starting...",
+  label,
+  busyLabel,
   className
 }: RewardedScrapeButtonProps) {
+  const t = useTranslations("RewardedAds");
   const [isOpen, setIsOpen] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function RewardedScrapeButton({
         message: errorDetail(error),
         severity: "medium"
       });
-      setMessage(rewardedAdErrorMessage(error));
+      setMessage(rewardedAdErrorMessage(error, t));
       setIsOpen(true);
     } finally {
       setIsUnlocking(false);
@@ -102,7 +104,7 @@ export function RewardedScrapeButton({
 
   async function watchAndStart() {
     if (!session) {
-      setMessage("The ad session could not be prepared. Close this message and try again.");
+      setMessage(t("sessionError"));
       return;
     }
     setIsUnlocking(true);
@@ -114,11 +116,11 @@ export function RewardedScrapeButton({
 
       const outcome = await showGoogleRewardedAd(rewardedAdUnitPath);
       if (outcome === "closed") {
-        setMessage("The ad was closed before the reward was granted. Watch the full ad to start scraping.");
+        setMessage(t("closedEarly"));
         return;
       }
       if (outcome === "no_fill" && !session.allow_no_fill) {
-        setMessage("No video ad is available right now. Please try again shortly.");
+        setMessage(t("noVideo"));
         return;
       }
 
@@ -136,7 +138,7 @@ export function RewardedScrapeButton({
         message: errorDetail(error),
         severity: "medium"
       });
-      setMessage(rewardedAdErrorMessage(error));
+      setMessage(rewardedAdErrorMessage(error, t));
     } finally {
       setIsUnlocking(false);
     }
@@ -155,7 +157,7 @@ export function RewardedScrapeButton({
         ) : (
           <Play className="h-4 w-4" aria-hidden="true" />
         )}
-        {busy || isUnlocking ? busyLabel : label}
+        {busy || isUnlocking ? (busyLabel ?? t("starting")) : (label ?? t("start"))}
       </button>
 
       {isOpen ? (
@@ -170,14 +172,14 @@ export function RewardedScrapeButton({
                 onClick={() => setIsOpen(false)}
                 disabled={isUnlocking}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-border"
-                aria-label="Close"
+                aria-label={t("close")}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <h2 id="rewarded-ad-title" className="mt-4 text-lg font-semibold">Watch a short ad to start</h2>
+            <h2 id="rewarded-ad-title" className="mt-4 text-lg font-semibold">{t("title")}</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Free searches are supported by a short video ad. After the reward is confirmed, JobScraper will check every configured job site matching your saved locations.
+              {t("body")}
             </p>
             {message ? (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
@@ -192,7 +194,7 @@ export function RewardedScrapeButton({
                 disabled={isUnlocking}
                 className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
               >
-                Not now
+                {t("notNow")}
               </button>
               <button
                 type="button"
@@ -201,7 +203,7 @@ export function RewardedScrapeButton({
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
               >
                 {isUnlocking ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-                {isUnlocking ? "Preparing ad..." : "Watch ad and start"}
+                {isUnlocking ? t("preparing") : t("watch")}
               </button>
             </div>
           </section>
@@ -330,7 +332,10 @@ function loadGooglePublisherTag(): Promise<GooglePublisherTag> {
   });
 }
 
-function rewardedAdErrorMessage(error: unknown) {
+function rewardedAdErrorMessage(
+  error: unknown,
+  t: ReturnType<typeof useTranslations<"RewardedAds">>
+) {
   const detail = errorDetail(error);
   if (
     detail.includes("ad-supported scrape") ||
@@ -338,7 +343,7 @@ function rewardedAdErrorMessage(error: unknown) {
     detail.includes("short rewarded ad") ||
     detail.includes("no-ad fallback")
   ) {
-    return detail;
+    return t("unavailable");
   }
-  return customerSafeErrorMessage;
+  return t("genericError");
 }

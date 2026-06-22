@@ -5,6 +5,9 @@ from .jobscraper_scraper.normalization import normalize_job
 from .jobscraper_scraper.policy import SourcePolicyError, validate_source_policy
 from .jobscraper_scraper.run_store import InMemoryScrapeRunStore
 from .jobscraper_scraper.scrapling_runner import ScraplingJobRunner
+from .jobscraper_scraper.observability import init_sentry
+
+init_sentry()
 
 app = FastAPI(
     title="JobScraper Scraper Service",

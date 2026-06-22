@@ -26,6 +26,7 @@ export type JobListing = {
   matchScore: number;
   stage: JobListingStage;
   remote: boolean;
+  employmentType: string;
   tags: string[];
 };
 
@@ -92,6 +93,7 @@ export type ApiJob = {
   company: string;
   location: string;
   remote: boolean;
+  employment_type: string;
   url: string;
   description: string;
   salary_min: number | null;
@@ -147,6 +149,7 @@ export type ApiPreferences = {
   target_locations: string[];
   skills: string[];
   remote_preference?: string;
+  employment_types?: string[];
 };
 
 export const emptyDashboardData: DashboardData = {
@@ -227,8 +230,10 @@ export function composeDashboardData(
   kanban: ApiKanban,
   analytics: ApiAnalytics,
   resumes: ApiResume[] = [],
-  preferences?: ApiPreferences | null
+  preferences?: ApiPreferences | null,
+  locale = "en"
 ): DashboardData {
+  const copy = localizedCopy(locale);
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
   const jobsById = new Map(jobs.map((job) => [job.id, job]));
   const relevantJobs = preferences
@@ -244,13 +249,13 @@ export function composeDashboardData(
       return {
         id: application.id,
         jobId: application.job_id,
-        role: job?.title ?? "Tracked opportunity",
-        company: job?.company ?? "Unknown company",
+        role: job?.title ?? copy.trackedOpportunity,
+        company: job?.company ?? copy.unknownCompany,
         stage: mappedStage,
-        owner: "You",
-        updatedAt: relativeDate(application.updated_at),
+        owner: copy.you,
+        updatedAt: relativeDate(application.updated_at, locale),
         nextStep: nextStepForStage(application.stage),
-        value: formatSalary(job)
+        value: formatSalary(job, locale)
       };
     })
   );
@@ -262,7 +267,7 @@ export function composeDashboardData(
       sourceType: mapSourceType(source.type),
       status: source.is_active ? "healthy" : "paused",
       enabled: source.is_active,
-      lastRun: source.last_run_at ? relativeDate(source.last_run_at) : "Never",
+      lastRun: source.last_run_at ? relativeDate(source.last_run_at, locale) : copy.never,
       listingCount: source.total_jobs_discovered,
       successRate: source.is_active ? 96 : 0
     })),
@@ -271,14 +276,15 @@ export function composeDashboardData(
       title: job.title,
       company: job.company,
       location: job.location,
-      source: job.source_id ? sourceNames.get(job.source_id) ?? "Source" : "Manual",
+      source: job.source_id ? sourceNames.get(job.source_id) ?? copy.source : copy.manual,
       url: job.url,
       description: job.description,
-      salary: formatSalary(job),
-      postedAt: relativeDate(job.posted_at ?? job.discovered_at),
+      salary: formatSalary(job, locale),
+      postedAt: relativeDate(job.posted_at ?? job.discovered_at, locale),
       matchScore: scoreJobCompatibility(job, selectedResume),
       stage: stageByJobId.get(job.id) ?? "new",
       remote: job.remote,
+      employmentType: job.employment_type ?? "unspecified",
       tags: job.tags
     })),
     applications,
@@ -424,9 +430,12 @@ function mapApplicationStage(stage: ApiApplication["stage"]): ApplicationStage {
   return "saved";
 }
 
-function formatSalary(job?: Pick<ApiJob, "salary_min" | "salary_max" | "currency">): string {
+function formatSalary(
+  job?: Pick<ApiJob, "salary_min" | "salary_max" | "currency">,
+  locale = "en"
+): string {
   if (!job || (!job.salary_min && !job.salary_max)) {
-    return "TBD";
+    return localizedCopy(locale).tbd;
   }
   const currency = job.currency === "USD" ? "$" : `${job.currency} `;
   const min = job.salary_min ? compactMoney(job.salary_min) : null;
@@ -441,26 +450,51 @@ function compactMoney(value: number): string {
   return value >= 1000 ? `${Math.round(value / 1000)}k` : value.toLocaleString("en-US");
 }
 
-function relativeDate(value: string): string {
+function relativeDate(value: string, locale = "en"): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "Recently";
+    return localizedCopy(locale).recently;
   }
 
-  const diffMs = Date.now() - date.getTime();
-  const diffMinutes = Math.max(0, Math.round(diffMs / 60_000));
-  if (diffMinutes < 1) {
-    return "Now";
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const diffMs = date.getTime() - Date.now();
+  const diffMinutes = Math.round(diffMs / 60_000);
+  if (Math.abs(diffMinutes) < 1) {
+    return formatter.format(0, "minute");
   }
-  if (diffMinutes < 60) {
-    return `${diffMinutes} min ago`;
+  if (Math.abs(diffMinutes) < 60) {
+    return formatter.format(diffMinutes, "minute");
   }
   const diffHours = Math.round(diffMinutes / 60);
-  if (diffHours < 24) {
-    return `${diffHours} hr ago`;
+  if (Math.abs(diffHours) < 24) {
+    return formatter.format(diffHours, "hour");
   }
   const diffDays = Math.round(diffHours / 24);
-  return diffDays === 1 ? "Yesterday" : `${diffDays} days ago`;
+  return formatter.format(diffDays, "day");
+}
+
+function localizedCopy(locale: string) {
+  return locale.toLowerCase().startsWith("fr")
+    ? {
+        never: "Jamais",
+        recently: "Récemment",
+        trackedOpportunity: "Opportunité suivie",
+        unknownCompany: "Entreprise inconnue",
+        you: "Vous",
+        source: "Source",
+        manual: "Manuel",
+        tbd: "Non précisé"
+      }
+    : {
+        never: "Never",
+        recently: "Recently",
+        trackedOpportunity: "Tracked opportunity",
+        unknownCompany: "Unknown company",
+        you: "You",
+        source: "Source",
+        manual: "Manual",
+        tbd: "TBD"
+      };
 }
 
 function nextStepForStage(stage: ApiApplication["stage"]): string {

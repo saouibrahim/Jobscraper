@@ -1,4 +1,5 @@
 import createNextIntlPlugin from "next-intl/plugin";
+import { withSentryConfig } from "@sentry/nextjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -18,5 +19,12 @@ const nextConfig = {
 };
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
+const configuredApp = withNextIntl(nextConfig);
 
-export default withNextIntl(nextConfig);
+export default withSentryConfig(configuredApp, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true
+});

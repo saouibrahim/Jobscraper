@@ -1,12 +1,13 @@
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { getTranslations } from "next-intl/server";
 
 export type LegalSection = {
   title: string;
   body: string[];
 };
 
-export function LegalPage({
+export async function LegalPage({
   title,
   eyebrow,
   updated,
@@ -19,6 +20,7 @@ export function LegalPage({
   intro: string;
   sections: LegalSection[];
 }) {
+  const t = await getTranslations("LegalPage");
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -26,14 +28,14 @@ export function LegalPage({
         <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{eyebrow}</p>
           <h1 className="mt-3 text-4xl font-semibold tracking-normal sm:text-5xl">{title}</h1>
-          <p className="mt-4 text-sm text-white/60">Last updated: {updated}</p>
+          <p className="mt-4 text-sm text-white/60">{t("lastUpdated", { date: updated })}</p>
           <p className="mt-5 text-base leading-7 text-white/75">{intro}</p>
         </div>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
         <aside className="h-fit rounded-lg border border-border bg-card p-4 shadow-soft lg:sticky lg:top-24">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">On this page</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{t("onThisPage")}</p>
           <nav className="mt-3 grid gap-1 text-sm">
             {sections.map((section) => (
               <a

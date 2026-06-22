@@ -13,6 +13,7 @@ class SourceType(StrEnum):
     FRANCE_TRAVAIL = "france_travail"
     USAJOBS = "usajobs"
     ADZUNA = "adzuna"
+    REED = "reed"
     JOOBLE = "jooble"
     ARBEITNOW = "arbeitnow"
     REMOTIVE = "remotive"
@@ -81,6 +82,7 @@ class RawJobListing(BaseModel):
     location: str | None = None
     description: str | None = None
     apply_url: str | None = None
+    employment_type: str | None = None
     raw: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -93,6 +95,7 @@ class NormalizedJobListing(BaseModel):
     location: str | None = None
     description: str | None = None
     apply_url: str | None = None
+    employment_type: str = "unspecified"
 
 
 class ScrapePreviewResponse(BaseModel):

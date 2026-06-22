@@ -10,10 +10,16 @@ export default getRequestConfig(async () => {
     ? savedLocale
     : preferredLocale((await headers()).get("accept-language"));
   const messages = (await import(`../messages/${locale}.json`)).default;
+  const extendedMessages = (
+    await import(`../messages/extended/${locale}.json`)
+  ).default;
 
   return {
     locale,
-    messages
+    messages: {
+      ...messages,
+      ...extendedMessages
+    }
   };
 });
 

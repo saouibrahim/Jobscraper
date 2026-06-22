@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 const preferencesKey = "jobscraper.cookiePreferences.v1";
 const legacyConsentKey = "jobscraper.analyticsConsent";
@@ -25,6 +26,7 @@ declare global {
 }
 
 export function GoogleAnalytics() {
+  const t = useTranslations("CookieConsent");
   const pathname = usePathname();
   const [preferences, setPreferences] = useState<CookiePreferences | null>(null);
   const [showBanner, setShowBanner] = useState(false);
@@ -137,10 +139,9 @@ export function GoogleAnalytics() {
           role="dialog"
           aria-labelledby="cookie-banner-title"
         >
-          <p id="cookie-banner-title" className="text-base font-semibold">Choose your privacy settings</p>
+          <p id="cookie-banner-title" className="text-base font-semibold">{t("title")}</p>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Essential storage keeps JobScraper secure and signed in. With your permission, analytics helps us improve the product and
-            advertising storage may support free-plan rewarded ads in the future. Optional categories stay off until you choose them.
+            {t("body")}
           </p>
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
             <button
@@ -153,21 +154,21 @@ export function GoogleAnalytics() {
               }}
               className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
             >
-              Customize
+              {t("customize")}
             </button>
             <button
               type="button"
               onClick={() => save({ analytics: false, advertising: false })}
               className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
             >
-              Essential only
+              {t("essentialOnly")}
             </button>
             <button
               type="button"
               onClick={() => save({ analytics: true, advertising: true })}
               className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
             >
-              Accept all
+              {t("acceptAll")}
             </button>
           </div>
         </div>
@@ -181,29 +182,28 @@ export function GoogleAnalytics() {
             aria-modal="true"
             aria-labelledby="cookie-settings-title"
           >
-            <h2 id="cookie-settings-title" className="text-xl font-semibold">Cookie settings</h2>
+            <h2 id="cookie-settings-title" className="text-xl font-semibold">{t("settingsTitle")}</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              You can change optional categories at any time. Essential storage is always active because the requested service cannot
-              securely work without it.
+              {t("settingsBody")}
             </p>
 
             <div className="mt-5 grid gap-3">
               <PreferenceRow
-                title="Essential"
-                body="Authentication, session security, consent choices, interface settings, and abuse prevention."
+                title={t("essential")}
+                body={t("essentialBody")}
                 checked
                 disabled
                 onChange={() => undefined}
               />
               <PreferenceRow
-                title="Analytics"
-                body="Google Analytics page views and product events used to understand traffic and improve JobScraper."
+                title={t("analytics")}
+                body={t("analyticsBody")}
                 checked={draftAnalytics}
                 onChange={setDraftAnalytics}
               />
               <PreferenceRow
-                title="Advertising"
-                body="Storage used by optional rewarded-ad features for free users when advertising is enabled."
+                title={t("advertising")}
+                body={t("advertisingBody")}
                 checked={draftAdvertising}
                 onChange={setDraftAdvertising}
               />
@@ -220,14 +220,14 @@ export function GoogleAnalytics() {
                 }}
                 className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => save({ analytics: draftAnalytics, advertising: draftAdvertising })}
                 className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
               >
-                Save choices
+                {t("save")}
               </button>
             </div>
           </section>

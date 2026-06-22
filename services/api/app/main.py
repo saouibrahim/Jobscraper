@@ -4,6 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import router as v1_router
 from app.config import settings
 from app.models import APIStatus
+from app.observability import init_sentry
+
+init_sentry()
 
 
 def create_app() -> FastAPI:

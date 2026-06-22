@@ -10,7 +10,7 @@ import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
 import { createApplication, createBookmark, getJobSearchRunListings, startJobSearch, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
 import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { errorDetail, reportSupportEvent } from "@/lib/support";
 
 type ListingsTableProps = {
   listings: JobListing[];
@@ -155,12 +155,12 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         message: errorDetail(error),
         severity: "medium"
       });
-      const message = errorDetail(error);
-      setStatus(message || customerSafeErrorMessage);
+      const message = t("genericError");
+      setStatus(message);
       notify({
         kind: "error",
         title: t("scrapeCouldNotStart"),
-        message: message || customerSafeErrorMessage
+        message
       });
       setIsScraping(false);
     }
@@ -201,11 +201,11 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         severity: "medium",
         context: { jobId: listing.id, title: listing.title }
       });
-      setStatus(customerSafeErrorMessage);
+      setStatus(t("genericError"));
       notify({
         kind: "error",
         title: t("jobNotSaved"),
-        message: customerSafeErrorMessage
+        message: t("genericError")
       });
     } finally {
       setBusyJobId(null);
@@ -241,7 +241,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         severity: "medium",
         context: { jobId: listing.id, title: listing.title }
       });
-      setStatus(customerSafeErrorMessage);
+      setStatus(t("genericError"));
     } finally {
       setBusyJobId(null);
     }
@@ -322,7 +322,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                 type="button"
                 onClick={() => setOpenedListing(null)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                aria-label="Close application question"
+                aria-label={t("closeApplicationQuestion")}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -374,7 +374,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                 <div className="rounded-lg border border-border bg-card p-3">
                   <p className="text-xs text-muted-foreground">{t("quickSummary")}</p>
                   <p className="mt-2 text-sm leading-6 text-foreground">
-                    {summarizeJobDescription(detailsListing.description)}
+                    {summarizeJobDescription(detailsListing.description, t("summaryUnavailable"))}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {t("summaryFootnote")}
@@ -383,6 +383,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
               </div>
               <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
                 <DetailPill label={t("source")} value={detailsListing.source} />
+                <DetailPill label={t("jobType")} value={employmentTypeLabel(detailsListing.employmentType, t)} />
                 <DetailPill label={t("salary")} value={detailsListing.salary} />
                 <DetailPill label={t("posted")} value={detailsListing.postedAt} />
                 <DetailPill label={t("workMode")} value={detailsListing.remote ? t("remoteEligible") : t("onSiteHybrid")} />
@@ -423,7 +424,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                 </button>
               </div>
             </div>
-            <button type="button" onClick={() => setDetailsListing(null)} className="h-8 w-8 shrink-0 rounded-lg border border-border" aria-label="Close details">
+            <button type="button" onClick={() => setDetailsListing(null)} className="h-8 w-8 shrink-0 rounded-lg border border-border" aria-label={t("closeDetails")}>
               <X className="mx-auto h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -445,7 +446,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground"
                 }`}
-                aria-label={`Save ${listing.title}`}
+                aria-label={t("saveJobAria", { title: listing.title })}
               >
                 <Bookmark className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -458,6 +459,9 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                   {listing.title}
                 </button>
                 <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
+                <p className="mt-1 text-xs font-medium text-primary">
+                  {employmentTypeLabel(listing.employmentType, t)}
+                </p>
               </div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
                 {stageLabel(listing.stage, t)}
@@ -495,7 +499,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {listing.tags.slice(0, 4).map((tag) => (
+              {visibleListingTags(listing.tags).map((tag) => (
                 <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                   {tag}
                 </span>
@@ -587,8 +591,11 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
                         {listing.title}
                       </button>
                       <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        {employmentTypeLabel(listing.employmentType, t)}
+                      </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {listing.tags.slice(0, 4).map((tag) => (
+                        {visibleListingTags(listing.tags).map((tag) => (
                           <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                             {tag}
                           </span>
@@ -727,7 +734,27 @@ function stageLabel(
   return labels[stage];
 }
 
-function summarizeJobDescription(description: string) {
+function employmentTypeLabel(
+  employmentType: string,
+  t: ReturnType<typeof useTranslations<"Listings">>
+) {
+  const supported: Record<string, string> = {
+    apprenticeship: t("employmentTypes.apprenticeship"),
+    internship: t("employmentTypes.internship"),
+    freelance: t("employmentTypes.freelance"),
+    fixed_term: t("employmentTypes.fixedTerm"),
+    temporary: t("employmentTypes.temporary"),
+    permanent: t("employmentTypes.permanent"),
+    part_time: t("employmentTypes.partTime"),
+    full_time: t("employmentTypes.fullTime"),
+    contract: t("employmentTypes.contract"),
+    volunteer: t("employmentTypes.volunteer"),
+    unspecified: t("employmentTypes.unspecified")
+  };
+  return supported[employmentType] ?? t("employmentTypes.unspecified");
+}
+
+function summarizeJobDescription(description: string, fallback: string) {
   const cleaned = description
     .replace(/<br\s*\/?>/gi, ". ")
     .replace(/<\/?(?:p|li|ul|ol|div|section|h[1-6])[^>]*>/gi, ". ")
@@ -743,11 +770,11 @@ function summarizeJobDescription(description: string) {
     .trim();
 
   if (!cleaned) {
-    return "A detailed summary is not available yet. Open the original listing to review the role.";
+    return fallback;
   }
 
   const overview = cleaned
-    .split(/\b(?:requirements?|qualifications?|what you(?:'ll| will) do|responsibilities|bonus points?|you should(?:n't| not) apply|benefits?)\b\s*:?\s*/i)[0]
+    .split(/\b(?:requirements?|qualifications?|what you(?:'ll| will) do|responsibilities|bonus points?|you should(?:n't| not) apply|benefits?|missions?|profil recherch[ée]|comp[ée]tences?|pr[ée]requis|avantages?)\b\s*:?\s*/i)[0]
     .trim();
   const source = overview.length >= 90 ? overview : cleaned;
   const sentences = source.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [source];
@@ -767,4 +794,32 @@ function truncateAtWord(value: string, maximumLength: number) {
   const shortened = value.slice(0, maximumLength + 1);
   const lastSpace = shortened.lastIndexOf(" ");
   return `${shortened.slice(0, lastSpace > maximumLength * 0.7 ? lastSpace : maximumLength).trim()}...`;
+}
+
+function visibleListingTags(tags: string[]) {
+  const hiddenValues = new Set([
+    "api",
+    "ats",
+    "job-search",
+    "public-ats",
+    "public-careers",
+    "catalog-managed",
+    "company-careers",
+    "direct-job-links",
+    "official-api",
+    "partner-api",
+    "public-api",
+    "aggregator",
+    "remote-allowed"
+  ]);
+  return tags
+    .filter((tag) => {
+      const normalized = tag.trim().toLowerCase();
+      return (
+        normalized &&
+        !hiddenValues.has(normalized) &&
+        !/^(?:adapter|connector|country|city|region|keyword|employment-type):/.test(normalized)
+      );
+    })
+    .slice(0, 4);
 }

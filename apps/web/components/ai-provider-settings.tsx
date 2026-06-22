@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, KeyRound, PlugZap, Save, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import {
   getAIProviderSettings,
@@ -33,6 +34,7 @@ const modelPlaceholders: Record<AIProvider, string> = {
 };
 
 export function AIProviderSettingsPanel() {
+  const t = useTranslations("AIAdmin");
   const { notify } = useAppFeedback();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<AIProviderSettings | null>(null);
@@ -69,7 +71,7 @@ export function AIProviderSettingsPanel() {
         }
       } catch (error) {
         if (!cancelled) {
-          setNotice({ type: "error", message: friendlyError(error) });
+          setNotice({ type: "error", message: friendlyError(error, t("requestFailed")) });
         }
       }
     }
@@ -77,7 +79,7 @@ export function AIProviderSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   function applySettings(nextSettings: AIProviderSettings) {
     setSettings(nextSettings);
@@ -100,18 +102,18 @@ export function AIProviderSettingsPanel() {
         custom_base_url: customBaseUrl.trim() || null
       });
       applySettings(nextSettings);
-      setNotice({ type: "success", message: "AI provider updated." });
+      setNotice({ type: "success", message: t("updated") });
       notify({
         kind: "success",
-        title: "AI provider saved",
-        message: `${providerLabels[nextSettings.provider]} is now configured for approved platform AI features.`
+        title: t("savedTitle"),
+        message: t("savedBody", { provider: providerLabels[nextSettings.provider] })
       });
     } catch (error) {
-      setNotice({ type: "error", message: friendlyError(error) });
+      setNotice({ type: "error", message: friendlyError(error, t("requestFailed")) });
       notify({
         kind: "error",
-        title: "AI provider not saved",
-        message: friendlyError(error)
+        title: t("notSaved"),
+        message: friendlyError(error, t("requestFailed"))
       });
     } finally {
       setIsSaving(false);
@@ -125,7 +127,7 @@ export function AIProviderSettingsPanel() {
       const result = await testAIProviderSettings();
       setNotice({ type: result.ok ? "success" : "error", message: result.message });
     } catch (error) {
-      setNotice({ type: "error", message: friendlyError(error) });
+      setNotice({ type: "error", message: friendlyError(error, t("requestFailed")) });
     } finally {
       setIsTesting(false);
     }
@@ -134,7 +136,7 @@ export function AIProviderSettingsPanel() {
   if (!profile) {
     return (
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-        <p className="text-sm text-muted-foreground">Loading AI provider settings...</p>
+        <p className="text-sm text-muted-foreground">{t("loading")}</p>
       </section>
     );
   }
@@ -144,10 +146,10 @@ export function AIProviderSettingsPanel() {
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          Platform admin access required
+          {t("accessRequired")}
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          The global AI key is managed by the SaaS owner and is only used through approved app features.
+          {t("accessBody")}
         </p>
       </section>
     );
@@ -156,7 +158,7 @@ export function AIProviderSettingsPanel() {
   if (!settings) {
     return (
       <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-        <p className="text-sm text-muted-foreground">Loading AI provider settings...</p>
+        <p className="text-sm text-muted-foreground">{t("loading")}</p>
       </section>
     );
   }
@@ -165,21 +167,21 @@ export function AIProviderSettingsPanel() {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Platform AI Provider</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Global Admin Controls</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            This shared provider powers CV analysis and other approved AI features for all users.
+            {t("body")}
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          {settings.api_key_present ? "Global key stored" : "No global key stored"}
+          {settings.api_key_present ? t("keyStored") : t("noKey")}
         </div>
       </div>
 
       <div className="mt-5 grid gap-5">
         <div className="grid gap-2">
-          <span className="text-sm font-medium">Provider</span>
+          <span className="text-sm font-medium">{t("provider")}</span>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
             {settings.allowed_providers.map((item) => (
               <button
@@ -203,7 +205,7 @@ export function AIProviderSettingsPanel() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-2 text-sm font-medium">
-            Model
+            {t("model")}
             <input
               value={model}
               onChange={(event) => setModel(event.target.value)}
@@ -213,13 +215,13 @@ export function AIProviderSettingsPanel() {
           </label>
 
           <label className="grid gap-2 text-sm font-medium">
-            API key
+            {t("apiKey")}
             <div className="relative">
               <KeyRound className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <input
                 value={apiKey}
                 onChange={(event) => setApiKey(event.target.value)}
-                placeholder={settings.api_key_present ? "Leave blank to keep current key" : "Paste provider key"}
+                placeholder={settings.api_key_present ? t("keepKey") : t("pasteKey")}
                 type="password"
                 className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
@@ -229,7 +231,7 @@ export function AIProviderSettingsPanel() {
 
         {provider === "custom" ? (
           <label className="grid gap-2 text-sm font-medium">
-            Self-hosted base URL
+            {t("baseUrl")}
             <input
               value={customBaseUrl}
               onChange={(event) => setCustomBaseUrl(event.target.value)}
@@ -246,7 +248,7 @@ export function AIProviderSettingsPanel() {
             type="checkbox"
             className="h-4 w-4"
           />
-          Clear stored key for selected provider
+          {t("clearKey")}
         </label>
 
         {notice ? (
@@ -274,7 +276,7 @@ export function AIProviderSettingsPanel() {
             className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
-            {isSaving ? "Saving..." : "Save"}
+            {isSaving ? t("saving") : t("save")}
           </button>
           <button
             type="button"
@@ -283,7 +285,7 @@ export function AIProviderSettingsPanel() {
             className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold disabled:opacity-60"
           >
             <PlugZap className="h-4 w-4" aria-hidden="true" />
-            {isTesting ? "Testing..." : "Test"}
+            {isTesting ? t("testing") : t("test")}
           </button>
         </div>
       </div>
@@ -291,9 +293,9 @@ export function AIProviderSettingsPanel() {
   );
 }
 
-function friendlyError(error: unknown) {
+function friendlyError(error: unknown, fallback: string) {
   if (!(error instanceof Error)) {
-    return "Request failed.";
+    return fallback;
   }
   try {
     const parsed = JSON.parse(error.message);

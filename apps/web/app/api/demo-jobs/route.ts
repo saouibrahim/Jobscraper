@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchLiveDemoJobs } from "@/lib/live-demo-jobs";
 
 const allowedRoles = new Set(["Product Engineer", "Data Analyst", "Marketing Manager", "UX Designer"]);
-const allowedCountries = new Set(["France", "United States", "United Kingdom", "Germany"]);
+const allowedCountries = new Set(["France", "United States", "United Kingdom"]);
 
 export async function GET(request: NextRequest) {
   const role = request.nextUrl.searchParams.get("role") ?? "Product Engineer";

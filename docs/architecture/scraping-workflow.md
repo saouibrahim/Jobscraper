@@ -26,10 +26,13 @@ Each connector has two identities:
 
 This prevents different companies using the same ATS from collapsing into one execution record.
 
-France is the first curated market pack. It currently includes:
+The launch catalog is curated for France, the United Kingdom, and the United
+States. It currently includes:
 
 - France Travail when its API credentials are configured.
 - Adzuna when its API credentials are configured.
+- Reed for United Kingdom searches when its Jobseeker API key is configured.
+- USAJOBS for United States federal roles when its credentials are configured.
 - Mistral AI public Lever postings.
 - Qonto public Lever postings.
 - Alan public Ashby postings.
@@ -37,11 +40,11 @@ France is the first curated market pack. It currently includes:
 
 APEC and Welcome to the Jungle are not currently returned as executable sources because JobScraper does not yet have production-ready adapters for them. They can be reintroduced only after a connector and live smoke test are added.
 
-The catalog also contains ten researched sites for every country exposed by
-Preferences. These 320 market candidates remain inactive until access-policy,
-parser, job-detail URL, and relevance checks pass. The active cross-market
-layer currently includes Adzuna-supported countries, Jooble when configured,
-Arbeitnow, three public remote APIs, and verified global employer ATS feeds.
+The catalog also contains researched future-market sites. Those candidates
+remain inactive until access-policy, parser, job-detail URL, and relevance
+checks pass. The active launch layer includes the configured France, UK, and US
+APIs, Jooble when configured, public remote APIs, and verified global employer
+ATS feeds.
 See `docs/research/job-source-market-inventory.md`.
 
 Restricted catalog entries require both a written permission reference and a
@@ -75,7 +78,7 @@ class SourceAdapter:
     async def normalize(self, raw_item): ...
 ```
 
-The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py). Adapter interfaces and registry entries live in [adapters.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/adapters.py) and [source_registry.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/source_registry.py). Public company-board parsers cover Greenhouse, Lever, Ashby, SmartRecruiters, Teamtailor, and generic career pages when a real employer board is known. Official API adapters cover France Travail, USAJOBS, Adzuna, and Jooble. Unsupported provider stubs are not shown as customer choices.
+The service scaffold starts with a generic Scrapling runner in [scrapling_runner.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/scrapling_runner.py). Adapter interfaces and registry entries live in [adapters.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/adapters.py) and [source_registry.py](A:/codeProjects/Jobscraper/services/scraper/app/jobscraper_scraper/source_registry.py). Public company-board parsers cover Greenhouse, Lever, Ashby, SmartRecruiters, Teamtailor, and generic career pages when a real employer board is known. Official or documented API adapters cover France Travail, USAJOBS, Adzuna, Reed, and Jooble. Unsupported provider stubs are not shown as customer choices.
 
 ## Current Scrapling Fetching Path
 
@@ -97,7 +100,24 @@ The current working public-feed parsers are:
 - France Travail API
 - USAJOBS API
 - Adzuna API
+- Reed Jobseeker API
 - Jooble REST API
+
+The normalization stage classifies work types from French and English titles,
+descriptions, and API fields. Supported classifications include
+internship/stage, apprenticeship/alternance, permanent/CDI, fixed-term/CDD,
+temporary/interim, full-time, part-time, contract, freelance, and volunteer.
+
+Broad API sources issue separate searches for up to three target roles. A
+single selected work type adds a market-aware qualifier (`stage` or
+`alternance` in France, `internship` or `apprenticeship` in English-speaking
+markets). Results are then merged, deduplicated, and passed through the strict
+title, location, and normalized work-type filters.
+
+La Bonne Alternance is excluded from commercial execution because its official
+API documentation limits the data service to non-profit use and forbids
+commercial resale or charging candidates for access. It requires a separate
+written agreement before it can be activated in this SaaS.
 
 Company-board parsers read JSON through Scrapling. Official-source adapters use
 their documented HTTP APIs. Both paths normalize each job, preserve the public

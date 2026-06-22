@@ -1,49 +1,74 @@
 import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
+import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { publicPageMetadata } from "@/lib/seo";
 
-const plans = [
-  {
-    name: "Free",
-    price: "$0",
-    description: "For one job seeker starting a structured search.",
-    cta: "Start free",
-    href: "/signup",
-    features: ["Automatic location-based job coverage", "3 ad-supported scrape starts per 24 hours", "CV analysis and matching", "Listing inbox and application pipeline", "Manual searches whenever you need them"]
-  },
-  {
-    name: "Pro",
-    price: "$15",
-    description: "For active searches across multiple markets.",
-    cta: "Choose Pro",
-    href: "/signup",
-    highlighted: true,
-    features: ["Automatic monitoring every 3 hours", "Broader market coverage as connectors are added", "No advertising", "CV-to-job scoring", "Priority support"]
-  },
-  {
-    name: "Enterprise Solutions",
-    price: "Custom",
-    description: "For schools, academies, formation centers, and placement teams.",
-    cta: "Discuss enterprise",
-    href: "/contact?topic=enterprise",
-    features: ["Custom market coverage", "Shared workflows", "Admin controls", "Priority onboarding", "Custom support"]
-  }
-];
+export async function generateMetadata(): Promise<Metadata> {
+  return publicPageMetadata("pricing", await getLocale(), "/pricing");
+}
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const t = await getTranslations("Pricing");
+  const plans = [
+    {
+      name: t("free"),
+      price: "$0",
+      description: t("freeBody"),
+      cta: t("startFree"),
+      href: "/signup",
+      features: [
+        t("features.locationCoverage"),
+        t("features.freeStarts"),
+        t("features.cvMatching"),
+        t("features.inboxPipeline"),
+        t("features.manualSearch")
+      ]
+    },
+    {
+      name: t("pro"),
+      price: "$15",
+      description: t("proBody"),
+      cta: t("choosePro"),
+      href: "/signup",
+      highlighted: true,
+      features: [
+        t("features.monitoring"),
+        t("features.broaderCoverage"),
+        t("features.noAds"),
+        t("features.cvScoring"),
+        t("features.prioritySupport")
+      ]
+    },
+    {
+      name: t("enterprise"),
+      price: t("custom"),
+      description: t("enterpriseBody"),
+      cta: t("discussEnterprise"),
+      href: "/contact?topic=enterprise",
+      features: [
+        t("features.customCoverage"),
+        t("features.sharedWorkflows"),
+        t("features.adminControls"),
+        t("features.priorityOnboarding"),
+        t("features.customSupport")
+      ]
+    }
+  ];
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <section className="border-b border-border bg-card">
         <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Pricing</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
           <h1 className="mx-auto mt-3 max-w-3xl text-4xl font-semibold tracking-normal sm:text-5xl">
-            Start simple, scale when your search gets serious.
+            {t("title")}
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-            Free stays genuinely useful for testing and occasional searches. Pro is built for active job seekers who want continuous monitoring and apply to opportunities every day.
+            {t("body")}
           </p>
         </div>
       </section>
@@ -61,14 +86,14 @@ export default function PricingPage() {
                 {plan.highlighted ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Popular
+                    {t("popular")}
                   </span>
                 ) : null}
               </div>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">{plan.description}</p>
               <div className="mt-5 flex items-end gap-1">
                 <span className="text-4xl font-semibold">{plan.price}</span>
-                <span className="pb-1 text-sm text-muted-foreground">{plan.price === "Custom" ? "" : "/month"}</span>
+                <span className="pb-1 text-sm text-muted-foreground">{plan.price === t("custom") ? "" : t("perMonth")}</span>
               </div>
               <Link
                 href={plan.href}
@@ -97,14 +122,14 @@ export default function PricingPage() {
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                Fair usage and cancellation
+                {t("fairUsage")}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Plans can be cancelled from billing settings after Stripe is connected. Listing and AI limits protect platform cost while keeping the user experience predictable.
+                {t("fairUsageBody")}
               </p>
             </div>
             <Link href="/refund-policy" className="inline-flex h-10 w-fit items-center rounded-lg border border-border bg-background px-3 text-sm font-semibold">
-              Refund policy
+              {t("refundPolicy")}
             </Link>
           </div>
         </section>

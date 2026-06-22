@@ -17,7 +17,7 @@ import {
   type ResumeRecord
 } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
-import { customerSafeErrorMessage, errorDetail, reportSupportEvent } from "@/lib/support";
+import { errorDetail, reportSupportEvent } from "@/lib/support";
 
 export function ResumeStudio() {
   const t = useTranslations("Resume");
@@ -51,9 +51,9 @@ export function ResumeStudio() {
           severity: "medium"
         });
         setStatusKind("error");
-        setStatus(customerSafeErrorMessage);
+        setStatus(t("genericError"));
       });
-  }, []);
+  }, [t]);
 
   async function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -127,11 +127,11 @@ export function ResumeStudio() {
         }
       });
       setStatusKind("error");
-      setStatus(resumeUploadErrorMessage(error));
+      setStatus(resumeUploadErrorMessage(error, t));
       notify({
         kind: "error",
-        title: "CV analysis failed",
-        message: resumeUploadErrorMessage(error)
+        title: t("analysisFailed"),
+        message: resumeUploadErrorMessage(error, t)
       });
     } finally {
       setIsSubmitting(false);
@@ -174,11 +174,11 @@ export function ResumeStudio() {
         context: { resumeId: resume.id }
       });
       setStatusKind("error");
-      setStatus(customerSafeErrorMessage);
+      setStatus(t("genericError"));
       notify({
         kind: "error",
         title: t("selectionNotSaved"),
-        message: customerSafeErrorMessage
+        message: t("genericError")
       });
     } finally {
       setIsMutatingResume(false);
@@ -213,11 +213,11 @@ export function ResumeStudio() {
           context: { resumeId: resume.id }
       });
       setStatusKind("error");
-      setStatus(customerSafeErrorMessage);
+      setStatus(t("genericError"));
       notify({
         kind: "error",
         title: t("notDeleted"),
-        message: customerSafeErrorMessage
+        message: t("genericError")
       });
       setResumePendingDelete(null);
     } finally {
@@ -552,22 +552,30 @@ function hasRequiredPreferences(preferences: JobSearchPreferences | null) {
   );
 }
 
-function resumeUploadErrorMessage(error: unknown) {
+function resumeUploadErrorMessage(
+  error: unknown,
+  t: ReturnType<typeof useTranslations<"Resume">>
+) {
   const detail = errorDetail(error);
-  if (
-    detail.includes("PDF") ||
-    detail.includes("DOCX") ||
-    detail.includes("CV") ||
-    detail.includes("resume") ||
-    detail.includes("macro") ||
-    detail.includes("encrypted") ||
-    detail.includes("executable") ||
-    detail.includes("readable text") ||
-    detail.includes("selectable text")
-  ) {
-    return detail;
+  const normalized = detail.toLowerCase();
+  if (normalized.includes("macro") || normalized.includes("executable")) {
+    return t("unsafeFile");
   }
-  return customerSafeErrorMessage;
+  if (normalized.includes("encrypted") || normalized.includes("password")) {
+    return t("encryptedFile");
+  }
+  if (normalized.includes("readable text") || normalized.includes("selectable text")) {
+    return t("unreadableFile");
+  }
+  if (
+    normalized.includes("pdf") ||
+    normalized.includes("docx") ||
+    normalized.includes("cv") ||
+    normalized.includes("resume")
+  ) {
+    return t("invalidFormat");
+  }
+  return t("genericError");
 }
 
 function StatusMessage({ kind, message }: { kind: "info" | "success" | "error"; message: string }) {

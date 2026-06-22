@@ -12,7 +12,8 @@ import {
   Target
 } from "lucide-react";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { LandingDemo } from "@/components/landing-demo";
 import {
@@ -23,6 +24,11 @@ import {
 } from "@/components/motion-primitives";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { publicPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return publicPageMetadata("home", await getLocale(), "/");
+}
 
 export default async function Home() {
   const t = await getTranslations("Home");
@@ -54,6 +60,10 @@ export default async function Home() {
           cvScoreLabel={t("crawler.cvScore")}
           locationLabel={t("crawler.location")}
           strongFitsLabel={t("crawler.strongFits")}
+          productEngineerLabel={t("crawler.productEngineer")}
+          backendDeveloperLabel={t("crawler.backendDeveloper")}
+          dataAnalystLabel={t("crawler.dataAnalyst")}
+          companyCareersLabel={t("crawler.companyCareers")}
         />
         <div className="hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-12 w-[1120px] max-w-[92vw] -translate-x-1/2 rounded-lg border border-border bg-card shadow-panel">
@@ -63,25 +73,25 @@ export default async function Home() {
                   <BriefcaseBusiness className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold">JobScraper command center</p>
-                  <p className="text-xs text-muted-foreground">Paris · Product Engineer · Remote OK</p>
+                  <p className="text-sm font-semibold">{t("hiddenDemo.commandCenter")}</p>
+                  <p className="text-xs text-muted-foreground">{t("hiddenDemo.search")}</p>
                 </div>
               </div>
               <div className="hidden items-center gap-2 md:flex">
                 <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
-                  182 new roles
+                  {t("hiddenDemo.newRoles")}
                 </span>
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  17 high matches
+                  {t("hiddenDemo.highMatches")}
                 </span>
               </div>
             </div>
             <div className="grid gap-4 p-5 lg:grid-cols-[1.2fr_0.8fr]">
               <div className="grid gap-3">
                 {[
-                  ["Senior Product Engineer", "Mistral AI", "96%", "Company page"],
-                  ["Full Stack Engineer", "Qonto", "93%", "Welcome to the Jungle"],
-                  ["Backend Platform Engineer", "Doctolib", "89%", "APEC"]
+                  [t("hiddenDemo.seniorProductEngineer"), "Mistral AI", "96%", t("hiddenDemo.companyPage")],
+                  [t("hiddenDemo.fullStackEngineer"), "Qonto", "93%", "Welcome to the Jungle"],
+                  [t("hiddenDemo.backendPlatformEngineer"), "Doctolib", "89%", "APEC"]
                 ].map(([title, company, score, source]) => (
                   <div key={title} className="rounded-lg border border-border bg-background p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -103,20 +113,20 @@ export default async function Home() {
                 <div className="rounded-lg border border-border bg-background p-4">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <FileSearch className="h-4 w-4 text-primary" />
-                    CV analysis
+                    {t("hiddenDemo.cvAnalysis")}
                   </div>
                   <p className="mt-3 text-3xl font-semibold">87</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Strong profile, add measurable impact to top projects.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("hiddenDemo.profileAdvice")}</p>
                 </div>
                 <div className="rounded-lg border border-border bg-background p-4">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <BellRing className="h-4 w-4 text-accent" />
-                    Follow-up queue
+                    {t("hiddenDemo.followUpQueue")}
                   </div>
                   <div className="mt-3 grid gap-2 text-xs text-muted-foreground">
-                    <span>3 interviews to prepare</span>
-                    <span>5 applications need a check-in</span>
-                    <span>12 saved roles ready to apply</span>
+                    <span>{t("hiddenDemo.interviews")}</span>
+                    <span>{t("hiddenDemo.checkIns")}</span>
+                    <span>{t("hiddenDemo.savedRoles")}</span>
                   </div>
                 </div>
               </div>
@@ -220,16 +230,24 @@ export default async function Home() {
 function HeroCrawlerScene({
   cvScoreLabel,
   locationLabel,
-  strongFitsLabel
+  strongFitsLabel,
+  productEngineerLabel,
+  backendDeveloperLabel,
+  dataAnalystLabel,
+  companyCareersLabel
 }: {
   cvScoreLabel: string;
   locationLabel: string;
   strongFitsLabel: string;
+  productEngineerLabel: string;
+  backendDeveloperLabel: string;
+  dataAnalystLabel: string;
+  companyCareersLabel: string;
 }) {
   const jobCards = [
-    { title: "Product Engineer", source: "Company careers", score: "96%", className: "crawler-job-card crawler-job-card-a" },
-    { title: "Backend Developer", source: "Welcome to the Jungle", score: "91%", className: "crawler-job-card crawler-job-card-b" },
-    { title: "Data Analyst", source: "France Travail", score: "84%", className: "crawler-job-card crawler-job-card-c" }
+    { title: productEngineerLabel, source: companyCareersLabel, score: "96%", className: "crawler-job-card crawler-job-card-a" },
+    { title: backendDeveloperLabel, source: "Welcome to the Jungle", score: "91%", className: "crawler-job-card crawler-job-card-b" },
+    { title: dataAnalystLabel, source: "France Travail", score: "84%", className: "crawler-job-card crawler-job-card-c" }
   ];
 
   return (

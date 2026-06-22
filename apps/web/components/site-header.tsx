@@ -24,7 +24,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/92 backdrop-blur">
       <div className="mx-auto flex h-16 w-full min-w-0 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-3" aria-label="JobScraper home">
+        <Link href="/" className="flex items-center gap-3" aria-label={t("home")}>
           <BrandMark />
           <span className="hidden sm:block">
             <span className="block text-sm font-semibold">JobScraper</span>
@@ -72,7 +72,7 @@ export function SiteHeader() {
         {isOpen ? (
           <m.nav
             className="overflow-hidden border-t border-border bg-background p-4 md:hidden"
-            aria-label="Mobile navigation"
+            aria-label={t("mobileNavigation")}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}

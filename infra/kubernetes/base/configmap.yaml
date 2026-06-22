@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobscraper-config
+  namespace: jobscraper
+data:
+  ENVIRONMENT: production
+  API_URL: http://api:8000
+  SCRAPER_URL: http://scraper:8010
+  AI_URL: http://ai:8020
+  JOBSCRAPER_API_AI_URL: http://ai:8020
+  JOBSCRAPER_API_SCRAPER_URL: http://scraper:8010
+  JOBSCRAPER_API_AUTH_PROVIDER: clerk
+  JOBSCRAPER_API_AUTH_REQUIRED: "true"
+  FRANCE_TRAVAIL_RATE_LIMIT_PER_SECOND: "8"
+  FRANCE_TRAVAIL_CACHE_TTL_SECONDS: "120"
+  FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS: "60"
+  FRANCE_TRAVAIL_MAX_RETRIES: "3"
+  FRANCE_TRAVAIL_REQUIRE_REDIS: "true"

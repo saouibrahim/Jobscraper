@@ -1,17 +1,35 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { siteUrl } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "JobScraper | Powerful job search automation",
-  description: "Find relevant jobs, check real sources, organize listings, rank opportunities, and manage applications faster.",
-  icons: {
-    icon: "/brand/jobscraper-mark.png",
-    apple: "/brand/jobscraper-mark.png"
-  }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return {
+    metadataBase: siteUrl(),
+    title: {
+      default: t("title"),
+      template: "%s | JobScraper"
+    },
+    description: t("description"),
+    applicationName: "JobScraper",
+    alternates: {
+      canonical: "/"
+    },
+    openGraph: {
+      type: "website",
+      siteName: "JobScraper",
+      title: t("title"),
+      description: t("description")
+    },
+    icons: {
+      icon: "/brand/jobscraper-mark.png",
+      apple: "/brand/jobscraper-mark.png"
+    }
+  };
+}
 
 export default async function RootLayout({
   children
@@ -32,7 +50,7 @@ export default async function RootLayout({
   `;
 
   return (
-    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

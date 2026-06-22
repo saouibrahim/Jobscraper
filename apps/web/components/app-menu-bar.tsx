@@ -35,21 +35,22 @@ const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
 
 export function AppMenuBar() {
   const t = useTranslations("AppNavigation");
+  const authT = useTranslations("Auth");
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-navy text-white shadow-soft">
       <div className="flex min-h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="JobScraper home">
+        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label={t("home")}>
           <BrandMark />
           <span className="hidden sm:block">
             <span className="block text-sm font-semibold">JobScraper</span>
-            <span className="block text-xs text-white/65">Job search workspace</span>
+            <span className="block text-xs text-white/65">{t("workspace")}</span>
           </span>
         </Link>
 
-        <nav className="hidden min-w-0 flex-1 gap-1 overflow-x-auto py-2 md:flex" aria-label="Application menu">
+        <nav className="hidden min-w-0 flex-1 gap-1 overflow-x-auto py-2 md:flex" aria-label={t("applicationMenu")}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);
@@ -79,8 +80,8 @@ export function AppMenuBar() {
             className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
               isActive(pathname, "/app/profile") ? "bg-primary text-primary-foreground" : "border-white/15 text-white/70 hover:bg-white/10 hover:text-white"
             }`}
-            aria-label="Profile"
-            title="Profile"
+            aria-label={t("profile")}
+            title={t("profile")}
           >
             <UserRound className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -89,12 +90,12 @@ export function AppMenuBar() {
             className={`hidden h-10 w-10 items-center justify-center rounded-lg border border-border transition sm:inline-flex ${
               isActive(pathname, "/app/settings") ? "bg-primary text-primary-foreground" : "border-white/15 text-white/70 hover:bg-white/10 hover:text-white"
             }`}
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t("settings")}
+            title={t("settings")}
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <LogoutButton />
+          <LogoutButton label={authT("logout")} loadingLabel={authT("signingOut")} />
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((current) => !current)}
@@ -110,7 +111,7 @@ export function AppMenuBar() {
         {isMobileMenuOpen ? (
           <m.nav
             className="overflow-hidden border-t border-white/10 bg-navy p-3 md:hidden"
-            aria-label="Mobile application menu"
+            aria-label={t("mobileMenu")}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -166,15 +167,15 @@ function tourId(href: string) {
   return ids[href];
 }
 
-function LogoutButton() {
+function LogoutButton({ label, loadingLabel }: { label: string; loadingLabel: string }) {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-    return <LocalLogoutButton />;
+    return <LocalLogoutButton label={label} loadingLabel={loadingLabel} />;
   }
 
-  return <ClerkLogoutButton />;
+  return <ClerkLogoutButton label={label} loadingLabel={loadingLabel} />;
 }
 
-function ClerkLogoutButton() {
+function ClerkLogoutButton({ label, loadingLabel }: { label: string; loadingLabel: string }) {
   const { signOut } = useClerk();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -189,13 +190,13 @@ function ClerkLogoutButton() {
 
   return (
     <>
-      {isSigningOut ? <LoadingOverlay message="Signing you out" /> : null}
-      <LogoutControl onClick={logout} />
+      {isSigningOut ? <LoadingOverlay message={loadingLabel} /> : null}
+      <LogoutControl onClick={logout} label={label} />
     </>
   );
 }
 
-function LocalLogoutButton() {
+function LocalLogoutButton({ label, loadingLabel }: { label: string; loadingLabel: string }) {
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   function logout() {
@@ -209,20 +210,20 @@ function LocalLogoutButton() {
 
   return (
     <>
-      {isSigningOut ? <LoadingOverlay message="Signing you out" /> : null}
-      <LogoutControl onClick={logout} />
+      {isSigningOut ? <LoadingOverlay message={loadingLabel} /> : null}
+      <LogoutControl onClick={logout} label={label} />
     </>
   );
 }
 
-function LogoutControl({ onClick }: { onClick: () => void | Promise<void> }) {
+function LogoutControl({ onClick, label }: { onClick: () => void | Promise<void>; label: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white"
-      aria-label="Log out"
-      title="Log out"
+      aria-label={label}
+      title={label}
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
     </button>

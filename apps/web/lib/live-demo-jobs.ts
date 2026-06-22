@@ -8,8 +8,8 @@ export type LiveDemoJob = {
   source: string;
   applyUrl: string;
   relevanceScore: number;
-  posted: string;
-  salary: string;
+  posted: string | null;
+  salary: string | null;
   tags: string[];
 };
 
@@ -63,7 +63,6 @@ const countryTerms: Record<string, string[]> = {
     "remote - us"
   ],
   "United Kingdom": ["united kingdom", "uk", "london", "manchester", "cambridge", "oxford"],
-  Germany: ["germany", "berlin", "munich", "hamburg", "frankfurt"]
 };
 
 export async function fetchLiveDemoJobs(role: string, country: string, limit = 2) {
@@ -167,7 +166,7 @@ function calculateRelevance(job: NormalizedJob, role: string, country: string) {
   const countryMatches = (countryTerms[country] ?? [country.toLowerCase()]).filter((term) => text.includes(term));
   const titleScore = roleMatches.some((term) => title.includes(term)) ? 45 : roleMatches.length > 0 ? 30 : 8;
   const locationScore = countryMatches.length > 0 ? 30 : 5;
-  const freshnessScore = job.posted === "Recently published" ? 10 : 15;
+  const freshnessScore = job.posted ? 15 : 10;
   return Math.min(96, titleScore + locationScore + freshnessScore + Math.min(job.tags.length * 2, 6));
 }
 
@@ -189,8 +188,8 @@ function parseGreenhouse(payload: unknown): NormalizedJob[] {
         location,
         source: "Greenhouse",
         applyUrl: value.absolute_url,
-        posted: formatDate(value.updated_at),
-        salary: "Salary shown on listing when published",
+        posted: parseDate(value.updated_at),
+        salary: null,
         tags: departments.slice(0, 3),
         description: typeof value.content === "string" ? value.content : ""
       })
@@ -218,7 +217,7 @@ function parseLever(payload: unknown): NormalizedJob[] {
         location: typeof categories.location === "string" ? categories.location : "Location not published",
         source: "Lever",
         applyUrl: value.hostedUrl,
-        posted: formatDate(value.createdAt),
+        posted: parseDate(value.createdAt),
         salary: formatLeverSalary(value.salaryRange),
         tags: tags.slice(0, 3),
         description: typeof value.descriptionPlain === "string" ? value.descriptionPlain : ""
@@ -252,8 +251,8 @@ function parseAshby(payload: unknown): NormalizedJob[] {
         location: typeof value.location === "string" ? value.location : "Location not published",
         source: "Ashby",
         applyUrl: value.jobUrl,
-        posted: formatDate(value.publishedAt),
-        salary: typeof compensation === "string" ? compensation : "Salary shown on listing when published",
+        posted: parseDate(value.publishedAt),
+        salary: typeof compensation === "string" ? compensation : null,
         tags: tags.slice(0, 3),
         description: typeof value.descriptionPlain === "string" ? value.descriptionPlain : ""
       })
@@ -290,8 +289,8 @@ function parseSmartRecruiters(payload: unknown): NormalizedJob[] {
         location: location || "Location not published",
         source: "SmartRecruiters",
         applyUrl: `https://jobs.smartrecruiters.com/SmartRecruiters/${value.id}-${slug}`,
-        posted: formatDate(value.releasedDate),
-        salary: "Salary shown on listing when published",
+        posted: parseDate(value.releasedDate),
+        salary: null,
         tags: tags.slice(0, 3),
         description: ""
       })
@@ -316,7 +315,7 @@ function normalize(job: Omit<NormalizedJob, "searchableText"> & { description: s
   };
 }
 
-function formatDate(value: unknown) {
+function parseDate(value: unknown) {
   const numeric = typeof value === "number" ? value : Number.NaN;
   const date = typeof value === "string"
     ? new Date(value)
@@ -324,20 +323,20 @@ function formatDate(value: unknown) {
       ? new Date(numeric)
       : null;
   if (!date || Number.isNaN(date.getTime())) {
-    return "Recently published";
+    return null;
   }
-  return `Updated ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date)}`;
+  return date.toISOString();
 }
 
 function formatLeverSalary(value: unknown) {
   if (!isRecord(value)) {
-    return "Salary shown on listing when published";
+    return null;
   }
   const min = typeof value.min === "number" ? value.min : null;
   const max = typeof value.max === "number" ? value.max : null;
   const currency = typeof value.currency === "string" ? value.currency : "";
   if (min === null || max === null) {
-    return "Salary shown on listing when published";
+    return null;
   }
   return `${currency} ${Math.round(min).toLocaleString()}-${Math.round(max).toLocaleString()}`.trim();
 }

@@ -36,7 +36,7 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
       applications.map((application) => ({
         ...application,
         stage: stageOverrides[application.id] ?? application.stage,
-        nextStep: stageOverrides[application.id] ? nextStep(stageOverrides[application.id], t) : application.nextStep
+        nextStep: nextStep(stageOverrides[application.id] ?? application.stage, t)
       })),
     [applications, stageOverrides, t]
   );

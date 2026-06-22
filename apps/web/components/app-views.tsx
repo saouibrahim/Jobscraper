@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
@@ -112,6 +113,7 @@ function appInitialDashboard(initialDashboard: DashboardResult): DashboardResult
 }
 
 function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; isRefreshing: boolean }) {
+  const t = useTranslations("Loading");
   if (isRefreshing) {
     return <LoadingSpinner />;
   }
@@ -122,21 +124,22 @@ function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; i
 
   return (
     <p className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
-      Live workspace data could not be reached yet.{dashboard.error ? ` ${dashboard.error}` : ""}
+      {t("workspaceUnavailable")}
     </p>
   );
 }
 
 function LoadingSpinner() {
+  const t = useTranslations("Loading");
   return (
     <div
       className="fixed right-4 top-20 z-50 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card/95 shadow-soft backdrop-blur"
       role="status"
-      aria-label="Loading workspace data"
-      title="Loading"
+      aria-label={t("workspaceData")}
+      title={t("loading")}
     >
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-primary" />
-      <span className="sr-only">Loading workspace data</span>
+      <span className="sr-only">{t("workspaceData")}</span>
     </div>
   );
 }

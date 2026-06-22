@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { createDemoSession, saveSession } from "@/lib/client-api";
 
 export function LoginForm() {
+  const t = useTranslations("Auth");
   const router = useRouter();
   const [name, setName] = useState("Ibrahim");
   const [email, setEmail] = useState("demo@jobscraper.local");
@@ -24,7 +26,7 @@ export function LoginForm() {
       setStatus(session.message);
       router.push("/app/job-preferences");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Unable to create session");
+      setStatus(error instanceof Error ? error.message : t("unableSession"));
     } finally {
       setIsSubmitting(false);
     }
@@ -32,11 +34,11 @@ export function LoginForm() {
 
   return (
     <>
-      {isSubmitting ? <LoadingOverlay message="Signing you in" /> : null}
+      {isSubmitting ? <LoadingOverlay message={t("signingIn")} /> : null}
       <form onSubmit={submit} className="mx-auto max-w-xl rounded-lg border border-border bg-card p-5 shadow-soft">
         <div className="grid gap-4">
           <label className="grid gap-2 text-sm font-medium">
-            Name
+            {t("name")}
             <input
               className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               value={name}
@@ -45,7 +47,7 @@ export function LoginForm() {
             />
           </label>
           <label className="grid gap-2 text-sm font-medium">
-            Email
+            {t("email")}
             <input
               className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               type="email"
@@ -62,13 +64,13 @@ export function LoginForm() {
             onChange={(event) => setRememberMe(event.target.checked)}
             className="h-4 w-4 accent-primary"
           />
-          Remember me on this device
+          {t("rememberMe")}
         </label>
         <button
           className="mt-5 h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           disabled={isSubmitting}
         >
-          {isSubmitting ? "Creating session..." : "Continue"}
+          {isSubmitting ? t("creatingSession") : t("continue")}
         </button>
         {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
       </form>

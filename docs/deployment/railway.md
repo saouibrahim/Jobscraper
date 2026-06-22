@@ -150,6 +150,45 @@ For lower AI costs during launch, start with `gpt-4o-mini` or DeepSeek. Keep the
 
 ## Scraper Service Variables
 
+Keep the scraper connected to the same production Redis service used by the
+other backend services. France Travail coordination is shared through Redis,
+so multiple scraper replicas remain inside the provider's 10 calls/second
+allowance:
+
+```env
+FRANCE_TRAVAIL_RATE_LIMIT_PER_SECOND=8
+FRANCE_TRAVAIL_CACHE_TTL_SECONDS=120
+FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS=60
+FRANCE_TRAVAIL_MAX_RETRIES=3
+FRANCE_TRAVAIL_REQUIRE_REDIS=true
+```
+
+The API credentials and these coordination values belong on the Railway
+scraper service. Keeping copies on the API service is harmless, but the
+scraper is the service that makes the outbound France Travail requests.
+
+## Sentry
+
+Use a separate Sentry project and DSN for each Railway service:
+
+```env
+SENTRY_DSN=https://YOUR_SERVICE_DSN
+SENTRY_ENVIRONMENT=production
+```
+
+Recommended trace sampling:
+
+```text
+API:     SENTRY_TRACES_SAMPLE_RATE=0.1
+AI:      SENTRY_TRACES_SAMPLE_RATE=0.1
+Scraper: SENTRY_TRACES_SAMPLE_RATE=0.05
+```
+
+Error events are not sampled. JobScraper disables default PII collection,
+request bodies, local variables, Sentry logs, and profiling. It also filters
+CV content, authorization data, cookies, provider credentials, API keys, and
+sensitive URL query parameters before sending an event.
+
 Set these on `jobscraper-scraper`:
 
 ```env

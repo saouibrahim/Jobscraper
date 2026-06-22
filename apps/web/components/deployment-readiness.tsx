@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, ServerCog } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { getDeploymentReadiness, getProfile, type DeploymentReadiness, type UserProfile } from "@/lib/client-api";
 
 export function DeploymentReadinessPanel() {
+  const t = useTranslations("Deployment");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [readiness, setReadiness] = useState<DeploymentReadiness | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function DeploymentReadinessPanel() {
         }
       } catch (unknownError) {
         if (!cancelled) {
-          setError(unknownError instanceof Error ? unknownError.message : "Unable to load deployment readiness.");
+          setError(unknownError instanceof Error ? unknownError.message : t("loadError"));
         }
       }
     }
@@ -32,7 +34,7 @@ export function DeploymentReadinessPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   if (!profile?.permissions.includes("platform:admin")) {
     return null;
@@ -42,9 +44,9 @@ export function DeploymentReadinessPanel() {
     <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Deployment</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">Production readiness</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Owner-only checklist for the external services needed before launch.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("body")}</p>
         </div>
         {readiness ? (
           <span
@@ -55,7 +57,7 @@ export function DeploymentReadinessPanel() {
             }`}
           >
             <ServerCog className="h-3.5 w-3.5" aria-hidden="true" />
-            {readiness.ready ? "Ready" : "Needs setup"}
+            {readiness.ready ? t("ready") : t("needsSetup")}
           </span>
         ) : null}
       </div>

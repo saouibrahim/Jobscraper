@@ -14,8 +14,11 @@ from .models import (
     ResumeParseRequest,
     ResumeParseResponse,
 )
+from .observability import init_sentry
 from .provider import analyze_resume, test_active_provider
 from .scoring import score_job
+
+init_sentry()
 
 app = FastAPI(
     title="JobScraper AI Service",
