@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import {
   createRewardedAdSession,
   grantRewardedAdSession,
+  recordProductEvent,
   type RewardedAdSession
 } from "@/lib/client-api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
@@ -88,6 +89,9 @@ export function RewardedScrapeButton({
       }
       setSession(nextSession);
       setIsOpen(true);
+      void recordProductEvent("ad_modal_opened", {
+        session_id: nextSession.session_id
+      });
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -100,6 +104,15 @@ export function RewardedScrapeButton({
     } finally {
       setIsUnlocking(false);
     }
+  }
+
+  function closeModal() {
+    if (session) {
+      void recordProductEvent("ad_closed", {
+        session_id: session.session_id
+      });
+    }
+    setIsOpen(false);
   }
 
   async function watchAndStart() {
@@ -169,7 +182,7 @@ export function RewardedScrapeButton({
               </div>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={closeModal}
                 disabled={isUnlocking}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-border"
                 aria-label={t("close")}
@@ -190,7 +203,7 @@ export function RewardedScrapeButton({
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={closeModal}
                 disabled={isUnlocking}
                 className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold"
               >

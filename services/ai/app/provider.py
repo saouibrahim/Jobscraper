@@ -124,8 +124,15 @@ async def _analyze_with_openai(
         logger.warning("OpenAI resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_chat_completion_text(response.json())
-    return _response_from_output_text(output_text, active, text, "OpenAI")
+    data = response.json()
+    output_text = _extract_chat_completion_text(data)
+    return _response_from_output_text(
+        output_text,
+        active,
+        text,
+        "OpenAI",
+        usage=_usage_from_payload(data),
+    )
 
 
 async def _analyze_with_anthropic(
@@ -157,8 +164,15 @@ async def _analyze_with_anthropic(
         logger.warning("Anthropic resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_anthropic_text(response.json())
-    return _response_from_output_text(output_text, active, text, "Anthropic")
+    data = response.json()
+    output_text = _extract_anthropic_text(data)
+    return _response_from_output_text(
+        output_text,
+        active,
+        text,
+        "Anthropic",
+        usage=_usage_from_payload(data),
+    )
 
 
 async def _analyze_with_mistral(
@@ -184,8 +198,15 @@ async def _analyze_with_mistral(
         logger.warning("Mistral resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_chat_completion_text(response.json())
-    return _response_from_output_text(output_text, active, text, "Mistral")
+    data = response.json()
+    output_text = _extract_chat_completion_text(data)
+    return _response_from_output_text(
+        output_text,
+        active,
+        text,
+        "Mistral",
+        usage=_usage_from_payload(data),
+    )
 
 
 async def _analyze_with_deepseek(
@@ -215,8 +236,15 @@ async def _analyze_with_deepseek(
         logger.warning("DeepSeek resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_chat_completion_text(response.json())
-    return _response_from_output_text(output_text, active, text, "DeepSeek")
+    data = response.json()
+    output_text = _extract_chat_completion_text(data)
+    return _response_from_output_text(
+        output_text,
+        active,
+        text,
+        "DeepSeek",
+        usage=_usage_from_payload(data),
+    )
 
 
 async def _analyze_with_custom_provider(
@@ -245,8 +273,15 @@ async def _analyze_with_custom_provider(
         logger.warning("Custom AI resume analysis request failed", exc_info=exc)
         return None, reason
 
-    output_text = _extract_chat_completion_text(response.json())
-    return _response_from_output_text(output_text, active, text, "Custom AI provider")
+    data = response.json()
+    output_text = _extract_chat_completion_text(data)
+    return _response_from_output_text(
+        output_text,
+        active,
+        text,
+        "Custom AI provider",
+        usage=_usage_from_payload(data),
+    )
 
 
 def _resume_prompt(text: str) -> dict[str, Any]:
@@ -435,6 +470,7 @@ def _response_from_output_text(
     active: ActiveAISettings,
     source_text: str,
     provider_label: str,
+    usage: tuple[int, int] = (0, 0),
 ) -> tuple[ResumeAnalyzeResponse | None, str | None]:
     if not output_text:
         return None, f"{provider_label} returned a response without readable output text."
@@ -463,8 +499,27 @@ def _response_from_output_text(
         provider=active.provider.value,
         model=active.model,
         provider_error=None,
+        input_tokens=usage[0],
+        output_tokens=usage[1],
         analyzed_at=datetime.now(timezone.utc),
     ), None
+
+
+def _usage_from_payload(payload: dict[str, Any]) -> tuple[int, int]:
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return 0, 0
+    return (
+        _non_negative_int(usage.get("prompt_tokens") or usage.get("input_tokens")),
+        _non_negative_int(usage.get("completion_tokens") or usage.get("output_tokens")),
+    )
+
+
+def _non_negative_int(value: object) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _provider_error_message(provider_name: str, response: httpx.Response) -> str:

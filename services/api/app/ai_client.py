@@ -47,6 +47,8 @@ async def analyze_resume_with_ai_service(
         provider=data.get("provider", "ai-service"),
         model=data.get("model"),
         provider_error=data.get("provider_error"),
+        input_tokens=data.get("input_tokens", 0),
+        output_tokens=data.get("output_tokens", 0),
         analyzed_at=datetime.fromisoformat(analyzed_at)
         if isinstance(analyzed_at, str)
         else datetime.now().astimezone(),

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ShieldCheck,
   Settings,
   SlidersHorizontal,
   UserRound,
@@ -18,12 +19,13 @@ import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { getProfile } from "@/lib/client-api";
 
 const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "dashboard", icon: LayoutDashboard },
@@ -38,6 +40,24 @@ export function AppMenuBar() {
   const authT = useTranslations("Auth");
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const visibleNavItems = isPlatformAdmin
+    ? [...navItems, { href: "/app/admin", label: "admin", icon: ShieldCheck }]
+    : navItems;
+
+  useEffect(() => {
+    let cancelled = false;
+    getProfile()
+      .then((profile) => {
+        if (!cancelled) {
+          setIsPlatformAdmin(profile.permissions.includes("platform:admin"));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-navy text-white shadow-soft">
@@ -51,7 +71,7 @@ export function AppMenuBar() {
         </Link>
 
         <nav className="hidden min-w-0 flex-1 gap-1 overflow-x-auto py-2 md:flex" aria-label={t("applicationMenu")}>
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);
             return (
@@ -118,7 +138,7 @@ export function AppMenuBar() {
             transition={{ duration: 0.24 }}
           >
             <div className="grid grid-cols-2 gap-2">
-              {[...navItems, { href: "/app/profile", label: "profile", icon: UserRound }, { href: "/app/settings", label: "settings", icon: Settings }].map((item) => {
+              {[...visibleNavItems, { href: "/app/profile", label: "profile", icon: UserRound }, { href: "/app/settings", label: "settings", icon: Settings }].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(pathname, item.href);
                 return (
@@ -161,6 +181,7 @@ function tourId(href: string) {
     "/app/resumes": "cv-studio",
     "/app/listings": "listings",
     "/app/applications": "pipeline",
+    "/app/admin": "admin",
     "/app/profile": "profile",
     "/app/settings": "settings"
   };

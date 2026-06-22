@@ -104,6 +104,22 @@ class JobSearchPreferencesUpdate(BaseModel):
     visa_sponsorship_required: bool | None = None
 
 
+class ProfilePreferencesUpdate(BaseModel):
+    profile: UserProfileUpdate
+    preferences: JobSearchPreferencesUpdate
+
+
+class ProfilePreferencesRead(BaseModel):
+    profile: UserProfile
+    preferences: JobSearchPreferences
+
+
+class ProductEventCreate(BaseModel):
+    event_name: str = Field(min_length=1, max_length=80)
+    event_key: str | None = Field(default=None, max_length=160)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class TenantPlan(str, Enum):
     starter = "starter"
     growth = "growth"
@@ -541,6 +557,8 @@ class ResumeAnalysisRead(BaseModel):
     provider: str = "local"
     model: str | None = None
     provider_error: str | None = None
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
     analyzed_at: datetime
 
 

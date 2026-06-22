@@ -29,6 +29,7 @@
     "pipeline": "Pipeline",
     "profile": "Profile",
     "settings": "Settings",
+    "admin": "Owner",
     "home": "JobScraper home",
     "workspace": "Job search workspace",
     "applicationMenu": "Application menu",

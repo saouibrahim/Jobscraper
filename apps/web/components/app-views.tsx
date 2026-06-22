@@ -7,16 +7,11 @@ import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { ListingsTable } from "@/components/listings-table";
-import { WorkspaceLoading } from "@/components/workspace-loading";
 import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isInitialLoading, isRefreshing } = useLiveDashboardData(initialDashboard);
-
-  if (isInitialLoading) {
-    return <WorkspaceLoading fullScreen />;
-  }
+  const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame title="Dashboard" eyebrow="Job search progress">
@@ -27,7 +22,7 @@ export function DashboardView({ initialDashboard }: { initialDashboard: Dashboar
 }
 
 export function ListingsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,10 +32,6 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
       setActiveRunId(runId);
     });
   }, []);
-
-  if (isInitialLoading) {
-    return <WorkspaceLoading fullScreen />;
-  }
 
   return (
     <AppFrame title="Listings" eyebrow="Job inbox">
@@ -56,11 +47,7 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 }
 
 export function ApplicationsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isInitialLoading, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
-
-  if (isInitialLoading) {
-    return <WorkspaceLoading fullScreen />;
-  }
+  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame title="Applications" eyebrow="CRM pipeline">
@@ -71,37 +58,40 @@ export function ApplicationsView({ initialDashboard }: { initialDashboard: Dashb
 }
 
 function useLiveDashboardData(initialDashboard: DashboardResult) {
-  const hasAuthoritativeInitialData = initialDashboard.mode === "api";
   const [dashboard, setDashboard] = useState(() => appInitialDashboard(initialDashboard));
-  const [hasResolved, setHasResolved] = useState(hasAuthoritativeInitialData);
-  const [isRefreshing, setIsRefreshing] = useState(!hasAuthoritativeInitialData);
+  const [isRefreshing, setIsRefreshing] = useState(
+    initialDashboard.mode === "loading" || initialDashboard.mode === "error"
+  );
 
-  const refresh = useCallback(async () => {
+  const loadDashboard = useCallback(async (force: boolean) => {
     setIsRefreshing(true);
     try {
-      setDashboard(await getDashboardClientData());
+      setDashboard(await getDashboardClientData({ force }));
     } finally {
       setIsRefreshing(false);
-      setHasResolved(true);
     }
   }, []);
 
   useEffect(() => {
+    if (initialDashboard.mode === "api" || initialDashboard.mode === "partial") {
+      return;
+    }
     queueMicrotask(() => {
-      void refresh();
+      void loadDashboard(false);
     });
-  }, [refresh]);
+  }, [initialDashboard.mode, loadDashboard]);
+
+  const refresh = useCallback(() => loadDashboard(true), [loadDashboard]);
 
   return {
     dashboard,
-    isInitialLoading: !hasResolved,
-    isRefreshing: hasResolved && isRefreshing,
+    isRefreshing,
     refresh
   };
 }
 
 function appInitialDashboard(initialDashboard: DashboardResult): DashboardResult {
-  if (initialDashboard.mode === "api") {
+  if (initialDashboard.mode === "api" || initialDashboard.mode === "partial") {
     return initialDashboard;
   }
 

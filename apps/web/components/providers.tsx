@@ -50,8 +50,6 @@ function ConfiguredProviders({ children }: { children: React.ReactNode }) {
         }}
         signInUrl="/login"
         signUpUrl="/signup"
-        signInForceRedirectUrl={appHomeUrl}
-        signUpForceRedirectUrl={appHomeUrl}
         signInFallbackRedirectUrl={appHomeUrl}
         signUpFallbackRedirectUrl={appHomeUrl}
       >

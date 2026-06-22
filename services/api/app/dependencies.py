@@ -1,15 +1,22 @@
 from collections.abc import Generator
+from threading import RLock
+from time import monotonic
 
 from fastapi import HTTPException, Request, status
 
 from app.auth import bearer_token, resolve_clerk_identity
 from app.config import settings
+from app.email_service import queue_welcome
+from app.operations_store import OperationsStore
 from app.repository import InMemoryRepository, reset_request_context, set_request_context
 from app.state_store import FileStateStore, PostgresStateStore, StateStore
 
 
 repository = InMemoryRepository()
+operations_store = OperationsStore(settings.state_database_url)
 state_store: StateStore | None = None
+_refresh_lock = RLock()
+_last_refresh_at = 0.0
 
 if settings.state_database_url:
     state_store = PostgresStateStore(settings.state_database_url)
@@ -28,9 +35,28 @@ def persist_repository_state() -> None:
         state_store.save(repository.snapshot())
 
 
+def refresh_repository_state(max_age_seconds: float = 1.0) -> None:
+    global _last_refresh_at
+    if not isinstance(state_store, PostgresStateStore):
+        return
+    now = monotonic()
+    if now - _last_refresh_at < max_age_seconds:
+        return
+    with _refresh_lock:
+        now = monotonic()
+        if now - _last_refresh_at < max_age_seconds:
+            return
+        payload = state_store.load_entities()
+        payload["source_catalog"] = repository.snapshot().get("source_catalog", {})
+        repository.load_snapshot(payload)
+        _last_refresh_at = now
+
+
 async def get_repository(request: Request) -> Generator[InMemoryRepository, None, None]:
     context_tokens = None
+    request_succeeded = False
     try:
+        refresh_repository_state()
         token = bearer_token(request)
         if _is_valid_cron_request(request):
             pass
@@ -53,12 +79,28 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
                 )
         elif token and settings.auth_provider.lower() == "clerk":
             identity = await resolve_clerk_identity(token)
+            is_new_user = not repository.identity_user_exists(identity.subject)
             profile = repository.ensure_identity_user(
                 subject=identity.subject,
                 email=identity.email,
                 name=identity.name,
             )
             context_tokens = set_request_context(profile.id, profile.tenant_id)
+            if is_new_user:
+                persist_repository_state()
+                operations_store.record_event(
+                    "user_created",
+                    user_id=profile.id,
+                    tenant_id=profile.tenant_id,
+                    event_key=f"user-created:{profile.id}",
+                )
+                queue_welcome(
+                    operations_store,
+                    user_id=profile.id,
+                    tenant_id=profile.tenant_id,
+                    email=profile.email,
+                    name=profile.name,
+                )
         elif token and settings.auth_required:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -71,8 +113,9 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
             )
 
         yield repository
+        request_succeeded = True
     finally:
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        if request_succeeded and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             persist_repository_state()
         if context_tokens is not None:
             reset_request_context(context_tokens)
@@ -81,7 +124,13 @@ async def get_repository(request: Request) -> Generator[InMemoryRepository, None
 def _is_valid_cron_request(request: Request) -> bool:
     if not settings.cron_secret:
         return False
-    if not request.url.path.endswith("/scrape-runs/scheduled"):
+    if not request.url.path.endswith(
+        (
+            "/scrape-runs/scheduled",
+            "/admin/email/schedule",
+            "/admin/email/process",
+        )
+    ):
         return False
     return request.headers.get("x-jobscraper-cron-secret") == settings.cron_secret
 

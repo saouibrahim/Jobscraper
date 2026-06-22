@@ -1,8 +1,27 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
+from threading import RLock
 from typing import Protocol
+
+
+ENTITY_COLLECTIONS = (
+    "tenants",
+    "sources",
+    "scrape_runs",
+    "job_search_runs",
+    "job_search_run_items",
+    "jobs",
+    "bookmarks",
+    "saved_searches",
+    "applications",
+    "resumes",
+    "rewarded_ad_sessions",
+    "profiles",
+    "preferences_by_user",
+)
 
 
 class StateStore(Protocol):
@@ -30,15 +49,24 @@ class FileStateStore:
 class PostgresStateStore:
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+        self._lock = RLock()
+        self._entity_fingerprints: dict[tuple[str, str], str] = {}
+        self._catalog_fingerprints: dict[str, str] = {}
         self._ensure_table()
 
     def load(self) -> dict | None:
-        import psycopg
-
-        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
+        with self._connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT payload FROM app_state WHERE key = %s", ("repository",))
                 row = cursor.fetchone()
+                cursor.execute(
+                    """
+                    SELECT collection, entity_id, payload
+                    FROM repository_entities
+                    ORDER BY collection, entity_id
+                    """
+                )
+                entity_rows = cursor.fetchall()
                 cursor.execute(
                     """
                     SELECT id, name, adapter_id, type, url, is_active, priority,
@@ -52,7 +80,8 @@ class PostgresStateStore:
                     """
                 )
                 catalog_rows = cursor.fetchall()
-        payload = row[0] if row else None
+
+        payload = self._payload_from_entities(entity_rows) if entity_rows else (row[0] if row else None)
         if payload is not None and catalog_rows:
             payload["source_catalog"] = {
                 source[0]: {
@@ -79,80 +108,108 @@ class PostgresStateStore:
                 }
                 for source in catalog_rows
             }
+        self._remember_payload(payload)
         return payload
 
-    def save(self, payload: dict) -> None:
-        import psycopg
-
-        catalog = payload.get("source_catalog") or {}
-        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
+    def load_entities(self) -> dict:
+        with self._connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO app_state (key, payload, updated_at)
-                    VALUES (%s, %s::jsonb, now())
-                    ON CONFLICT (key)
-                    DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()
-                    """,
-                    ("repository", json.dumps(payload, separators=(",", ":"))),
+                    SELECT collection, entity_id, payload
+                    FROM repository_entities
+                    ORDER BY collection, entity_id
+                    """
                 )
-                for source in catalog.values():
-                    cursor.execute(
-                        """
-                        INSERT INTO source_catalog (
-                          id, name, adapter_id, type, url, is_active, priority,
-                          cadence_minutes, tags, required_env, access_method,
-                          verification_status, permission_required,
-                          permission_reference, authorization_url,
-                          documentation_url, terms_url, setup_steps,
-                          created_at, updated_at
+                rows = cursor.fetchall()
+        return self._payload_from_entities(rows)
+
+    def save(self, payload: dict) -> None:
+        with self._lock:
+            catalog = payload.get("source_catalog") or {}
+            entity_changes, entity_deletions = self._entity_changes(payload)
+            catalog_changes, catalog_deletions = self._catalog_changes(catalog)
+            if not entity_changes and not entity_deletions and not catalog_changes and not catalog_deletions:
+                return
+
+            with self._connect() as connection:
+                with connection.cursor() as cursor:
+                    for collection, entity_id, tenant_id, serialized in entity_changes:
+                        cursor.execute(
+                            """
+                            INSERT INTO repository_entities (
+                              collection, entity_id, tenant_id, payload, updated_at
+                            )
+                            VALUES (%s, %s, %s, %s::jsonb, now())
+                            ON CONFLICT (collection, entity_id)
+                            DO UPDATE SET
+                              tenant_id = EXCLUDED.tenant_id,
+                              payload = EXCLUDED.payload,
+                              updated_at = now()
+                            """,
+                            (collection, entity_id, tenant_id, serialized),
                         )
-                        VALUES (
-                          %(id)s, %(name)s, %(adapter_id)s, %(type)s, %(url)s,
-                          %(is_active)s, %(priority)s, %(cadence_minutes)s,
-                          %(tags)s, %(required_env)s, %(access_method)s,
-                          %(verification_status)s, %(permission_required)s,
-                          %(permission_reference)s, %(authorization_url)s,
-                          %(documentation_url)s, %(terms_url)s, %(setup_steps)s,
-                          %(created_at)s, %(updated_at)s
+                    for collection, entity_ids in entity_deletions.items():
+                        cursor.execute(
+                            """
+                            DELETE FROM repository_entities
+                            WHERE collection = %s AND entity_id = ANY(%s)
+                            """,
+                            (collection, entity_ids),
                         )
-                        ON CONFLICT (id)
-                        DO UPDATE SET
-                          name = EXCLUDED.name,
-                          adapter_id = EXCLUDED.adapter_id,
-                          type = EXCLUDED.type,
-                          url = EXCLUDED.url,
-                          is_active = EXCLUDED.is_active,
-                          priority = EXCLUDED.priority,
-                          cadence_minutes = EXCLUDED.cadence_minutes,
-                          tags = EXCLUDED.tags,
-                          required_env = EXCLUDED.required_env,
-                          access_method = EXCLUDED.access_method,
-                          verification_status = EXCLUDED.verification_status,
-                          permission_required = EXCLUDED.permission_required,
-                          permission_reference = EXCLUDED.permission_reference,
-                          authorization_url = EXCLUDED.authorization_url,
-                          documentation_url = EXCLUDED.documentation_url,
-                          terms_url = EXCLUDED.terms_url,
-                          setup_steps = EXCLUDED.setup_steps,
-                          updated_at = EXCLUDED.updated_at
-                        """,
-                        source,
-                    )
-                catalog_ids = list(catalog)
-                if catalog_ids:
-                    cursor.execute(
-                        "DELETE FROM source_catalog WHERE NOT (id = ANY(%s))",
-                        (catalog_ids,),
-                    )
-                else:
-                    cursor.execute("DELETE FROM source_catalog")
-            connection.commit()
+                    for source in catalog_changes:
+                        cursor.execute(
+                            """
+                            INSERT INTO source_catalog (
+                              id, name, adapter_id, type, url, is_active, priority,
+                              cadence_minutes, tags, required_env, access_method,
+                              verification_status, permission_required,
+                              permission_reference, authorization_url,
+                              documentation_url, terms_url, setup_steps,
+                              created_at, updated_at
+                            )
+                            VALUES (
+                              %(id)s, %(name)s, %(adapter_id)s, %(type)s, %(url)s,
+                              %(is_active)s, %(priority)s, %(cadence_minutes)s,
+                              %(tags)s, %(required_env)s, %(access_method)s,
+                              %(verification_status)s, %(permission_required)s,
+                              %(permission_reference)s, %(authorization_url)s,
+                              %(documentation_url)s, %(terms_url)s, %(setup_steps)s,
+                              %(created_at)s, %(updated_at)s
+                            )
+                            ON CONFLICT (id)
+                            DO UPDATE SET
+                              name = EXCLUDED.name,
+                              adapter_id = EXCLUDED.adapter_id,
+                              type = EXCLUDED.type,
+                              url = EXCLUDED.url,
+                              is_active = EXCLUDED.is_active,
+                              priority = EXCLUDED.priority,
+                              cadence_minutes = EXCLUDED.cadence_minutes,
+                              tags = EXCLUDED.tags,
+                              required_env = EXCLUDED.required_env,
+                              access_method = EXCLUDED.access_method,
+                              verification_status = EXCLUDED.verification_status,
+                              permission_required = EXCLUDED.permission_required,
+                              permission_reference = EXCLUDED.permission_reference,
+                              authorization_url = EXCLUDED.authorization_url,
+                              documentation_url = EXCLUDED.documentation_url,
+                              terms_url = EXCLUDED.terms_url,
+                              setup_steps = EXCLUDED.setup_steps,
+                              updated_at = EXCLUDED.updated_at
+                            """,
+                            source,
+                        )
+                    if catalog_deletions:
+                        cursor.execute(
+                            "DELETE FROM source_catalog WHERE id = ANY(%s)",
+                            (catalog_deletions,),
+                        )
+                connection.commit()
+            self._remember_payload(payload)
 
     def _ensure_table(self) -> None:
-        import psycopg
-
-        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
+        with self._connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -161,6 +218,24 @@ class PostgresStateStore:
                       payload jsonb NOT NULL,
                       updated_at timestamptz NOT NULL DEFAULT now()
                     )
+                    """
+                )
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS repository_entities (
+                      collection text NOT NULL,
+                      entity_id text NOT NULL,
+                      tenant_id text,
+                      payload jsonb NOT NULL,
+                      updated_at timestamptz NOT NULL DEFAULT now(),
+                      PRIMARY KEY (collection, entity_id)
+                    )
+                    """
+                )
+                cursor.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_repository_entities_tenant_collection
+                    ON repository_entities (tenant_id, collection)
                     """
                 )
                 cursor.execute(
@@ -221,3 +296,82 @@ class PostgresStateStore:
                 )
                 cursor.execute("ALTER TABLE source_catalog ENABLE ROW LEVEL SECURITY")
             connection.commit()
+
+    def _connect(self):
+        import psycopg
+
+        return psycopg.connect(
+            self.database_url,
+            prepare_threshold=None,
+            connect_timeout=10,
+            application_name="jobscraper-api",
+            options="-c statement_timeout=20000 -c lock_timeout=5000",
+        )
+
+    def _payload_from_entities(self, rows: list[tuple[str, str, dict]]) -> dict:
+        payload = {collection: {} for collection in ENTITY_COLLECTIONS}
+        for collection, entity_id, value in rows:
+            if collection in payload:
+                payload[collection][entity_id] = value
+        return payload
+
+    def _entity_changes(
+        self,
+        payload: dict,
+    ) -> tuple[list[tuple[str, str, str | None, str]], dict[str, list[str]]]:
+        changes: list[tuple[str, str, str | None, str]] = []
+        deletions: dict[str, list[str]] = {}
+        current_keys: set[tuple[str, str]] = set()
+
+        for collection in ENTITY_COLLECTIONS:
+            values = payload.get(collection) or {}
+            for entity_id, value in values.items():
+                key = (collection, str(entity_id))
+                current_keys.add(key)
+                serialized = _canonical_json(value)
+                if self._entity_fingerprints.get(key) == _fingerprint(serialized):
+                    continue
+                tenant_id = value.get("tenant_id") if isinstance(value, dict) else None
+                changes.append((collection, str(entity_id), tenant_id, serialized))
+
+        for collection, entity_id in self._entity_fingerprints:
+            if (collection, entity_id) not in current_keys:
+                deletions.setdefault(collection, []).append(entity_id)
+        return changes, deletions
+
+    def _catalog_changes(
+        self,
+        catalog: dict,
+    ) -> tuple[list[dict], list[str]]:
+        changes = []
+        for source_id, source in catalog.items():
+            serialized = _canonical_json(source)
+            if self._catalog_fingerprints.get(str(source_id)) != _fingerprint(serialized):
+                changes.append(source)
+        deletions = [
+            source_id
+            for source_id in self._catalog_fingerprints
+            if source_id not in catalog
+        ]
+        return changes, deletions
+
+    def _remember_payload(self, payload: dict | None) -> None:
+        if payload is None:
+            return
+        self._entity_fingerprints = {}
+        for collection in ENTITY_COLLECTIONS:
+            for entity_id, value in (payload.get(collection) or {}).items():
+                serialized = _canonical_json(value)
+                self._entity_fingerprints[(collection, str(entity_id))] = _fingerprint(serialized)
+        self._catalog_fingerprints = {
+            str(source_id): _fingerprint(_canonical_json(source))
+            for source_id, source in (payload.get("source_catalog") or {}).items()
+        }
+
+
+def _canonical_json(value: object) -> str:
+    return json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
+
+
+def _fingerprint(serialized: str) -> str:
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()

@@ -1,8 +1,10 @@
+import asyncio
 from dataclasses import dataclass
+from functools import lru_cache
 
-import httpx
 import jwt
 from fastapi import HTTPException, Request, status
+from jwt.exceptions import PyJWKClientConnectionError
 
 from app.config import settings
 
@@ -32,8 +34,11 @@ async def resolve_clerk_identity(token: str) -> AuthIdentity:
         )
 
     try:
-        jwks_client = jwt.PyJWKClient(settings.clerk_jwks_url)
-        signing_key = jwks_client.get_signing_key_from_jwt(token)
+        jwks_client = _jwks_client(settings.clerk_jwks_url)
+        signing_key = await asyncio.to_thread(
+            jwks_client.get_signing_key_from_jwt,
+            token,
+        )
         decode_options = {"verify_aud": bool(settings.clerk_audience)}
         claims = jwt.decode(
             token,
@@ -43,7 +48,12 @@ async def resolve_clerk_identity(token: str) -> AuthIdentity:
             issuer=settings.clerk_issuer,
             options=decode_options,
         )
-    except (jwt.PyJWTError, httpx.HTTPError) as exc:
+    except PyJWKClientConnectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication provider is temporarily unavailable.",
+        ) from exc
+    except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired authentication token.",
@@ -60,6 +70,18 @@ async def resolve_clerk_identity(token: str) -> AuthIdentity:
         email = f"{subject}@clerk.local"
 
     return AuthIdentity(subject=subject, email=email, name=name)
+
+
+@lru_cache(maxsize=4)
+def _jwks_client(jwks_url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(
+        jwks_url,
+        cache_keys=True,
+        max_cached_keys=16,
+        cache_jwk_set=True,
+        lifespan=300,
+        timeout=5,
+    )
 
 
 def _claim_text(claims: dict, *keys: str) -> str | None:

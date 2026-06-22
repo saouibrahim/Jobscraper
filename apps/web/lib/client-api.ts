@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 import {
   composeDashboardData,
   emptyDashboardData,
@@ -9,8 +11,16 @@ import {
   type ApiSource,
   type DashboardResult
 } from "@/lib/api";
+import {
+  redactSentryMessage,
+  sanitizeSentryUrl
+} from "@/lib/sentry-privacy";
 
 const browserApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ?? "http://localhost:8000";
+const dashboardCacheTtlMs = 15_000;
+const pendingGetRequests = new Map<string, Promise<unknown>>();
+let dashboardCache: { result: DashboardResult; expiresAt: number } | null = null;
+let pendingDashboardRequest: Promise<DashboardResult> | null = null;
 
 declare global {
   interface Window {
@@ -257,9 +267,54 @@ export async function updatePreferences(payload: Partial<JobSearchPreferences>) 
   return apiPut<JobSearchPreferences>("/v1/profile/preferences", payload);
 }
 
+export async function updateProfileSetup(payload: {
+  profile: Partial<UserProfile>;
+  preferences: Partial<JobSearchPreferences>;
+}) {
+  return apiPut<{
+    profile: UserProfile;
+    preferences: JobSearchPreferences;
+  }>("/v1/profile/setup", payload);
+}
+
+export async function recordProductEvent(
+  eventName: "upgrade_clicked" | "ad_modal_opened" | "ad_closed",
+  metadata: Record<string, string | number | boolean> = {},
+  eventKey?: string
+) {
+  return apiPost<{ accepted: boolean }>("/v1/events", {
+    event_name: eventName,
+    event_key: eventKey,
+    metadata
+  });
+}
+
+export async function getAdminOperationsOverview() {
+  return apiGet<AdminOperationsOverview>("/v1/admin/operations/overview");
+}
+
 export async function listResumes() {
   return apiGet<ResumeRecord[]>("/v1/resumes");
 }
+
+export type AdminOperationsOverview = {
+  users: number;
+  free_users: number;
+  pro_users: number;
+  scrape_runs: number;
+  failed_scrapes: number;
+  scrapes_per_user: number;
+  ai_requests_30d: number;
+  ai_input_tokens_30d: number;
+  ai_output_tokens_30d: number;
+  estimated_ai_cost_eur_30d: number;
+  ad_completions_30d: number;
+  upgrade_clicks_30d: number;
+  subscriptions_30d: number;
+  cancellations_30d: number;
+  events_30d: Record<string, number>;
+  email_status: Record<string, number>;
+};
 
 export async function updateResume(resumeId: string, payload: Partial<Pick<ResumeRecord, "label" | "is_default">>) {
   return apiPatch<ResumeRecord>(`/v1/resumes/${resumeId}`, payload);
@@ -285,44 +340,45 @@ export async function grantRewardedAdSession(
   sessionId: string,
   outcome: "rewarded" | "no_fill"
 ) {
-  return apiPost<RewardedAdCredit>("/v1/ads/rewarded/grant", {
-    session_id: sessionId,
-    outcome
-  });
+  const path = "/api/rewarded-ads/grant";
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, outcome })
+    });
+    if (!response.ok) {
+      throw new ApiRequestError(
+        apiErrorMessage(await response.text(), response.status),
+        response.status
+      );
+    }
+    return response.json() as Promise<RewardedAdCredit>;
+  } catch (error) {
+    throw captureApiRequestError(error, path, "POST");
+  }
 }
 
-export async function getDashboardClientData(): Promise<DashboardResult> {
-  try {
-    const [sources, jobs, kanban, analytics, resumes, preferences] = await Promise.all([
-      apiGet<ApiSource[]>("/v1/sources"),
-      apiGet<ApiJob[]>("/v1/jobs"),
-      apiGet<ApiKanban>("/v1/applications/kanban"),
-      apiGet<ApiAnalytics>("/v1/analytics/overview"),
-      apiGet<ApiResume[]>("/v1/resumes"),
-      apiGet<ApiPreferences>("/v1/profile/preferences")
-    ]);
-
-    return {
-      data: composeDashboardData(
-        sources,
-        jobs,
-        kanban,
-        analytics,
-        resumes,
-        preferences,
-        document.documentElement.lang || "en"
-      ),
-      mode: "api",
-      apiUrl: browserApiUrl
-    };
-  } catch (error) {
-    return {
-      data: emptyDashboardData,
-      mode: "error",
-      apiUrl: browserApiUrl,
-      error: error instanceof Error ? error.message : "Unable to reach API"
-    };
+export function getDashboardClientData(options: { force?: boolean } = {}): Promise<DashboardResult> {
+  if (!options.force && dashboardCache && dashboardCache.expiresAt > Date.now()) {
+    return Promise.resolve(dashboardCache.result);
   }
+
+  if (pendingDashboardRequest) {
+    return pendingDashboardRequest;
+  }
+
+  pendingDashboardRequest = loadDashboardClientData().then((result) => {
+    dashboardCache = {
+      result,
+      expiresAt: Date.now() + dashboardCacheTtlMs
+    };
+    return result;
+  }).finally(() => {
+    pendingDashboardRequest = null;
+  });
+
+  return pendingDashboardRequest;
 }
 
 export async function createBookmark(payload: { job_id: string; notes?: string | null }) {
@@ -415,7 +471,16 @@ export function apiBaseUrl() {
 }
 
 async function apiGet<T>(path: string): Promise<T> {
-  return apiRequest<T>(path, { method: "GET" });
+  const pending = pendingGetRequests.get(path) as Promise<T> | undefined;
+  if (pending) {
+    return pending;
+  }
+
+  const request = apiRequest<T>(path, { method: "GET" }).finally(() => {
+    pendingGetRequests.delete(path);
+  });
+  pendingGetRequests.set(path, request);
+  return request;
 }
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
@@ -440,55 +505,53 @@ async function apiPut<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function apiDelete(path: string): Promise<void> {
-  const authHeaders = await getAuthHeaders();
-  const response = await fetch(`${browserApiUrl}${path}`, {
-    method: "DELETE",
-    headers: {
-      Accept: "application/json",
-      ...authHeaders
-    }
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(body || `API request failed with ${response.status}`);
-  }
+  await apiRequest<void>(path, { method: "DELETE" }, "void");
 }
 
 async function apiFormPost<T>(path: string, body: FormData): Promise<T> {
-  const authHeaders = await getAuthHeaders();
-  const response = await fetch(`${browserApiUrl}${path}`, {
+  return apiRequest<T>(path, {
     method: "POST",
-    body,
-    headers: authHeaders
+    body
   });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || `API request failed with ${response.status}`);
-  }
-
-  return (await response.json()) as T;
 }
 
-async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
-  const authHeaders = await getAuthHeaders();
-  const response = await fetch(`${browserApiUrl}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...authHeaders,
-      ...init.headers
+async function apiRequest<T>(
+  path: string,
+  init: RequestInit,
+  responseType: "json" | "void" = "json"
+): Promise<T> {
+  const method = init.method ?? "GET";
+  try {
+    const authHeaders = await getAuthHeaders();
+    const headers = new Headers(init.headers);
+    headers.set("Accept", "application/json");
+    Object.entries(authHeaders).forEach(([key, value]) => headers.set(key, value));
+    if (init.body !== undefined && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
     }
-  });
 
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(body || `API request failed with ${response.status}`);
+    const response = await fetch(`${browserApiUrl}${path}`, {
+      ...init,
+      headers
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new ApiRequestError(apiErrorMessage(body, response.status), response.status);
+    }
+
+    if (method !== "GET") {
+      invalidateDashboardCache();
+    }
+
+    if (responseType === "void") {
+      return undefined as T;
+    }
+
+    return (await response.json()) as T;
+  } catch (error) {
+    throw captureApiRequestError(error, path, method);
   }
-
-  return (await response.json()) as T;
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
@@ -517,5 +580,135 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 }
 
 export function dashboardModeLabel(dashboard: DashboardResult) {
-  return dashboard.mode === "api" ? "Live API" : "Connection issue";
+  if (dashboard.mode === "api") {
+    return "Live API";
+  }
+  if (dashboard.mode === "partial") {
+    return "Partial API";
+  }
+  return dashboard.mode === "loading" ? "Loading" : "Connection issue";
+}
+
+async function loadDashboardClientData(): Promise<DashboardResult> {
+  const results = await Promise.allSettled([
+    apiGet<ApiSource[]>("/v1/sources"),
+    apiGet<ApiJob[]>("/v1/jobs"),
+    apiGet<ApiKanban>("/v1/applications/kanban"),
+    apiGet<ApiAnalytics>("/v1/analytics/overview"),
+    apiGet<ApiResume[]>("/v1/resumes"),
+    apiGet<ApiPreferences>("/v1/profile/preferences")
+  ] as const);
+  const [sourcesResult, jobsResult, kanbanResult, analyticsResult, resumesResult, preferencesResult] = results;
+  const sources = settledValue(sourcesResult, []);
+  const jobs = settledValue(jobsResult, []);
+  const kanban = settledValue(kanbanResult, { columns: [] });
+  const analytics = settledValue(analyticsResult, deriveAnalytics(sources, jobs, kanban));
+  const resumes = settledValue(resumesResult, []);
+  const preferences = settledValue(preferencesResult, null);
+  const failedResources = [
+    sourcesResult.status === "rejected" ? "sources" : null,
+    jobsResult.status === "rejected" ? "jobs" : null,
+    kanbanResult.status === "rejected" ? "applications" : null,
+    analyticsResult.status === "rejected" ? "analytics" : null,
+    resumesResult.status === "rejected" ? "resumes" : null,
+    preferencesResult.status === "rejected" ? "preferences" : null
+  ].filter((name): name is string => name !== null);
+
+  if (failedResources.length === results.length) {
+    return {
+      data: emptyDashboardData,
+      mode: "error",
+      apiUrl: browserApiUrl,
+      error: "Workspace data is unavailable."
+    };
+  }
+
+  return {
+    data: composeDashboardData(
+      sources,
+      jobs,
+      kanban,
+      analytics,
+      resumes,
+      preferences,
+      document.documentElement.lang || "en"
+    ),
+    mode: failedResources.length ? "partial" : "api",
+    apiUrl: browserApiUrl,
+    error: failedResources.length
+      ? `Unavailable workspace data: ${failedResources.join(", ")}.`
+      : undefined
+  };
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>, fallback: T): T {
+  return result.status === "fulfilled" ? result.value : fallback;
+}
+
+function deriveAnalytics(sources: ApiSource[], jobs: ApiJob[], kanban: ApiKanban): ApiAnalytics {
+  const applications = kanban.columns.flatMap((column) => column.applications);
+  const applicationsByStage = applications.reduce<Record<string, number>>((counts, application) => {
+    counts[application.stage] = (counts[application.stage] ?? 0) + 1;
+    return counts;
+  }, {});
+
+  return {
+    total_jobs: jobs.length,
+    total_sources: sources.length,
+    total_applications: applications.length,
+    jobs_discovered_7d: 0,
+    applications_by_stage: applicationsByStage
+  };
+}
+
+function invalidateDashboardCache() {
+  dashboardCache = null;
+}
+
+class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
+function apiErrorMessage(body: string, status: number) {
+  const fallback = `API request failed with ${status}`;
+  if (!body.trim()) {
+    return fallback;
+  }
+
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown; message?: unknown };
+    const detail = typeof parsed.detail === "string"
+      ? parsed.detail
+      : typeof parsed.message === "string"
+        ? parsed.message
+        : fallback;
+    return redactSentryMessage(detail).slice(0, 500);
+  } catch {
+    return redactSentryMessage(body).slice(0, 500) || fallback;
+  }
+}
+
+function sanitizedApiError(error: unknown) {
+  const message = redactSentryMessage(
+    error instanceof Error ? error.message : "Unable to reach API"
+  );
+  const safeError = new Error(message || "Unable to reach API");
+  safeError.name = error instanceof Error ? error.name : "ApiError";
+  return safeError;
+}
+
+function captureApiRequestError(error: unknown, path: string, method: string) {
+  const safeError = sanitizedApiError(error);
+  Sentry.captureException(safeError, {
+    tags: {
+      area: "client-api",
+      api_method: method,
+      api_path: sanitizeSentryUrl(path),
+      api_status: error instanceof ApiRequestError ? String(error.status) : "network"
+    }
+  });
+  return safeError;
 }

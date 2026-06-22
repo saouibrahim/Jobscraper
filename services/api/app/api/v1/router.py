@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from app.ai_client import (
@@ -17,7 +19,14 @@ from app.billing import (
     stripe_billing_ready,
 )
 from app.config import settings
-from app.dependencies import get_repository, persist_repository_state
+from app.dependencies import get_repository, operations_store, persist_repository_state
+from app.email_service import (
+    process_email_outbox,
+    queue_first_scrape_completed,
+    queue_preferences_incomplete,
+    queue_pro_scrape_result,
+    queue_welcome_pro,
+)
 from app.observability import capture_exception
 from app.models import (
     AIScoreRead,
@@ -42,6 +51,7 @@ from app.models import (
     JobRead,
     JobSearchPreferences,
     JobSearchPreferencesUpdate,
+    JobSearchRunStatus,
     JobSearchRunListingsResponse,
     JobSearchStartRequest,
     JobSearchStartResponse,
@@ -49,6 +59,9 @@ from app.models import (
     LegalAcceptanceCreate,
     LegalAcceptanceRead,
     OwnerTestingPlanUpdate,
+    ProductEventCreate,
+    ProfilePreferencesRead,
+    ProfilePreferencesUpdate,
     ResumeAnalyzeRequest,
     ResumeAnalyzeResponse,
     ResumeMetadataCreate,
@@ -94,6 +107,11 @@ router = APIRouter(prefix="/v1")
 MAX_RESUMES_PER_TENANT = 3
 CURRENT_TERMS_VERSION = "2026-06-07"
 CURRENT_PRIVACY_VERSION = "2026-06-07"
+CLIENT_EVENT_ALLOWLIST = {
+    "upgrade_clicked",
+    "ad_modal_opened",
+    "ad_closed",
+}
 
 
 def _platform_admin_emails() -> set[str]:
@@ -161,6 +179,23 @@ def _require_source_write(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="You do not have permission to manage sources.",
     )
+
+
+def _tenant_scope(
+    repo: InMemoryRepository,
+    tenant_id: str | None,
+) -> str:
+    user = repo.get_me()
+    is_platform_admin = (
+        "platform:admin" in user.permissions
+        or user.email.lower() in _platform_admin_emails()
+    )
+    if tenant_id and tenant_id != user.tenant_id and not is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"tenant '{tenant_id}' was not found",
+        )
+    return tenant_id if is_platform_admin and tenant_id else user.tenant_id
 
 
 @router.get("/me", response_model=UserProfile, tags=["me"])
@@ -260,6 +295,131 @@ def update_job_search_preferences(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> JobSearchPreferences:
     return repo.update_preferences(payload)
+
+
+@router.put(
+    "/profile/setup",
+    response_model=ProfilePreferencesRead,
+    tags=["profile"],
+)
+def update_profile_setup(
+    payload: ProfilePreferencesUpdate,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> ProfilePreferencesRead:
+    profile = repo.update_profile(payload.profile)
+    preferences = repo.update_preferences(payload.preferences)
+    operations_store.record_event(
+        "preferences_saved",
+        user_id=profile.id,
+        tenant_id=profile.tenant_id,
+        metadata={
+            "target_title_count": len(preferences.target_titles),
+            "target_location_count": len(preferences.target_locations),
+            "skill_count": len(preferences.skills),
+        },
+    )
+    return ProfilePreferencesRead(profile=profile, preferences=preferences)
+
+
+@router.post("/events", status_code=status.HTTP_202_ACCEPTED, tags=["events"])
+def record_product_event(
+    payload: ProductEventCreate,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> dict[str, bool]:
+    if payload.event_name not in CLIENT_EVENT_ALLOWLIST:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="This client event is not allowed.",
+        )
+    user = repo.get_me()
+    operations_store.record_event(
+        payload.event_name,
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata=payload.metadata,
+        source="web",
+        event_key=payload.event_key,
+    )
+    return {"accepted": True}
+
+
+@router.get("/admin/operations/overview", tags=["admin"])
+def get_admin_operations_overview(
+    _: UserProfile = Depends(_require_platform_admin),
+) -> dict:
+    return operations_store.admin_overview()
+
+
+@router.post("/admin/email/process", tags=["admin"])
+async def process_transactional_email(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    if not settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email processing is not configured.",
+        )
+    if request.headers.get("x-jobscraper-cron-secret") != settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email processing secret.",
+        )
+    return await process_email_outbox(operations_store, limit)
+
+
+@router.post("/admin/email/schedule", tags=["admin"])
+def schedule_transactional_email(
+    request: Request,
+    repo: InMemoryRepository = Depends(get_repository),
+) -> dict[str, int]:
+    if not settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email scheduling is not configured.",
+        )
+    if request.headers.get("x-jobscraper-cron-secret") != settings.cron_secret:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email scheduling secret.",
+        )
+    incomplete = 0
+    weekly = 0
+    for profile in repo.profiles.values():
+        preferences = repo.preferences_by_user.get(profile.id)
+        if preferences and (
+            not preferences.target_titles
+            or not preferences.target_locations
+            or not preferences.skills
+        ):
+            queue_preferences_incomplete(
+                operations_store,
+                user_id=profile.id,
+                tenant_id=profile.tenant_id,
+                email=profile.email,
+                name=profile.name,
+            )
+            incomplete += 1
+        tenant = repo.tenants.get(profile.tenant_id)
+        if not tenant or getattr(tenant.plan, "value", str(tenant.plan)) == "starter":
+            continue
+        jobs_found = sum(
+            1 for job in repo.jobs.values() if job.tenant_id == profile.tenant_id
+        )
+        operations_store.enqueue_email(
+            idempotency_key=f"weekly-summary:{profile.id}:{datetime.now(timezone.utc).strftime('%G-%V')}",
+            template="weekly_job_summary",
+            recipient_email=profile.email,
+            recipient_name=profile.name,
+            user_id=profile.id,
+            tenant_id=profile.tenant_id,
+            payload={
+                "jobs_found": jobs_found,
+                "listings_url": f"{settings.app_url.rstrip('/')}/app/listings",
+            },
+        )
+        weekly += 1
+    return {"preferences_reminders": incomplete, "weekly_summaries": weekly}
 
 
 @router.get(
@@ -605,6 +765,20 @@ def start_job_search(
         selected_sources=[source.id for source in catalog_sources],
         source_ids=source_ids,
     )
+    operations_store.record_event(
+        "sources_saved",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata={"source_count": len(source_ids)},
+    )
+    operations_store.record_event(
+        "scrape_started",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata={"run_id": run.id, "source_count": len(source_ids)},
+        event_key=f"scrape-started:{run.id}",
+    )
+    persist_repository_state()
     background_tasks.add_task(
         _execute_job_search_run,
         repo,
@@ -647,6 +821,12 @@ def create_rewarded_ad_session(
         user.tenant_id,
         settings.rewarded_ad_credit_ttl_minutes,
     )
+    operations_store.record_event(
+        "ad_session_created",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata={"ad_required": ad_required},
+    )
     return RewardedAdSessionRead(
         session_id=session.id,
         ad_required=ad_required,
@@ -663,9 +843,35 @@ def create_rewarded_ad_session(
 )
 def grant_rewarded_ad_session(
     payload: RewardedAdGrantRequest,
+    request: Request,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> RewardedAdCreditRead:
     user = repo.get_me()
+    if _rewarded_ads_active():
+        if not settings.rewarded_ad_server_secret:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Rewarded ad verification is not configured.",
+            )
+        if request.headers.get("x-jobscraper-ad-secret") != settings.rewarded_ad_server_secret:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid rewarded ad verification secret.",
+            )
+    session_record = _or_404(
+        lambda: repo.get_rewarded_ad_session(payload.session_id)
+    )
+    elapsed_seconds = (
+        datetime.now(timezone.utc) - session_record.created_at
+    ).total_seconds()
+    if (
+        payload.outcome == "rewarded"
+        and elapsed_seconds < max(1, settings.rewarded_ad_minimum_seconds)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The rewarded ad completion arrived too early.",
+        )
     if payload.outcome == "no_fill" and not settings.rewarded_ads_allow_no_fill:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -695,6 +901,13 @@ def grant_rewarded_ad_session(
             status_code=status.HTTP_410_GONE,
             detail="This rewarded ad session has expired or was already used.",
         )
+    operations_store.record_event(
+        "ad_completed",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata={"outcome": payload.outcome},
+        event_key=f"ad-completed:{session.id}",
+    )
     return RewardedAdCreditRead(
         credit_token=session.credit_token,
         expires_at=session.expires_at,
@@ -778,16 +991,7 @@ def list_scrape_runs(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ScrapeRunRead]:
-    user = repo.get_me()
-    is_platform_admin = "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails()
-    if tenant_id and tenant_id != user.tenant_id and not is_platform_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot view scrape runs from another workspace.",
-        )
-    return repo.list_scrape_runs(
-        tenant_id=tenant_id if is_platform_admin and tenant_id else user.tenant_id
-    )
+    return repo.list_scrape_runs(tenant_id=_tenant_scope(repo, tenant_id))
 
 
 @router.post(
@@ -865,7 +1069,14 @@ async def run_scheduled_scrapes(
             detail="Invalid scheduled scraping secret.",
         )
 
-    sources = repo.list_due_sources(max_sources=max_sources)
+    sources = [
+        source
+        for source in repo.list_due_sources(max_sources=max_sources * 3)
+        if (
+            (tenant := repo.tenants.get(source.tenant_id))
+            and getattr(tenant.plan, "value", str(tenant.plan)) != "starter"
+        )
+    ][:max_sources]
     runs = []
     for source in sources:
         run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=limit))
@@ -957,6 +1168,44 @@ async def _execute_job_search_run(
                 persist_repository_state()
         repo.complete_job_search_run(run_id, errors)
         persist_repository_state()
+        completed = repo.get_job_search_run(run_id)
+        operations_store.record_event(
+            "scrape_completed",
+            user_id=user_id,
+            tenant_id=tenant_id,
+            metadata={
+                "run_id": run_id,
+                "status": completed.status.value,
+                "jobs_found": completed.jobs_found,
+                "error_count": len(errors),
+            },
+            event_key=f"scrape-completed:{run_id}",
+        )
+        profile = repo.profiles.get(user_id)
+        tenant = repo.tenants.get(tenant_id)
+        if profile:
+            queue_first_scrape_completed(
+                operations_store,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                email=profile.email,
+                name=profile.name,
+                jobs_found=completed.jobs_found,
+            )
+            if (
+                tenant
+                and getattr(tenant.plan, "value", str(tenant.plan)) != "starter"
+            ):
+                queue_pro_scrape_result(
+                    operations_store,
+                    run_id=run_id,
+                    user_id=user_id,
+                    tenant_id=tenant_id,
+                    email=profile.email,
+                    name=profile.name,
+                    jobs_found=completed.jobs_found,
+                    failed=completed.status == JobSearchRunStatus.failed,
+                )
     except Exception as exc:
         capture_exception(exc, operation="job_search_run")
         try:
@@ -984,7 +1233,10 @@ def list_jobs(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[JobRead]:
     return repo.list_jobs(
-        tenant_id=tenant_id, query=query, source_id=source_id, remote=remote
+        tenant_id=_tenant_scope(repo, tenant_id),
+        query=query,
+        source_id=source_id,
+        remote=remote,
     )
 
 
@@ -997,9 +1249,12 @@ def list_jobs(
 def create_job(
     payload: JobCreate,
     tenant_id: str | None = None,
+    _: UserProfile = Depends(_require_platform_admin),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> JobRead:
-    return _or_404(lambda: repo.create_job(payload, tenant_id=tenant_id))
+    return _or_404(
+        lambda: repo.create_job(payload, tenant_id=_tenant_scope(repo, tenant_id))
+    )
 
 
 @router.get("/jobs/{job_id}", response_model=JobRead, tags=["jobs"])
@@ -1012,7 +1267,7 @@ def list_bookmarks(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[BookmarkRead]:
-    return repo.list_bookmarks(tenant_id=tenant_id)
+    return repo.list_bookmarks(tenant_id=_tenant_scope(repo, tenant_id))
 
 
 @router.post(
@@ -1046,7 +1301,7 @@ def list_saved_searches(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[SavedSearchRead]:
-    return repo.list_saved_searches(tenant_id=tenant_id)
+    return repo.list_saved_searches(tenant_id=_tenant_scope(repo, tenant_id))
 
 
 @router.post(
@@ -1104,7 +1359,7 @@ def get_applications_kanban(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> KanbanBoard:
-    return repo.get_kanban_board(tenant_id=tenant_id)
+    return repo.get_kanban_board(tenant_id=_tenant_scope(repo, tenant_id))
 
 
 @router.get(
@@ -1115,7 +1370,10 @@ def list_applications(
     stage: ApplicationStage | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ApplicationRead]:
-    return repo.list_applications(tenant_id=tenant_id, stage=stage)
+    return repo.list_applications(
+        tenant_id=_tenant_scope(repo, tenant_id),
+        stage=stage,
+    )
 
 
 @router.post(
@@ -1162,7 +1420,7 @@ def list_resume_metadata(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ResumeMetadataRead]:
-    return repo.list_resumes(tenant_id=tenant_id)
+    return repo.list_resumes(tenant_id=_tenant_scope(repo, tenant_id))
 
 
 @router.post(
@@ -1227,6 +1485,7 @@ async def analyze_resume(
         )
     _ensure_resume_text_is_resume(payload.text)
     ai_analysis = await _resume_ai_or_502(payload)
+    _record_ai_usage(repo, payload.text, ai_analysis)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
 
@@ -1272,7 +1531,18 @@ async def upload_and_analyze_resume(
         text=text,
     )
     ai_analysis = await _resume_ai_or_502(payload)
-    return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
+    _record_ai_usage(repo, payload.text, ai_analysis)
+    result = _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
+    operations_store.record_event(
+        "cv_uploaded",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        metadata={
+            "content_type": payload.content_type,
+            "size_bytes": payload.size_bytes,
+        },
+    )
+    return result
 
 
 @router.post(
@@ -1288,6 +1558,7 @@ async def reanalyze_resume(
     payload = _copy_payload(payload, {"resume_id": resume_id})
     _ensure_resume_text_is_resume(payload.text)
     ai_analysis = await _resume_ai_or_502(payload)
+    _record_ai_usage(repo, payload.text, ai_analysis)
     return _or_404(lambda: repo.analyze_resume(payload, analysis=ai_analysis))
 
 
@@ -1307,7 +1578,9 @@ def get_analytics_overview(
     tenant_id: str | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> AnalyticsOverview:
-    return repo.get_analytics_overview(tenant_id=tenant_id)
+    return repo.get_analytics_overview(
+        tenant_id=_tenant_scope(repo, tenant_id)
+    )
 
 
 @router.post(
@@ -1323,7 +1596,14 @@ async def create_billing_checkout(
     user = repo.get_me()
     tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
     try:
-        return create_stripe_checkout(payload, tenant=tenant, user=user)
+        checkout = create_stripe_checkout(payload, tenant=tenant, user=user)
+        operations_store.record_event(
+            "upgrade_clicked",
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            metadata={"plan": payload.plan.value},
+        )
+        return checkout
     except BillingConfigurationError as exc:
         await report_internal_error(
             title="Stripe checkout configuration failed",
@@ -1390,6 +1670,41 @@ async def receive_stripe_webhook(
     except StripeBillingError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    event_type = _external_value(event, "type") or "unknown"
+    event_id = _external_value(event, "id")
+    tenant_id = result.get("tenant_id")
+    if tenant_id and result.get("action") != "ignored":
+        event_name = None
+        if event_type == "checkout.session.completed" or event_type == "customer.subscription.created":
+            event_name = "subscription_started"
+        elif event_type in {"customer.subscription.deleted", "customer.subscription.paused"}:
+            event_name = "subscription_cancelled"
+        if event_name:
+            operations_store.record_event(
+                event_name,
+                tenant_id=tenant_id,
+                metadata={"stripe_event_type": event_type},
+                event_key=f"stripe:{event_id}" if event_id else None,
+            )
+        if event_name == "subscription_started":
+            profile = next(
+                (
+                    item
+                    for item in repo.profiles.values()
+                    if item.tenant_id == tenant_id
+                ),
+                None,
+            )
+            tenant = repo.tenants.get(tenant_id)
+            if profile and tenant and tenant.stripe_subscription_id:
+                queue_welcome_pro(
+                    operations_store,
+                    subscription_id=tenant.stripe_subscription_id,
+                    user_id=profile.id,
+                    tenant_id=tenant_id,
+                    email=profile.email,
+                    name=profile.name,
+                )
     return {"received": True, **result}
 
 
@@ -1398,6 +1713,12 @@ def _or_404(callback):
         return callback()
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def _external_value(value, key: str):
+    if isinstance(value, dict):
+        return value.get(key)
+    return getattr(value, key, None)
 
 
 def _validate_catalog_activation(
@@ -1538,6 +1859,35 @@ async def _resume_ai_or_502(payload: ResumeAnalyzeRequest):
             context={"file_name": payload.file_name, "content_type": payload.content_type, "size_bytes": payload.size_bytes},
         )
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+def _record_ai_usage(
+    repo: InMemoryRepository,
+    source_text: str,
+    analysis,
+) -> None:
+    user = repo.get_me()
+    input_tokens = getattr(analysis, "input_tokens", 0) or max(1, len(source_text) // 4)
+    if hasattr(analysis, "model_dump"):
+        output_text = str(analysis.model_dump(exclude_none=True))
+    else:
+        output_text = str(analysis)
+    output_tokens = getattr(analysis, "output_tokens", 0) or max(1, len(output_text) // 4)
+    estimated_cost = (
+        input_tokens * settings.ai_input_cost_eur_per_million
+        + output_tokens * settings.ai_output_cost_eur_per_million
+    ) / 1_000_000
+    operations_store.record_ai_usage(
+        provider=getattr(analysis, "provider", "unknown"),
+        model=getattr(analysis, "model", None),
+        operation="resume_analysis",
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        estimated_cost_eur=estimated_cost,
+        succeeded=not bool(getattr(analysis, "provider_error", None)),
+    )
 
 
 def _copy_payload(payload, update: dict):

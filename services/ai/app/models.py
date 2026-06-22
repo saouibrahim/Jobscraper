@@ -81,6 +81,8 @@ class ResumeAnalyzeResponse(BaseModel):
     provider: str = "local"
     model: str | None = None
     provider_error: str | None = None
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
     analyzed_at: datetime
 
 

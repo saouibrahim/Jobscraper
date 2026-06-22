@@ -8,6 +8,7 @@ import { WorkspaceLoading } from "@/components/workspace-loading";
 
 const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 const LAST_ACTIVITY_KEY = "jobscraper.lastActivityAt";
+const APP_FALLBACK_URL = "/app";
 
 function clerkConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
@@ -37,7 +38,9 @@ function ClerkAppAuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const currentPath = `${window.location.pathname}${window.location.search}`;
+    const currentPath = safeAppRedirect(
+      `${window.location.pathname}${window.location.search}${window.location.hash}`
+    );
     const loginUrl = new URL("/login", window.location.origin);
     loginUrl.searchParams.set("redirect_url", currentPath);
     window.location.replace(loginUrl.toString());
@@ -67,7 +70,12 @@ function LocalAppAuthGate({ children }: { children: React.ReactNode }) {
       window.localStorage.getItem("jobscraper.session") ??
       window.sessionStorage.getItem("jobscraper.session");
     if (!session) {
-      window.location.replace("/login");
+      const currentPath = safeAppRedirect(
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      );
+      const loginUrl = new URL("/login", window.location.origin);
+      loginUrl.searchParams.set("redirect_url", currentPath);
+      window.location.replace(loginUrl.toString());
       return;
     }
     queueMicrotask(() => setIsReady(true));
@@ -132,4 +140,23 @@ function clearLocalAuthState() {
   window.localStorage.removeItem(LAST_ACTIVITY_KEY);
   window.sessionStorage.removeItem(LAST_ACTIVITY_KEY);
   window.sessionStorage.removeItem("jobscraper.browserSession");
+}
+
+export function safeAppRedirect(value: string | null | undefined) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return APP_FALLBACK_URL;
+  }
+
+  try {
+    const url = new URL(value, "https://jobscraper.invalid");
+    if (
+      url.origin !== "https://jobscraper.invalid" ||
+      (url.pathname !== APP_FALLBACK_URL && !url.pathname.startsWith(`${APP_FALLBACK_URL}/`))
+    ) {
+      return APP_FALLBACK_URL;
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return APP_FALLBACK_URL;
+  }
 }

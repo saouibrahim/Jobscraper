@@ -235,6 +235,9 @@ class InMemoryRepository:
     def user_id_for_demo_session(self, token: str) -> str | None:
         return self.demo_sessions.get(token)
 
+    def identity_user_exists(self, subject: str) -> bool:
+        return _stable_id("user", subject) in self.profiles
+
     def ensure_identity_user(self, subject: str, email: str, name: str) -> UserProfile:
         user_id = _stable_id("user", subject)
         tenant_id = _stable_id("tenant", subject)
@@ -658,6 +661,22 @@ class InMemoryRepository:
             self.rewarded_ad_sessions[session_id] = granted
             return granted
 
+    def get_rewarded_ad_session(
+        self,
+        session_id: str,
+    ) -> RewardedAdSessionRecord:
+        session = self._get(
+            self.rewarded_ad_sessions,
+            "rewarded ad session",
+            session_id,
+        )
+        if (
+            session.user_id != _current_user_id.get()
+            or session.tenant_id != _current_tenant_id.get()
+        ):
+            raise NotFoundError("rewarded ad session", session_id)
+        return session
+
     def consume_rewarded_ad_credit(
         self,
         credit_token: str,
@@ -1054,7 +1073,7 @@ class InMemoryRepository:
         return None
 
     def get_scrape_run(self, run_id: str) -> ScrapeRunRead:
-        return self._get(self.scrape_runs, "scrape run", run_id)
+        return self._get_for_current_tenant(self.scrape_runs, "scrape run", run_id)
 
     def list_jobs(
         self,
@@ -1115,7 +1134,7 @@ class InMemoryRepository:
         return job
 
     def get_job(self, job_id: str) -> JobRead:
-        return self._get(self.jobs, "job", job_id)
+        return self._get_for_current_tenant(self.jobs, "job", job_id)
 
     def list_bookmarks(self, tenant_id: str | None = None) -> list[BookmarkRead]:
         return self._list_for_tenant(self.bookmarks, tenant_id)
@@ -1139,7 +1158,7 @@ class InMemoryRepository:
 
     def delete_bookmark(self, bookmark_id: str) -> None:
         with self._lock:
-            self._get(self.bookmarks, "bookmark", bookmark_id)
+            self._get_for_current_tenant(self.bookmarks, "bookmark", bookmark_id)
             del self.bookmarks[bookmark_id]
 
     def list_saved_searches(
@@ -1167,7 +1186,11 @@ class InMemoryRepository:
         return saved_search
 
     def get_saved_search(self, search_id: str) -> SavedSearchRead:
-        return self._get(self.saved_searches, "saved search", search_id)
+        return self._get_for_current_tenant(
+            self.saved_searches,
+            "saved search",
+            search_id,
+        )
 
     def update_saved_search(
         self, search_id: str, payload: SavedSearchUpdate
@@ -1190,7 +1213,11 @@ class InMemoryRepository:
 
     def delete_saved_search(self, search_id: str) -> None:
         with self._lock:
-            self._get(self.saved_searches, "saved search", search_id)
+            self._get_for_current_tenant(
+                self.saved_searches,
+                "saved search",
+                search_id,
+            )
             del self.saved_searches[search_id]
 
     def list_applications(
@@ -1239,7 +1266,11 @@ class InMemoryRepository:
         return application
 
     def get_application(self, application_id: str) -> ApplicationRead:
-        return self._get(self.applications, "application", application_id)
+        return self._get_for_current_tenant(
+            self.applications,
+            "application",
+            application_id,
+        )
 
     def update_application(
         self, application_id: str, payload: ApplicationUpdate
@@ -1300,7 +1331,7 @@ class InMemoryRepository:
         return resume
 
     def get_resume(self, resume_id: str) -> ResumeMetadataRead:
-        return self._get(self.resumes, "resume", resume_id)
+        return self._get_for_current_tenant(self.resumes, "resume", resume_id)
 
     def update_resume(
         self, resume_id: str, payload: ResumeMetadataUpdate
@@ -1651,6 +1682,17 @@ class InMemoryRepository:
             return collection[resource_id]
         except KeyError as exc:
             raise NotFoundError(resource, resource_id) from exc
+
+    def _get_for_current_tenant(
+        self,
+        collection: dict[str, object],
+        resource: str,
+        resource_id: str,
+    ):
+        item = self._get(collection, resource, resource_id)
+        if getattr(item, "tenant_id", None) != _current_tenant_id.get():
+            raise NotFoundError(resource, resource_id)
+        return item
 
     def _list_for_tenant(self, collection: dict[str, object], tenant_id: str | None):
         items = list(collection.values())

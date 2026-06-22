@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     rewarded_ads_allow_no_fill: bool = True
     rewarded_ad_credit_ttl_minutes: int = 10
     free_rewarded_scrapes_per_day: int = 3
+    rewarded_ad_server_secret: str | None = None
+    rewarded_ad_minimum_seconds: int = 8
+    app_url: str = "http://localhost:3000"
+    email_enabled: bool = False
+    resend_api_key: str | None = None
+    email_from: str = "JobScraper <onboarding@resend.dev>"
+    email_reply_to: str | None = None
+    ai_input_cost_eur_per_million: float = 0.14
+    ai_output_cost_eur_per_million: float = 0.55
     discord_error_webhook_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices(

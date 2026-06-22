@@ -11,7 +11,6 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
   const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const redirectProps = {
     fallbackRedirectUrl: "/app",
-    forceRedirectUrl: "/app",
     oauthFlow: "redirect" as const
   };
 
@@ -22,7 +21,6 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
           <SignIn
             routing="hash"
             signUpUrl="/signup"
-            signUpForceRedirectUrl="/app"
             signUpFallbackRedirectUrl="/app"
             fallback={<AuthMountFallback label={t("loadingSignIn")} />}
             {...redirectProps}
@@ -31,7 +29,6 @@ export function AuthPanel({ mode }: { mode: "sign-in" | "sign-up" }) {
           <SignUp
             routing="hash"
             signInUrl="/login"
-            signInForceRedirectUrl="/app"
             signInFallbackRedirectUrl="/app"
             fallback={<AuthMountFallback label={t("loadingSignUp")} />}
             {...redirectProps}

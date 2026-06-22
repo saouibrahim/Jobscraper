@@ -72,7 +72,7 @@ export type DashboardData = {
 
 export type DashboardResult = {
   data: DashboardData;
-  mode: "api" | "error";
+  mode: "loading" | "api" | "partial" | "error";
   apiUrl?: string;
   error?: string;
 };
@@ -178,50 +178,14 @@ export const emptyDashboardData: DashboardData = {
   }
 };
 
-const serverApiUrl = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL)?.replace(/\/+$/, "");
 const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
 
-async function apiGet<T>(path: string): Promise<T> {
-  if (!serverApiUrl) {
-    throw new Error("API_URL or NEXT_PUBLIC_API_URL is not configured");
-  }
-
-  const response = await fetch(`${serverApiUrl}${path}`, {
-    headers: {
-      Accept: "application/json"
-    },
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    throw new Error(`API request failed with ${response.status} ${response.statusText}`);
-  }
-
-  return (await response.json()) as T;
-}
-
-export async function getDashboardData(): Promise<DashboardResult> {
-  try {
-    const [sources, jobs, kanban, analytics] = await Promise.all([
-      apiGet<ApiSource[]>("/v1/sources"),
-      apiGet<ApiJob[]>("/v1/jobs"),
-      apiGet<ApiKanban>("/v1/applications/kanban"),
-      apiGet<ApiAnalytics>("/v1/analytics/overview")
-    ]);
-
-    return {
-      data: composeDashboardData(sources, jobs, kanban, analytics),
-      mode: "api",
-      apiUrl: publicApiUrl ?? serverApiUrl
-    };
-  } catch (error) {
-    return {
-      data: emptyDashboardData,
-      mode: "error",
-      apiUrl: publicApiUrl ?? serverApiUrl,
-      error: error instanceof Error ? error.message : "Unable to reach API"
-    };
-  }
+export function getDashboardData(): DashboardResult {
+  return {
+    data: emptyDashboardData,
+    mode: "loading",
+    apiUrl: publicApiUrl
+  };
 }
 
 export function composeDashboardData(
