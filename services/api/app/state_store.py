@@ -35,7 +35,7 @@ class PostgresStateStore:
     def load(self) -> dict | None:
         import psycopg
 
-        with psycopg.connect(self.database_url) as connection:
+        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT payload FROM app_state WHERE key = %s", ("repository",))
                 row = cursor.fetchone()
@@ -85,7 +85,7 @@ class PostgresStateStore:
         import psycopg
 
         catalog = payload.get("source_catalog") or {}
-        with psycopg.connect(self.database_url) as connection:
+        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -152,7 +152,7 @@ class PostgresStateStore:
     def _ensure_table(self) -> None:
         import psycopg
 
-        with psycopg.connect(self.database_url) as connection:
+        with psycopg.connect(self.database_url, prepare_threshold=None) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
