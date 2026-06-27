@@ -1245,5 +1245,14 @@ def _request_json(
 ) -> Any:
     request = Request(url, data=data, headers=headers or {}, method=method)
     with urlopen(request, timeout=30) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    return payload
+        status = getattr(response, "status", None) or getattr(response, "code", None)
+        body = response.read().decode("utf-8")
+
+        if status == 204 or not body.strip():
+            if status and 200 <= status < 300:
+                return {}
+            raise RuntimeError(
+                f"Empty response body from {method} {url} with HTTP status {status}"
+            )
+
+        return json.loads(body)

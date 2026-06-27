@@ -13,6 +13,9 @@ from app.state_store import FileStateStore, PostgresStateStore, StateStore
 
 
 repository = InMemoryRepository()
+# The repository is process-local. When no persistent state_store is configured,
+# job search runs and scrape run records exist only in memory and can disappear
+# if the process restarts or if multiple worker processes are used.
 operations_store = OperationsStore(settings.state_database_url)
 state_store: StateStore | None = None
 _refresh_lock = RLock()

@@ -1,6 +1,8 @@
 import asyncio
+import json
 import os
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from jobscraper_scraper.adapters import FakeDemoAdapter, JobSearchQuery, JobSourceAdapter
@@ -10,7 +12,7 @@ from jobscraper_scraper.models import NormalizedJobListing, SourceType
 from jobscraper_scraper.models import FetchMode, ScrapeRequest, SourceConfig
 from jobscraper_scraper.normalization import normalize_employment_type, normalize_job
 from jobscraper_scraper.provider_coordination import ProviderCoordinator
-from jobscraper_scraper.scrapling_runner import ScraplingJobRunner
+from jobscraper_scraper.scrapling_runner import ScraplingJobRunner, _request_json
 from jobscraper_scraper.source_registry import adapter_for, registered_adapter_ids
 
 
@@ -506,6 +508,102 @@ class ScrapingUtilityTests(unittest.TestCase):
 
         self.assertEqual(payload, {"resultats": []})
         request_json.assert_called_once()
+
+    def test_request_json_returns_empty_payload_for_204(self) -> None:
+        class FakeResponse:
+            status = 204
+            def read(self) -> bytes:
+                return b""
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch("jobscraper_scraper.scrapling_runner.urlopen", return_value=FakeResponse()):
+            payload = _request_json("https://api.francetravail.io/test")
+
+        self.assertEqual(payload, {})
+
+    def test_request_json_parses_valid_json(self) -> None:
+        class FakeResponse:
+            status = 200
+            def read(self) -> bytes:
+                return b'{"resultats": [{"id": "job_1"}]}'
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch("jobscraper_scraper.scrapling_runner.urlopen", return_value=FakeResponse()):
+            payload = _request_json("https://api.example.com/test")
+
+        self.assertEqual(payload, {"resultats": [{"id": "job_1"}]})
+
+    def test_request_json_raises_for_invalid_non_empty_json(self) -> None:
+        class FakeResponse:
+            status = 200
+            def read(self) -> bytes:
+                return b'not-json'
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch("jobscraper_scraper.scrapling_runner.urlopen", return_value=FakeResponse()):
+            with self.assertRaises(json.JSONDecodeError):
+                _request_json("https://api.example.com/test")
+
+    def test_request_json_raises_for_empty_non_2xx_body(self) -> None:
+        class FakeResponse:
+            status = 404
+            def read(self) -> bytes:
+                return b""
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch("jobscraper_scraper.scrapling_runner.urlopen", return_value=FakeResponse()):
+            with self.assertRaises(RuntimeError) as context:
+                _request_json("https://api.francetravail.io/test")
+
+        self.assertIn("Empty response body", str(context.exception))
+
+    def test_request_json_propagates_http_error(self) -> None:
+        error = HTTPError(
+            "https://api.example.com/test",
+            401,
+            "Unauthorized",
+            hdrs=None,
+            fp=None,
+        )
+
+        with patch("jobscraper_scraper.scrapling_runner.urlopen", side_effect=error):
+            with self.assertRaises(HTTPError):
+                _request_json("https://api.example.com/test")
+
+    def test_france_travail_search_empty_results_for_204(self) -> None:
+        coordinator = ProviderCoordinator(redis_url="")
+        runner = ScraplingJobRunner(coordinator=coordinator)
+        source = SourceConfig(source_type=SourceType.FRANCE_TRAVAIL, url="https://api.francetravail.io/")
+
+        with patch.dict(
+            "os.environ",
+            {
+                "FRANCE_TRAVAIL_CLIENT_ID": "client",
+                "FRANCE_TRAVAIL_CLIENT_SECRET": "secret",
+            },
+        ), patch.object(
+            ScraplingJobRunner,
+            "_france_travail_token",
+            return_value="token",
+        ), patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            return_value={},
+        ):
+            jobs = runner._france_travail_jobs(source, limit=10)
+
+        self.assertEqual(jobs, [])
 
     def test_public_no_key_job_apis_are_normalized(self) -> None:
         cases = [

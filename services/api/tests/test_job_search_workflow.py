@@ -9,6 +9,8 @@ from app.models import (
     JobSearchStartRequest,
     JobSearchPreferencesUpdate,
     LegalAcceptanceCreate,
+    ScrapeRunCreate,
+    ScrapeRunStatus,
     SourceCreate,
     TenantPlan,
     SourceType,
@@ -650,6 +652,96 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertIn("source failed", completed.error_message or "")
         capture_exception.assert_called_once()
         self.assertEqual(capture_exception.call_args.kwargs["source_type"], SourceType.ats.value)
+
+    def test_complete_scrape_run_twice_is_idempotent(self) -> None:
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="complete-twice",
+            email="complete-twice@example.com",
+            name="Complete Twice",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            source = repo.create_source(
+                SourceCreate(
+                    name="Idempotent careers",
+                    type=SourceType.ats,
+                    url="https://idempotent.example/jobs",
+                )
+            )
+            run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=1))
+            completed = repo.complete_scrape_run(run.id, jobs_discovered=0, status=ScrapeRunStatus.failed, error="first")
+            completed_again = repo.complete_scrape_run(run.id, jobs_discovered=0, status=ScrapeRunStatus.failed, error="second")
+        finally:
+            reset_request_context(context)
+
+        self.assertEqual(completed_again.status, ScrapeRunStatus.failed)
+        self.assertEqual(completed_again.error, "second")
+
+    def test_execute_job_search_run_missing_scrape_run_logs_and_does_not_crash(self) -> None:
+        from app.api.v1 import router as api_router
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="missing-run",
+            email="missing-run@example.com",
+            name="Missing Run",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            run = repo.create_job_search_run(
+                country="France",
+                city="Paris",
+                region=None,
+                locations=["Paris, France"],
+                keywords=["Security Analyst"],
+                selected_sources=[],
+                source_ids=[],
+            )
+            del repo.job_search_runs[run.id]
+            with patch.object(api_router, "capture_exception") as capture_exception:
+                asyncio.run(
+                    api_router._execute_job_search_run(
+                        repo,
+                        run.id,
+                        JobSearchStartRequest(),
+                        profile.id,
+                        profile.tenant_id,
+                    )
+                )
+        finally:
+            reset_request_context(context)
+
+        capture_exception.assert_called_once()
+        self.assertEqual(capture_exception.call_args.kwargs["operation"], "job_search_run")
+
+    def test_complete_scrape_run_safe_handles_missing_run_gracefully(self) -> None:
+        from app.api.v1 import router as api_router
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="missing-safe",
+            email="missing-safe@example.com",
+            name="Missing Safe",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            with patch.object(api_router, "capture_exception") as capture_exception:
+                result = api_router._complete_scrape_run_safe(
+                    repo,
+                    "run_missing",
+                    jobs_discovered=0,
+                    status=ScrapeRunStatus.failed,
+                    error="missing",
+                    source_name="Missing Source",
+                    job_search_run_id="job_search_run_missing",
+                )
+        finally:
+            reset_request_context(context)
+
+        self.assertIsNone(result)
+        capture_exception.assert_called_once()
+        self.assertEqual(capture_exception.call_args.kwargs["operation"], "scrape_run_completion")
 
     def test_demo_auth_session_is_closed_in_production_clerk_mode(self) -> None:
         from app.config import settings

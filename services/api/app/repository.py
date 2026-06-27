@@ -79,7 +79,11 @@ class NotFoundError(Exception):
 
 
 class InMemoryRepository:
-    """Small thread-safe repository for the MVP until persistence lands."""
+    """Small thread-safe repository for the MVP until persistence lands.
+
+    NOTE: this repository is process-local. Without a configured state store,
+    scrape runs and job search runs are not durable across worker restarts.
+    """
 
     def __init__(self) -> None:
         self._lock = RLock()

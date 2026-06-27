@@ -812,6 +812,35 @@ def start_job_search(
     )
 
 
+def _complete_scrape_run_safe(
+    repo: InMemoryRepository,
+    run_id: str,
+    *,
+    jobs_discovered: int,
+    status: ScrapeRunStatus = ScrapeRunStatus.succeeded,
+    error: str | None = None,
+    source_name: str | None = None,
+    job_search_run_id: str | None = None,
+) -> ScrapeRunRead | None:
+    try:
+        return repo.complete_scrape_run(
+            run_id,
+            jobs_discovered=jobs_discovered,
+            status=status,
+            error=error,
+        )
+    except NotFoundError as exc:
+        capture_exception(
+            exc,
+            operation="scrape_run_completion",
+            endpoint="/v1/job-search/start",
+            run_id=run_id,
+            source_name=source_name or "",
+            job_search_run_id=job_search_run_id or "",
+        )
+        return None
+
+
 @router.post(
     "/ads/rewarded/session",
     response_model=RewardedAdSessionRead,
@@ -1143,32 +1172,31 @@ async def _execute_job_search_run(
 ) -> None:
     tokens = set_request_context(user_id, tenant_id)
     errors: list[str] = []
+
     try:
         run = repo.get_job_search_run(run_id)
+    except NotFoundError as exc:
+        capture_exception(
+            exc,
+            operation="job_search_run",
+            endpoint="/v1/job-search/start",
+            run_id=run_id,
+        )
+        reset_request_context(tokens)
+        return
+
+    unexpected_exception: Exception | None = None
+
+    try:
         for source_id in run.source_ids:
             source = repo.get_source(source_id)
             repo.mark_job_search_source_running(run_id, source.name)
             persist_repository_state()
             source_run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=25))
+
+            scrape_result: dict[str, str | list] | None = None
             try:
                 scrape_result = await run_scrape_source(source, limit=25)
-                if scrape_result.get("status") != "succeeded":
-                    message = scrape_result.get("error") or "Scraper did not finish successfully."
-                    errors.append(f"{source.name}: {message}")
-                    repo.complete_scrape_run(
-                        source_run.id,
-                        jobs_discovered=0,
-                        status=ScrapeRunStatus.failed,
-                        error=message,
-                    )
-                    persist_repository_state()
-                    continue
-
-                jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
-                jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
-                repo.record_job_search_jobs(run_id, jobs)
-                repo.complete_scrape_run(source_run.id, jobs_discovered=len(jobs))
-                persist_repository_state()
             except Exception as exc:
                 capture_exception(
                     exc,
@@ -1177,62 +1205,90 @@ async def _execute_job_search_run(
                 )
                 message = str(exc)
                 errors.append(f"{source.name}: {message}")
-                repo.complete_scrape_run(
+                scrape_result = {"status": "failed", "error": message}
+
+            if scrape_result.get("status") != "succeeded":
+                message = scrape_result.get("error") or "Scraper did not finish successfully."
+                _complete_scrape_run_safe(
+                    repo,
                     source_run.id,
                     jobs_discovered=0,
                     status=ScrapeRunStatus.failed,
                     error=message,
+                    source_name=source.name,
+                    job_search_run_id=run_id,
                 )
                 persist_repository_state()
-        repo.complete_job_search_run(run_id, errors)
-        persist_repository_state()
-        completed = repo.get_job_search_run(run_id)
-        operations_store.record_event(
-            "scrape_completed",
-            user_id=user_id,
-            tenant_id=tenant_id,
-            metadata={
-                "run_id": run_id,
-                "status": completed.status.value,
-                "jobs_found": completed.jobs_found,
-                "error_count": len(errors),
-            },
-            event_key=f"scrape-completed:{run_id}",
-        )
-        profile = repo.profiles.get(user_id)
-        tenant = repo.tenants.get(tenant_id)
-        if profile:
-            queue_first_scrape_completed(
-                operations_store,
+                continue
+
+            jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
+            jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
+            repo.record_job_search_jobs(run_id, jobs)
+            _complete_scrape_run_safe(
+                repo,
+                source_run.id,
+                jobs_discovered=len(jobs),
+                source_name=source.name,
+                job_search_run_id=run_id,
+            )
+            persist_repository_state()
+    except Exception as exc:
+        unexpected_exception = exc
+        capture_exception(exc, operation="job_search_run")
+        errors.append(str(exc))
+    finally:
+        try:
+            repo.complete_job_search_run(run_id, errors)
+            persist_repository_state()
+            completed = repo.get_job_search_run(run_id)
+            operations_store.record_event(
+                "scrape_completed",
                 user_id=user_id,
                 tenant_id=tenant_id,
-                email=profile.email,
-                name=profile.name,
-                jobs_found=completed.jobs_found,
+                metadata={
+                    "run_id": run_id,
+                    "status": completed.status.value,
+                    "jobs_found": completed.jobs_found,
+                    "error_count": len(errors),
+                },
+                event_key=f"scrape-completed:{run_id}",
             )
-            if (
-                tenant
-                and getattr(tenant.plan, "value", str(tenant.plan)) != "starter"
-            ):
-                queue_pro_scrape_result(
+            profile = repo.profiles.get(user_id)
+            tenant = repo.tenants.get(tenant_id)
+            if profile:
+                queue_first_scrape_completed(
                     operations_store,
-                    run_id=run_id,
                     user_id=user_id,
                     tenant_id=tenant_id,
                     email=profile.email,
                     name=profile.name,
                     jobs_found=completed.jobs_found,
-                    failed=completed.status == JobSearchRunStatus.failed,
                 )
-    except Exception as exc:
-        capture_exception(exc, operation="job_search_run")
-        try:
-            repo.complete_job_search_run(run_id, [str(exc)])
-            persist_repository_state()
-        except Exception:
-            pass
-    finally:
-        reset_request_context(tokens)
+                if (
+                    tenant
+                    and getattr(tenant.plan, "value", str(tenant.plan)) != "starter"
+                ):
+                    queue_pro_scrape_result(
+                        operations_store,
+                        run_id=run_id,
+                        user_id=user_id,
+                        tenant_id=tenant_id,
+                        email=profile.email,
+                        name=profile.name,
+                        jobs_found=completed.jobs_found,
+                        failed=completed.status == JobSearchRunStatus.failed,
+                    )
+        except NotFoundError as completion_exc:
+            capture_exception(
+                completion_exc,
+                operation="job_search_run_completion",
+                endpoint="/v1/job-search/start",
+                run_id=run_id,
+            )
+        finally:
+            reset_request_context(tokens)
+    if unexpected_exception is not None:
+        return
 
 
 @router.get("/scrape-runs/{run_id}", response_model=ScrapeRunRead, tags=["scrape runs"])
