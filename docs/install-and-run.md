@@ -174,9 +174,15 @@ JobScraper normalizes French and English work-type terms, including `stage`,
 
 France Travail requests use the scraper service's shared Redis connection to
 stay below the provider quota across all users and replicas. Configure the
-four `FRANCE_TRAVAIL_*` coordination variables shown in `.env.example` on the
+`FRANCE_TRAVAIL_*` coordination variables shown in `.env.example` on the
 Railway scraper service. Identical searches are cached briefly, while OAuth
 tokens are reused until shortly before expiry.
+
+If Redis is temporarily unavailable, the scraper falls back to
+`FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND=1` instead of failing a
+user scrape. Keep Redis enabled before adding several scraper replicas; the
+fallback is a continuity guard, not a replacement for distributed quota
+coordination at scale.
 
 The landing-page discovery demo reads current jobs from public ATS feeds and
 opens the returned job-detail URL, not a company careers homepage. The
@@ -246,6 +252,22 @@ After adding or changing Vercel variables, redeploy the web project so the
 browser SDK and source-map upload receive the build-time configuration.
 Railway services must also be redeployed after their DSNs are added.
 
+For local read-only inspection from Codex or another CLI tool, create a Sentry
+auth token with only `org:read`, `project:read`, and `event:read`, then store
+it on your Windows user account:
+
+```powershell
+[Environment]::SetEnvironmentVariable("SENTRY_AUTH_TOKEN","YOUR_TOKEN","User")
+[Environment]::SetEnvironmentVariable("SENTRY_ORG","your-org-slug","User")
+[Environment]::SetEnvironmentVariable("SENTRY_PROJECT","jobscraper-web","User")
+[Environment]::SetEnvironmentVariable("SENTRY_ENVIRONMENT","production","User")
+```
+
+Restart Codex or the terminal after changing these variables. Never paste the
+token into chat or commit it to git. Change `SENTRY_PROJECT` to
+`jobscraper-api`, `jobscraper-ai`, or `jobscraper-scraper` when inspecting a
+different service.
+
 ## Configure External AI Analysis
 
 Production CV analysis should use the owner-managed AI provider settings in the app admin settings or the project root `.env` file. Users do not provide their own AI keys. Example OpenAI setup:
@@ -312,6 +334,15 @@ JOBSCRAPER_API_REWARDED_ADS_LIVE=true
 JOBSCRAPER_API_REWARDED_ADS_ALLOW_NO_FILL=true
 JOBSCRAPER_API_REWARDED_AD_CREDIT_TTL_MINUTES=10
 JOBSCRAPER_API_FREE_REWARDED_SCRAPES_PER_DAY=3
+JOBSCRAPER_API_REWARDED_AD_SERVER_SECRET=use-the-same-long-random-secret-as-vercel
+JOBSCRAPER_API_REWARDED_AD_MINIMUM_SECONDS=8
+```
+
+Add the same secret to Vercel as a server-only variable, not a
+`NEXT_PUBLIC_...` variable:
+
+```env
+REWARDED_AD_SERVER_SECRET=use-the-same-long-random-secret-as-railway
 ```
 
 Before setting `NEXT_PUBLIC_ADS_CONSENT_READY=true`, configure and publish a

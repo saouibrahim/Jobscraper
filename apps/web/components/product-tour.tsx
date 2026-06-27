@@ -26,7 +26,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
     { target: "cv-studio", title: t("cvTitle"), body: t("cvBody") },
     { target: "preferences", title: t("preferencesTitle"), body: t("preferencesBody") },
     { target: "listings", title: t("listingsTitle"), body: t("listingsBody") },
-    { target: "pipeline", title: t("pipelineTitle"), body: t("pipelineBody") }
+    { target: "application-tracker", title: t("pipelineTitle"), body: t("pipelineBody") }
   ] as const;
   const pathname = usePathname();
   const [profileId, setProfileId] = useState<string | null>(null);

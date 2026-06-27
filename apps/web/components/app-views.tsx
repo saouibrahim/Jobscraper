@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Crown, LockKeyhole } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { ListingsTable } from "@/components/listings-table";
-import { getDashboardClientData } from "@/lib/client-api";
+import { getDashboardClientData, getProfile, getTenant, type TenantPlan } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
@@ -47,13 +49,102 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 }
 
 export function ApplicationsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
+  return (
+    <AppFrame title="Application Tracker" eyebrow="Pro application tracking">
+      <ApplicationTrackerAccessGate initialDashboard={initialDashboard} />
+    </AppFrame>
+  );
+}
+
+function ApplicationTrackerAccessGate({ initialDashboard }: { initialDashboard: DashboardResult }) {
+  const t = useTranslations("Applications");
+  const [plan, setPlan] = useState<TenantPlan | "admin" | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getProfile()
+      .then(async (profile) => {
+        if (profile.permissions.includes("platform:admin")) {
+          return "admin" as const;
+        }
+        const tenant = await getTenant(profile.tenant_id);
+        return tenant.plan;
+      })
+      .then((nextPlan) => {
+        if (!cancelled) {
+          setPlan(nextPlan);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlan("starter");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!plan) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-8 text-center shadow-soft" role="status">
+        <span className="mx-auto block h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
+        <p className="mt-3 text-sm text-muted-foreground">{t("checkingAccess")}</p>
+      </div>
+    );
+  }
+
+  if (plan === "starter") {
+    return <ApplicationTrackerUpgradeCard />;
+  }
+
+  return <ApplicationsLiveView initialDashboard={initialDashboard} />;
+}
+
+function ApplicationsLiveView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
-    <AppFrame title="Applications" eyebrow="CRM pipeline">
+    <>
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
-    </AppFrame>
+    </>
+  );
+}
+
+function ApplicationTrackerUpgradeCard() {
+  const t = useTranslations("Applications");
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+      <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="flex items-start gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <LockKeyhole className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("proOnlyEyebrow")}</p>
+            <h2 className="mt-2 text-xl font-semibold tracking-normal">{t("proOnlyTitle")}</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{t("proOnlyBody")}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 lg:justify-end">
+          <Link
+            href="/app/settings"
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+          >
+            <Crown className="h-4 w-4" aria-hidden="true" />
+            {t("upgradeCta")}
+          </Link>
+          <Link
+            href="/app/listings"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-background px-4 text-sm font-semibold transition-colors hover:bg-muted"
+          >
+            {t("backToListings")}
+          </Link>
+        </div>
+      </div>
+    </section>
   );
 }
 

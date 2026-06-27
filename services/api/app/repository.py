@@ -1293,6 +1293,15 @@ class InMemoryRepository:
             self.applications[application_id] = updated
             return updated
 
+    def delete_application(self, application_id: str) -> None:
+        with self._lock:
+            self._get_for_current_tenant(
+                self.applications,
+                "application",
+                application_id,
+            )
+            del self.applications[application_id]
+
     def get_kanban_board(self, tenant_id: str | None = None) -> KanbanBoard:
         tenant = tenant_id or _current_tenant_id.get()
         applications = self.list_applications(tenant_id=tenant)

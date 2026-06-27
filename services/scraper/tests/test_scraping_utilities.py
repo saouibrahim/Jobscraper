@@ -485,24 +485,27 @@ class ScrapingUtilityTests(unittest.TestCase):
         self.assertEqual(len(second), 1)
         self.assertEqual(request_json.call_count, 2)
 
-    def test_france_travail_production_mode_does_not_bypass_shared_quota(self) -> None:
-        runner = ScraplingJobRunner(coordinator=ProviderCoordinator(redis_url=""))
+    def test_france_travail_production_mode_uses_conservative_local_fallback_without_redis(self) -> None:
+        coordinator = ProviderCoordinator(redis_url="")
+        runner = ScraplingJobRunner(coordinator=coordinator)
 
         with patch.dict(
             "os.environ",
             {
                 "ENVIRONMENT": "production",
                 "FRANCE_TRAVAIL_REQUIRE_REDIS": "true",
+                "FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND": "1",
             },
         ), patch(
             "jobscraper_scraper.scrapling_runner._request_json",
+            return_value={"resultats": []},
         ) as request_json:
-            with self.assertRaisesRegex(RuntimeError, "quota coordination"):
-                runner._france_travail_json(
-                    "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
-                )
+            payload = runner._france_travail_json(
+                "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
+            )
 
-        request_json.assert_not_called()
+        self.assertEqual(payload, {"resultats": []})
+        request_json.assert_called_once()
 
     def test_public_no_key_job_apis_are_normalized(self) -> None:
         cases = [

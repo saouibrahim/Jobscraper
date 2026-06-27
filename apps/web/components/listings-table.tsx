@@ -177,14 +177,18 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
     setBusyJobId(listing.id);
     setStatus(null);
     try {
-      await Promise.all([
-        createBookmark({ job_id: listing.id, notes: "Saved from the listing inbox." }),
-        createApplication({
+      await createBookmark({ job_id: listing.id, notes: "Saved from the listing inbox." });
+      try {
+        await createApplication({
           job_id: listing.id,
           stage: "wishlist",
           notes: "Saved from the listing inbox."
-        })
-      ]);
+        });
+      } catch (error) {
+        if (!isTrackerProError(error)) {
+          throw error;
+        }
+      }
       updateListingStage(listing.id, "saved");
       setStatus(t("savedStatus", { title: listing.title }));
       notify({
@@ -204,8 +208,8 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
       setStatus(t("genericError"));
       notify({
         kind: "error",
-        title: t("jobNotSaved"),
-        message: t("genericError")
+        title: isTrackerProError(error) ? t("trackerProTitle") : t("jobNotSaved"),
+        message: isTrackerProError(error) ? t("trackerProBody") : t("genericError")
       });
     } finally {
       setBusyJobId(null);
@@ -234,6 +238,15 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
       setOpenedListing(null);
       onChanged?.();
     } catch (error) {
+      if (isTrackerProError(error)) {
+        notify({
+          kind: "info",
+          title: t("trackerProTitle"),
+          message: t("trackerProBody")
+        });
+        setStatus(t("trackerProBody"));
+        return;
+      }
       void reportSupportEvent({
         type: "error",
         title: "Mark listing applied failed",
@@ -250,6 +263,10 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
   function updateListingStage(jobId: string, stage: ApplicationStage) {
     setStageOverrides((current) => ({ ...current, [jobId]: stage }));
     setDetailsListing((current) => (current?.id === jobId ? { ...current, stage } : current));
+  }
+
+  function isTrackerProError(error: unknown) {
+    return error instanceof Error && error.message.toLowerCase().includes("application tracker");
   }
 
   return (

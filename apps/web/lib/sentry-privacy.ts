@@ -1,4 +1,7 @@
 const filtered = "[Filtered]";
+const circular = "[Circular]";
+const truncated = "[Truncated]";
+const maxScrubDepth = 8;
 const sensitiveKeys = [
   "authorization",
   "cookie",
@@ -110,7 +113,12 @@ export function sanitizeSentryUrl(value: string) {
   }
 }
 
-function scrubValue(value: unknown, key = ""): unknown {
+function scrubValue(
+  value: unknown,
+  key = "",
+  seen: WeakSet<object> = new WeakSet(),
+  depth = 0
+): unknown {
   if (isSensitiveKey(key)) {
     return filtered;
   }
@@ -119,18 +127,31 @@ function scrubValue(value: unknown, key = ""): unknown {
       ? sanitizeSentryUrl(value)
       : redactSentryMessage(value);
   }
+  if (value === null || value === undefined || typeof value !== "object") {
+    return value;
+  }
+  if (seen.has(value)) {
+    return circular;
+  }
+  if (depth >= maxScrubDepth) {
+    return truncated;
+  }
+  seen.add(value);
   if (Array.isArray(value)) {
-    return value.map((item) => scrubValue(item));
+    return value.map((item) => scrubValue(item, key, seen, depth + 1));
   }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([nestedKey, nestedValue]) => [
-        nestedKey,
-        scrubValue(nestedValue, nestedKey)
-      ])
-    );
+  let entries: [string, unknown][];
+  try {
+    entries = Object.entries(value);
+  } catch {
+    return truncated;
   }
-  return value;
+  return Object.fromEntries(
+    entries.map(([nestedKey, nestedValue]) => [
+      nestedKey,
+      scrubValue(nestedValue, nestedKey, seen, depth + 1)
+    ])
+  );
 }
 
 function isSensitiveKey(key: string) {

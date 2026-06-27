@@ -73,7 +73,13 @@ JOBSCRAPER_API_CLERK_ISSUER=https://YOUR_CLERK_DOMAIN
 JOBSCRAPER_API_CLERK_AUDIENCE=
 JOBSCRAPER_API_PLATFORM_OWNER_EMAIL=ibrsaou@gmail.com
 JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS=you@your-domain.com
+JOBSCRAPER_API_REWARDED_ADS_ENABLED=false
 JOBSCRAPER_API_REWARDED_ADS_LIVE=false
+JOBSCRAPER_API_REWARDED_ADS_ALLOW_NO_FILL=true
+JOBSCRAPER_API_REWARDED_AD_CREDIT_TTL_MINUTES=10
+JOBSCRAPER_API_FREE_REWARDED_SCRAPES_PER_DAY=3
+JOBSCRAPER_API_REWARDED_AD_SERVER_SECRET=use-the-same-long-random-secret-as-vercel
+JOBSCRAPER_API_REWARDED_AD_MINIMUM_SECONDS=8
 
 JOBSCRAPER_API_CORS_ORIGINS=https://YOUR_WEB_DOMAIN.up.railway.app,https://your-domain.com,http://localhost:3000,http://localhost:3001
 JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL=https://discord.com/api/webhooks/...
@@ -105,6 +111,10 @@ ADZUNA_APP_ID=
 ADZUNA_APP_KEY=
 JOOBLE_API_KEY=
 ```
+
+If you deploy the web app on Vercel, set the same rewarded-ad secret there as
+a server-only `REWARDED_AD_SERVER_SECRET` variable. Do not expose it with a
+`NEXT_PUBLIC_` prefix.
 
 For Supabase, use the pooled connection string and replace `postgresql://` with `postgresql+psycopg://`.
 
@@ -161,11 +171,15 @@ FRANCE_TRAVAIL_CACHE_TTL_SECONDS=120
 FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS=60
 FRANCE_TRAVAIL_MAX_RETRIES=3
 FRANCE_TRAVAIL_REQUIRE_REDIS=true
+FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND=1
 ```
 
 The API credentials and these coordination values belong on the Railway
 scraper service. Keeping copies on the API service is harmless, but the
 scraper is the service that makes the outbound France Travail requests.
+Redis remains recommended before scaling to several scraper replicas. If Redis
+is temporarily unavailable, the scraper uses the local fallback rate above
+instead of failing France Travail searches outright.
 
 ## Sentry
 

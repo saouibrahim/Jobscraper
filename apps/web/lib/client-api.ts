@@ -405,6 +405,10 @@ export async function updateApplication(
   return apiPatch<{ id: string; job_id: string; stage: string }>(`/v1/applications/${applicationId}`, payload);
 }
 
+export async function deleteApplication(applicationId: string) {
+  return apiDelete(`/v1/applications/${applicationId}`);
+}
+
 export async function getAIProviderSettings() {
   return apiGet<AIProviderSettings>("/v1/admin/ai-provider");
 }
@@ -605,10 +609,11 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
   const analytics = settledValue(analyticsResult, deriveAnalytics(sources, jobs, kanban));
   const resumes = settledValue(resumesResult, []);
   const preferences = settledValue(preferencesResult, null);
+  const applicationsRestricted = isForbiddenResult(kanbanResult);
   const failedResources = [
     sourcesResult.status === "rejected" ? "sources" : null,
     jobsResult.status === "rejected" ? "jobs" : null,
-    kanbanResult.status === "rejected" ? "applications" : null,
+    kanbanResult.status === "rejected" && !applicationsRestricted ? "applications" : null,
     analyticsResult.status === "rejected" ? "analytics" : null,
     resumesResult.status === "rejected" ? "resumes" : null,
     preferencesResult.status === "rejected" ? "preferences" : null
@@ -643,6 +648,10 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
 
 function settledValue<T>(result: PromiseSettledResult<T>, fallback: T): T {
   return result.status === "fulfilled" ? result.value : fallback;
+}
+
+function isForbiddenResult<T>(result: PromiseSettledResult<T>) {
+  return result.status === "rejected" && result.reason instanceof ApiRequestError && result.reason.status === 403;
 }
 
 function deriveAnalytics(sources: ApiSource[], jobs: ApiJob[], kanban: ApiKanban): ApiAnalytics {

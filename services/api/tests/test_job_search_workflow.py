@@ -1,11 +1,16 @@
-import unittest
 import os
+import asyncio
+import unittest
 from unittest.mock import patch
 
 from app.models import (
+    JobCreate,
+    JobSearchRunStatus,
+    JobSearchStartRequest,
     JobSearchPreferencesUpdate,
     LegalAcceptanceCreate,
     SourceCreate,
+    TenantPlan,
     SourceType,
     UserProfileUpdate,
 )
@@ -513,6 +518,55 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertEqual(catalog_response.status_code, 403)
         self.assertEqual(scrape_response.status_code, 403)
 
+    def test_application_tracker_is_pro_only_and_supports_delete(self) -> None:
+        client = self._test_client()
+        from app.dependencies import repository
+
+        session = client.post(
+            "/v1/auth/session",
+            json={"name": "Tracker Customer", "email": "tracker-customer@example.com"},
+        )
+        profile = session.json()["user"]
+        headers = {"Authorization": f"Bearer {session.json()['access_token']}"}
+
+        starter_response = client.get("/v1/applications/kanban", headers=headers)
+        self.assertEqual(starter_response.status_code, 403)
+
+        repository.update_tenant_billing(profile["tenant_id"], plan=TenantPlan.growth)
+        context = set_request_context(profile["id"], profile["tenant_id"])
+        try:
+            job = repository.create_job(
+                JobCreate(
+                    title="Security Analyst",
+                    company="Secure Co",
+                    location="Paris, France",
+                    url="https://example.com/jobs/security-analyst",
+                ),
+                tenant_id=profile["tenant_id"],
+            )
+        finally:
+            reset_request_context(context)
+
+        created = client.post(
+            "/v1/applications",
+            json={"job_id": job.id, "stage": "wishlist"},
+            headers=headers,
+        )
+        self.assertEqual(created.status_code, 201)
+        application_id = created.json()["id"]
+
+        deleted = client.delete(f"/v1/applications/{application_id}", headers=headers)
+        self.assertEqual(deleted.status_code, 204)
+        after_delete = client.get("/v1/applications/kanban", headers=headers)
+        self.assertEqual(after_delete.status_code, 200)
+        self.assertFalse(
+            any(
+                application["id"] == application_id
+                for column in after_delete.json()["columns"]
+                for application in column["applications"]
+            )
+        )
+
     def test_start_route_creates_progressive_run(self) -> None:
         async def fake_scrape_source(source, limit=25):
             return {
@@ -541,6 +595,61 @@ class JobSearchWorkflowTests(unittest.TestCase):
         listings_response = client.get(f"/v1/job-search/runs/{run_id}/listings")
         self.assertEqual(listings_response.status_code, 200)
         self.assertGreaterEqual(listings_response.json()["jobs_found"], 1)
+
+    def test_job_search_source_exception_records_source_type_without_crashing(self) -> None:
+        from app.api.v1 import router as api_router
+
+        async def failing_scrape_source(source, limit=25):
+            raise RuntimeError("source failed")
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="search-failure",
+            email="search-failure@example.com",
+            name="Search Failure",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            source = repo.create_source(
+                SourceCreate(
+                    name="Failure careers",
+                    type=SourceType.ats,
+                    url="https://failure.example/jobs",
+                )
+            )
+            run = repo.create_job_search_run(
+                country="France",
+                city="Paris",
+                region=None,
+                locations=["Paris, France"],
+                keywords=["Security Analyst"],
+                selected_sources=[source.id],
+                source_ids=[source.id],
+            )
+            with patch.object(api_router, "run_scrape_source", failing_scrape_source), patch.object(
+                api_router, "persist_repository_state"
+            ), patch.object(api_router.operations_store, "record_event"), patch.object(
+                api_router, "queue_first_scrape_completed"
+            ), patch.object(
+                api_router, "capture_exception"
+            ) as capture_exception:
+                asyncio.run(
+                    api_router._execute_job_search_run(
+                        repo,
+                        run.id,
+                        JobSearchStartRequest(),
+                        profile.id,
+                        profile.tenant_id,
+                    )
+                )
+            completed = repo.get_job_search_run(run.id)
+        finally:
+            reset_request_context(context)
+
+        self.assertEqual(completed.status, JobSearchRunStatus.failed)
+        self.assertIn("source failed", completed.error_message or "")
+        capture_exception.assert_called_once()
+        self.assertEqual(capture_exception.call_args.kwargs["source_type"], SourceType.ats.value)
 
     def test_demo_auth_session_is_closed_in_production_clerk_mode(self) -> None:
         from app.config import settings

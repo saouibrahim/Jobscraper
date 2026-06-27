@@ -167,6 +167,24 @@ def _require_source_management(
     )
 
 
+def _require_application_tracker(
+    repo: InMemoryRepository = Depends(get_repository),
+) -> UserProfile:
+    user = repo.get_me()
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+        return user
+
+    tenant = _or_404(lambda: repo.get_tenant(user.tenant_id))
+    tenant_plan = getattr(tenant.plan, "value", str(tenant.plan))
+    if tenant_plan in {"growth", "scale"}:
+        return user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Application Tracker is available on Pro plans.",
+    )
+
+
 def _require_source_write(
     repo: InMemoryRepository = Depends(get_repository),
 ) -> UserProfile:
@@ -1155,7 +1173,7 @@ async def _execute_job_search_run(
                 capture_exception(
                     exc,
                     operation="job_search_source",
-                    source_type=source.source_type.value,
+                    source_type=source.type.value,
                 )
                 message = str(exc)
                 errors.append(f"{source.name}: {message}")
@@ -1357,6 +1375,7 @@ def delete_saved_search(
 )
 def get_applications_kanban(
     tenant_id: str | None = None,
+    _: UserProfile = Depends(_require_application_tracker),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> KanbanBoard:
     return repo.get_kanban_board(tenant_id=_tenant_scope(repo, tenant_id))
@@ -1368,6 +1387,7 @@ def get_applications_kanban(
 def list_applications(
     tenant_id: str | None = None,
     stage: ApplicationStage | None = None,
+    _: UserProfile = Depends(_require_application_tracker),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[ApplicationRead]:
     return repo.list_applications(
@@ -1383,7 +1403,9 @@ def list_applications(
     tags=["applications"],
 )
 def create_application(
-    payload: ApplicationCreate, repo: InMemoryRepository = Depends(get_repository)
+    payload: ApplicationCreate,
+    _: UserProfile = Depends(_require_application_tracker),
+    repo: InMemoryRepository = Depends(get_repository),
 ) -> ApplicationRead:
     return _or_404(lambda: repo.create_application(payload))
 
@@ -1394,7 +1416,9 @@ def create_application(
     tags=["applications"],
 )
 def get_application(
-    application_id: str, repo: InMemoryRepository = Depends(get_repository)
+    application_id: str,
+    _: UserProfile = Depends(_require_application_tracker),
+    repo: InMemoryRepository = Depends(get_repository),
 ) -> ApplicationRead:
     return _or_404(lambda: repo.get_application(application_id))
 
@@ -1407,9 +1431,24 @@ def get_application(
 def update_application(
     application_id: str,
     payload: ApplicationUpdate,
+    _: UserProfile = Depends(_require_application_tracker),
     repo: InMemoryRepository = Depends(get_repository),
 ) -> ApplicationRead:
     return _or_404(lambda: repo.update_application(application_id, payload))
+
+
+@router.delete(
+    "/applications/{application_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["applications"],
+)
+def delete_application(
+    application_id: str,
+    _: UserProfile = Depends(_require_application_tracker),
+    repo: InMemoryRepository = Depends(get_repository),
+) -> Response:
+    _or_404(lambda: repo.delete_application(application_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/resumes", response_model=list[ResumeMetadataRead], tags=["resumes"])

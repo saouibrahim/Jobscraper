@@ -36,8 +36,12 @@ FRANCE_TRAVAIL_CACHE_TTL_SECONDS=120
 FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS=60
 FRANCE_TRAVAIL_MAX_RETRIES=3
 FRANCE_TRAVAIL_REQUIRE_REDIS=true
+FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND=1
 ```
 
-Production mode requires Redis by default. If shared coordination is
-temporarily unavailable, only the France Travail source is skipped; JobScraper
-does not risk exceeding the provider quota from several independent replicas.
+Redis is recommended in production so multiple Railway or Kubernetes replicas
+share one quota budget. If `FRANCE_TRAVAIL_REQUIRE_REDIS=true` and Redis is
+temporarily unavailable, JobScraper now falls back to a conservative local
+rate limit instead of failing the scrape. Keep
+`FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND=1` until measured traffic
+justifies a higher value.

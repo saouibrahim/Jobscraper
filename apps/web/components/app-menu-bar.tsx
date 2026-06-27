@@ -3,8 +3,8 @@
 import { useClerk } from "@clerk/nextjs";
 import {
   BriefcaseBusiness,
+  ClipboardCheck,
   FileText,
-  KanbanSquare,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,14 +25,14 @@ import { LoadingOverlay } from "@/components/loading-overlay";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { getProfile } from "@/lib/client-api";
+import { getProfile, getTenant, type TenantPlan } from "@/lib/client-api";
 
-const navItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
+const navItems: Array<{ href: string; label: string; icon: LucideIcon; proOnly?: boolean }> = [
   { href: "/app", label: "dashboard", icon: LayoutDashboard },
   { href: "/app/job-preferences", label: "preferences", icon: SlidersHorizontal },
   { href: "/app/resumes", label: "cvStudio", icon: FileText },
   { href: "/app/listings", label: "listings", icon: BriefcaseBusiness },
-  { href: "/app/applications", label: "pipeline", icon: KanbanSquare }
+  { href: "/app/applications", label: "tracker", icon: ClipboardCheck, proOnly: true }
 ];
 
 export function AppMenuBar() {
@@ -41,9 +41,11 @@ export function AppMenuBar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const visibleNavItems = isPlatformAdmin
-    ? [...navItems, { href: "/app/admin", label: "admin", icon: ShieldCheck }]
-    : navItems;
+  const [tenantPlan, setTenantPlan] = useState<TenantPlan | null>(null);
+  const visibleNavItems = [
+    ...navItems.filter((item) => !item.proOnly || isPlatformAdmin || tenantPlan === "growth" || tenantPlan === "scale"),
+    ...(isPlatformAdmin ? [{ href: "/app/admin", label: "admin", icon: ShieldCheck }] : [])
+  ];
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +53,12 @@ export function AppMenuBar() {
       .then((profile) => {
         if (!cancelled) {
           setIsPlatformAdmin(profile.permissions.includes("platform:admin"));
+        }
+        return getTenant(profile.tenant_id);
+      })
+      .then((tenant) => {
+        if (!cancelled) {
+          setTenantPlan(tenant.plan);
         }
       })
       .catch(() => undefined);
@@ -180,7 +188,7 @@ function tourId(href: string) {
     "/app/job-preferences": "preferences",
     "/app/resumes": "cv-studio",
     "/app/listings": "listings",
-    "/app/applications": "pipeline",
+    "/app/applications": "application-tracker",
     "/app/admin": "admin",
     "/app/profile": "profile",
     "/app/settings": "settings"

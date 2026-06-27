@@ -321,15 +321,10 @@ class ScraplingJobRunner:
         cache_key: str | None,
         cache_ttl: int,
     ) -> Any:
-        require_redis = _env_bool(
+        prefer_redis = _env_bool(
             "FRANCE_TRAVAIL_REQUIRE_REDIS",
-            os.getenv("ENVIRONMENT", "").strip().lower() == "production",
+            False,
         )
-        if require_redis and not self._coordinator.distributed_available:
-            raise RuntimeError(
-                "France Travail is temporarily unavailable because shared quota coordination is offline."
-            )
-
         max_retries = _env_int("FRANCE_TRAVAIL_MAX_RETRIES", 3, minimum=0, maximum=6)
         rate_limit = _env_int(
             "FRANCE_TRAVAIL_RATE_LIMIT_PER_SECOND",
@@ -337,6 +332,16 @@ class ScraplingJobRunner:
             minimum=1,
             maximum=9,
         )
+        if prefer_redis and not self._coordinator.distributed_available:
+            rate_limit = min(
+                rate_limit,
+                _env_int(
+                    "FRANCE_TRAVAIL_LOCAL_FALLBACK_RATE_LIMIT_PER_SECOND",
+                    1,
+                    minimum=1,
+                    maximum=3,
+                ),
+            )
         for attempt in range(max_retries + 1):
             self._coordinator.wait_for_slot("france_travail", limit=rate_limit)
             try:
