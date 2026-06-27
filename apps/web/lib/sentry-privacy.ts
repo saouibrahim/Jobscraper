@@ -51,7 +51,10 @@ const unquotedSensitiveAssignmentPattern = new RegExp(
   "gi"
 );
 
-export function scrubSentryEvent<T>(event: T): T {
+export function scrubSentryEvent<T>(event: T): T | null {
+  if (isBenignNextRscConnectionClosedEvent(event)) {
+    return null;
+  }
   return scrubValue(event) as T;
 }
 
@@ -152,6 +155,50 @@ function scrubValue(
       scrubValue(nestedValue, nestedKey, seen, depth + 1)
     ])
   );
+}
+
+function isBenignNextRscConnectionClosedEvent(event: unknown) {
+  if (!isPlainObject(event)) {
+    return false;
+  }
+
+  const values = event.exception;
+  const exceptionValues = isPlainObject(values) && Array.isArray(values.values)
+    ? values.values
+    : [];
+  const metadata = event.metadata;
+  const metadataFilename = isPlainObject(metadata) ? stringValue(metadata.filename) : "";
+
+  return exceptionValues.some((exception) => {
+    if (!isPlainObject(exception) || stringValue(exception.value) !== "Connection closed.") {
+      return false;
+    }
+
+    const stacktrace = exception.stacktrace;
+    const frames = isPlainObject(stacktrace) && Array.isArray(stacktrace.frames)
+      ? stacktrace.frames
+      : [];
+    const hasNextRscFrame = frames.some((frame) => frameMentionsReactServerDom(frame));
+
+    return hasNextRscFrame || metadataFilename.includes("react-server-dom-");
+  });
+}
+
+function frameMentionsReactServerDom(frame: unknown) {
+  if (!isPlainObject(frame)) {
+    return false;
+  }
+  return ["filename", "abs_path", "module", "function"].some((key) =>
+    stringValue(frame[key]).includes("react-server-dom-")
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" ? value : "";
 }
 
 function isSensitiveKey(key: string) {
