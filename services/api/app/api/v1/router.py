@@ -1141,6 +1141,7 @@ async def _execute_scrape_run(
     source: SourceRead,
     limit: int,
 ) -> ScrapeRunRead:
+    persist_repository_state()
     try:
         scrape_result = await run_scrape_source(source, limit=limit)
     except RuntimeError as exc:
@@ -1193,6 +1194,7 @@ async def _execute_job_search_run(
             repo.mark_job_search_source_running(run_id, source.name)
             persist_repository_state()
             source_run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=25))
+            persist_repository_state()
 
             scrape_result: dict[str, str | list] | None = None
             try:
@@ -1224,6 +1226,7 @@ async def _execute_job_search_run(
             jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
             jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
             repo.record_job_search_jobs(run_id, jobs)
+            persist_repository_state()
             _complete_scrape_run_safe(
                 repo,
                 source_run.id,

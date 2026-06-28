@@ -653,6 +653,80 @@ class JobSearchWorkflowTests(unittest.TestCase):
         capture_exception.assert_called_once()
         self.assertEqual(capture_exception.call_args.kwargs["source_type"], SourceType.ats.value)
 
+    def test_job_search_run_persists_scrape_runs_before_refresh(self) -> None:
+        from app.api.v1 import router as api_router
+
+        repo = InMemoryRepository()
+        profile = repo.ensure_identity_user(
+            subject="refresh-persist",
+            email="refresh-persist@example.com",
+            name="Refresh Persist",
+        )
+        context = set_request_context(profile.id, profile.tenant_id)
+        try:
+            source = repo.create_source(
+                SourceCreate(
+                    name="Refreshing careers",
+                    type=SourceType.ats,
+                    url="https://refresh.example/jobs",
+                )
+            )
+            run = repo.create_job_search_run(
+                country="France",
+                city="Paris",
+                region=None,
+                locations=["Paris, France"],
+                keywords=["Security Analyst"],
+                selected_sources=[source.id],
+                source_ids=[source.id],
+            )
+            persisted_snapshot = repo.snapshot()
+
+            async def fake_scrape_source(source, limit=25):
+                repo.load_snapshot(persisted_snapshot)
+                return {
+                    "status": "succeeded",
+                    "normalized": [
+                        {
+                            "title": "Data Scientist",
+                            "company": "Example AI",
+                            "location": "Paris",
+                            "description": "Build Python and SQL models.",
+                            "apply_url": "https://example.com/jobs/data-scientist",
+                        }
+                    ],
+                }
+
+            def fake_persist():
+                nonlocal persisted_snapshot
+                persisted_snapshot = repo.snapshot()
+
+            with patch.object(api_router, "run_scrape_source", fake_scrape_source), patch.object(
+                api_router,
+                "persist_repository_state",
+                side_effect=fake_persist,
+            ), patch.object(api_router.operations_store, "record_event"), patch.object(
+                api_router,
+                "queue_first_scrape_completed",
+            ), patch.object(api_router, "capture_exception") as capture_exception:
+                asyncio.run(
+                    api_router._execute_job_search_run(
+                        repo,
+                        run.id,
+                        JobSearchStartRequest(),
+                        profile.id,
+                        profile.tenant_id,
+                    )
+                )
+
+            completed = repo.get_job_search_run(run.id)
+        finally:
+            reset_request_context(context)
+
+        self.assertEqual(completed.status, JobSearchRunStatus.completed)
+        self.assertGreaterEqual(completed.jobs_found, 1)
+        self.assertFalse(capture_exception.called)
+
     def test_complete_scrape_run_twice_is_idempotent(self) -> None:
         repo = InMemoryRepository()
         profile = repo.ensure_identity_user(
