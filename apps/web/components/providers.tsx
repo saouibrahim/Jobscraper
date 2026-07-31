@@ -56,10 +56,12 @@ function ConfiguredProviders({ children }: { children: React.ReactNode }) {
           },
           elements: {
             rootBox: "w-full",
-            cardBox: "w-full shadow-none",
-            card: "bg-card border border-border rounded-3xl shadow-3 px-8 py-9",
-            headerTitle: "text-2xl font-medium tracking-tighter text-foreground",
-            headerSubtitle: "text-[14.5px] text-muted-foreground",
+            cardBox: "w-full rounded-3xl border border-border bg-card shadow-3 overflow-hidden",
+            card: "bg-transparent border-0 rounded-none shadow-none px-8 py-9",
+            // The page already carries a heading; Clerk's would duplicate it.
+            header: "hidden",
+            footer: "bg-transparent border-0 border-t border-border px-8 py-5",
+            footerAction: "bg-transparent",
             socialButtonsBlockButton:
               "h-11 rounded-full border border-border bg-card text-foreground hover:bg-muted transition-colors",
             socialButtonsBlockButtonText: "text-sm font-medium",
