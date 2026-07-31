@@ -1,0 +1,292 @@
+# DigitalOcean App Platform spec for the JobScraper backend.
+#
+# The web app deploys on Vercel and is NOT part of this spec.
+# Components: api (public), scraper (internal), ai (internal).
+#
+# Secrets are committed as CHANGE_ME placeholders. To create/update the app,
+# render a private copy with real values (source: local railway_envs.txt /
+# secret store) into the session scratchpad and run:
+#   doctl apps create --spec <rendered>.yaml
+# Never commit a rendered copy. After creation DO stores secrets encrypted
+# (EV[...]), so `doctl apps spec get` output stays safe.
+#
+# REDIS_URL must point at the DO Managed Valkey cluster (rediss://…, same
+# region/VPC). SOURCE_COMMIT feeds the Sentry release (see observability.py).
+name: jobscraper
+region: lon
+domains:
+  - domain: api.jobscraper.app
+    type: PRIMARY
+services:
+  - name: api
+    dockerfile_path: services/api/Dockerfile
+    source_dir: /
+    github:
+      repo: saouibrahim/Jobscraper
+      branch: main
+      deploy_on_push: true
+    http_port: 8000
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /healthz
+      initial_delay_seconds: 15
+      period_seconds: 10
+      failure_threshold: 5
+    envs:
+      - key: JOBSCRAPER_API_ENVIRONMENT
+        value: "production"
+      - key: JOBSCRAPER_API_AUTH_PROVIDER
+        value: "clerk"
+      - key: JOBSCRAPER_API_AUTH_REQUIRED
+        value: "true"
+      - key: JOBSCRAPER_API_CLERK_ISSUER
+        value: "https://needed-viper-68.clerk.accounts.dev"
+      - key: JOBSCRAPER_API_CLERK_JWKS_URL
+        value: "https://needed-viper-68.clerk.accounts.dev/.well-known/jwks.json"
+      - key: JOBSCRAPER_API_CLERK_AUDIENCE
+        value: ""
+      - key: JOBSCRAPER_API_AI_URL
+        value: "http://ai:8020"
+      - key: JOBSCRAPER_API_SCRAPER_URL
+        value: "http://scraper:8010"
+      - key: JOBSCRAPER_API_CORS_ORIGINS
+        value: "https://jobscraper.app,https://www.jobscraper.app,https://jobscraper-omega.vercel.app,http://localhost:3000,http://localhost:3001"
+      - key: JOBSCRAPER_API_STATE_DATABASE_URL
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: DATABASE_URL
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_S3_ENDPOINT_URL
+        value: "https://oqrzqsxlqsjsjcqflqww.storage.supabase.co/storage/v1/s3"
+      - key: JOBSCRAPER_API_S3_BUCKET
+        value: "jobscraper-cvs"
+      - key: JOBSCRAPER_API_S3_REGION
+        value: "eu-west-1"
+      - key: JOBSCRAPER_API_S3_ACCESS_KEY_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_S3_SECRET_ACCESS_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_SECRET_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_PUBLISHABLE_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_WEBHOOK_SECRET
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_STARTER_PRICE_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_GROWTH_PRICE_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_STRIPE_SCALE_PRICE_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_DISCORD_ERROR_WEBHOOK_URL
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: JOBSCRAPER_API_REWARDED_ADS_ENABLED
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_REWARDED_ADS_LIVE
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_REWARDED_ADS_ALLOW_NO_FILL
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_REWARDED_AD_CREDIT_TTL_MINUTES
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_REWARDED_AD_MINIMUM_SECONDS
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_FREE_REWARDED_SCRAPES_PER_DAY
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: JOBSCRAPER_API_REWARDED_AD_SERVER_SECRET
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: SENTRY_DSN
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: SENTRY_ENVIRONMENT
+        value: "production"
+      - key: SENTRY_TRACES_SAMPLE_RATE
+        value: "0.10"
+      - key: SENTRY_SEND_DEFAULT_PII
+        value: "false"
+      # Provider credentials: source_catalog.py checks env presence to decide
+      # which catalog entries are executable, so the api needs these too.
+      - key: FRANCE_TRAVAIL_CLIENT_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: FRANCE_TRAVAIL_CLIENT_SECRET
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: FRANCE_TRAVAIL_TOKEN_URL
+        value: "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire"
+      - key: FRANCE_TRAVAIL_SCOPE
+        value: "api_offresdemploiv2 o2dsoffre"
+      - key: FRANCE_TRAVAIL_SEARCH_URL
+        value: "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
+      - key: ADZUNA_APP_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: ADZUNA_APP_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: REED_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: USAJOBS_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: USAJOBS_USER_AGENT
+        value: "roothexer@gmail.com"
+      - key: JOOBLE_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+  - name: scraper
+    dockerfile_path: services/scraper/Dockerfile
+    source_dir: /
+    github:
+      repo: saouibrahim/Jobscraper
+      branch: main
+      deploy_on_push: true
+    internal_ports:
+      - 8010
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-2gb
+    health_check:
+      http_path: /healthz
+      port: 8010
+      initial_delay_seconds: 30
+      period_seconds: 10
+      failure_threshold: 5
+    envs:
+      - key: INSTALL_PLAYWRIGHT_BROWSERS
+        scope: BUILD_TIME
+        value: "true"
+      - key: PORT
+        value: "8010"
+      - key: ENVIRONMENT
+        value: "production"
+      - key: REDIS_URL
+        type: SECRET
+        value: "CHANGE_ME_VALKEY_REDISS_URL"
+      - key: FRANCE_TRAVAIL_CLIENT_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: FRANCE_TRAVAIL_CLIENT_SECRET
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: FRANCE_TRAVAIL_TOKEN_URL
+        value: "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire"
+      - key: FRANCE_TRAVAIL_SCOPE
+        value: "api_offresdemploiv2 o2dsoffre"
+      - key: FRANCE_TRAVAIL_SEARCH_URL
+        value: "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
+      - key: FRANCE_TRAVAIL_RATE_LIMIT_PER_SECOND
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: FRANCE_TRAVAIL_CACHE_TTL_SECONDS
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: FRANCE_TRAVAIL_TOKEN_SAFETY_SECONDS
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: FRANCE_TRAVAIL_MAX_RETRIES
+        value: "3"
+      - key: FRANCE_TRAVAIL_REQUIRE_REDIS
+        value: "true"
+      - key: ADZUNA_APP_ID
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: ADZUNA_APP_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: REED_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: USAJOBS_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: USAJOBS_USER_AGENT
+        value: "roothexer@gmail.com"
+      - key: JOOBLE_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: SENTRY_DSN
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: SENTRY_ENVIRONMENT
+        value: "production"
+      - key: SENTRY_TRACES_SAMPLE_RATE
+        value: "0.05"
+      - key: SENTRY_SEND_DEFAULT_PII
+        value: "false"
+  - name: ai
+    dockerfile_path: services/ai/Dockerfile
+    source_dir: /
+    github:
+      repo: saouibrahim/Jobscraper
+      branch: main
+      deploy_on_push: true
+    internal_ports:
+      - 8020
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check:
+      http_path: /healthz
+      port: 8020
+      initial_delay_seconds: 15
+      period_seconds: 10
+      failure_threshold: 5
+    envs:
+      - key: PORT
+        value: "8020"
+      - key: ENVIRONMENT
+        value: "production"
+      - key: AI_PROVIDER
+        value: "openai"
+      - key: AI_MODEL
+        value: "gpt-4o-mini"
+      - key: OPENAI_API_KEY
+        type: SECRET
+        value: "CHANGE_ME_ROTATED_KEY"
+      - key: ANTHROPIC_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: MISTRAL_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: DEEPSEEK_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: CUSTOM_AI_API_KEY
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: AI_CUSTOM_BASE_URL
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: AI_RESUME_INPUT_CHAR_LIMIT
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: AI_RESUME_MAX_OUTPUT_TOKENS
+        value: "CHANGE_ME_FROM_RAILWAY"
+      - key: ANTHROPIC_API_VERSION
+        value: "2023-06-01"
+      - key: SENTRY_DSN
+        type: SECRET
+        value: "CHANGE_ME"
+      - key: SENTRY_ENVIRONMENT
+        value: "production"
+      - key: SENTRY_TRACES_SAMPLE_RATE
+        value: "0.10"
+      - key: SENTRY_SEND_DEFAULT_PII
+        value: "false"
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /
+      component:
+        name: api

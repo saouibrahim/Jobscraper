@@ -21,6 +21,6 @@ function legalVariables() {
     jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION ?? "the applicable jurisdiction",
     legalAddress: process.env.NEXT_PUBLIC_LEGAL_ADDRESS ?? "Business address available on invoices",
     registration: process.env.NEXT_PUBLIC_LEGAL_REGISTRATION ?? "Registration details pending",
-    hostingProvider: process.env.NEXT_PUBLIC_HOSTING_PROVIDER ?? "Vercel and Railway"
+    hostingProvider: process.env.NEXT_PUBLIC_HOSTING_PROVIDER ?? "Vercel and DigitalOcean"
   };
 }

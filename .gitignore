@@ -12,6 +12,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+railway_envs.txt
 *.env
 *.local
 *.secret

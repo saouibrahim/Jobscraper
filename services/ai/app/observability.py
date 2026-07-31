@@ -41,7 +41,9 @@ def init_sentry() -> bool:
     sentry_sdk.init(
         dsn=dsn,
         environment=os.getenv("SENTRY_ENVIRONMENT") or os.getenv("ENVIRONMENT") or "production",
-        release=os.getenv("SENTRY_RELEASE") or os.getenv("RAILWAY_GIT_COMMIT_SHA"),
+        release=os.getenv("SENTRY_RELEASE")
+        or os.getenv("SOURCE_COMMIT")
+        or os.getenv("RAILWAY_GIT_COMMIT_SHA"),
         send_default_pii=False,
         traces_sample_rate=_sample_rate(0.1),
         enable_logs=False,

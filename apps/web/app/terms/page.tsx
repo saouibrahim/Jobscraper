@@ -29,6 +29,6 @@ function legalVariables() {
       process.env.NEXT_PUBLIC_LEGAL_REGISTRATION ??
       "Registration details will be published when the operating entity is finalized",
     hostingProvider:
-      process.env.NEXT_PUBLIC_HOSTING_PROVIDER ?? "Vercel and Railway"
+      process.env.NEXT_PUBLIC_HOSTING_PROVIDER ?? "Vercel and DigitalOcean"
   };
 }
