@@ -61,62 +61,52 @@
     "Account preferences": "Préférences du compte"
   },
   "Home": {
-    "eyebrow": "Automatisation puissante de la recherche d'emploi",
-    "description": "Ne perdez plus des heures sur les sites d'emploi. JobScraper trouve les offres pertinentes, vérifie les sources, organise les résultats et vous aide à postuler plus vite.",
+    "badge": "Plus de 40 sources d'offres, vérifiées en continu",
+    "title": "Votre recherche d'emploi tourne sans vous.",
+    "description": "JobScraper surveille toutes les sources d'offres qui comptent, évalue chaque annonce au regard de votre CV et fait avancer vos candidatures — quelques minutes par jour suffisent.",
     "startFree": "Commencer gratuitement",
+    "seeLive": "Voir les résultats en direct",
     "tryDemo": "Essayer la démo",
+    "assurance": "Offre gratuite, sans carte bancaire · France, Royaume-Uni et États-Unis",
+    "panel": {
+      "workspace": "Espace de travail",
+      "listings": "Offres",
+      "tracker": "Suivi",
+      "cvStudio": "Studio CV",
+      "preferences": "Préférences",
+      "sources": "Sources",
+      "title": "Correspondances du jour",
+      "rankedBy": "Classé selon votre CV"
+    },
+    "stats": {
+      "cadenceLabel": "Fréquence d'actualisation",
+      "cadenceValue": "3 h",
+      "sourcesLabel": "Sources d'offres",
+      "sourcesValue": "40+"
+    },
+    "sourcesStrip": "Des offres en direct, depuis les sources que vous connaissez déjà",
     "progressEyebrow": "Moins de recherche, plus de progrès",
     "progressTitle": "Trouvez, organisez et traitez automatiquement les opportunités.",
     "progressBody": "JobScraper réduit le travail manuel et vous aide à atteindre plus vite les meilleures opportunités. L'assistance intelligente complète votre profil, classe les offres et prépare vos candidatures.",
-    "metrics": {
-      "sources": "Sources analysées",
-      "cadence": "Fréquence d'actualisation",
-      "ranking": "Classement des offres",
-      "cvAware": "Selon le CV"
-    },
     "capabilities": {
       "discoveryTitle": "Découverte intelligente des sources",
-      "discoveryBody": "Trouvez de vraies sources adaptées au poste et au lieu visés : ATS publics, API officielles, sites locaux et pages carrières.",
-      "matchingTitle": "Correspondance CV-offre",
-      "matchingBody": "Identifiez les offres qui vous correspondent le mieux selon votre CV, vos compétences, votre niveau et votre lieu.",
+      "discoveryBody": "Trouvez de vraies sources d'offres pour votre poste et votre région : portails ATS publics, API officielles, sites d'emploi locaux et pages carrières d'entreprise.",
+      "matchingTitle": "Correspondance CV / offre",
+      "matchingBody": "Voyez quelles offres vous correspondent le mieux : les plus pertinentes remontent selon votre CV, vos préférences, vos compétences, votre séniorité et votre localisation.",
       "assistantTitle": "Assistant de candidature",
-      "assistantBody": "Enregistrez les offres, préparez des messages adaptés, ouvrez l'annonce originale et suivez chaque réponse.",
+      "assistantBody": "Enregistrez des postes, préparez des messages adaptés, ouvrez l'annonce originale et suivez les réponses sans perdre d'opportunités.",
       "responsibleTitle": "Collecte publique responsable",
-      "responsibleBody": "JobScraper utilise des pages d'emploi publiques et légalement accessibles, sans contourner les connexions, blocages ou paywalls."
+      "responsibleBody": "JobScraper s'appuie sur des pages d'offres publiques et légalement accessibles, sans recourir à des canaux privés, bloqués, réservés aux membres ou payants."
     },
     "workflow": {
-      "eyebrow": "Parcours utilisateur",
-      "title": "Un parcours clair, de la configuration aux candidatures.",
+      "eyebrow": "Comment ça marche",
+      "title": "Configurez une fois. Ensuite, vous n'avez qu'à consulter.",
+      "body": "La recherche suit son propre rythme, même pendant votre sommeil.",
       "step1": "Ajoutez votre CV ou vos préférences : postes, lieux et compétences",
       "step2": "Ouvrez les offres et lancez une recherche automatique",
       "step3": "JobScraper vérifie chaque site configuré couvrant vos lieux",
       "step4": "Consultez toutes les offres dans une seule boîte de réception",
       "step5": "Ouvrez l'annonce originale, postulez et suivez les réponses"
-    },
-    "crawler": {
-      "cvScore": "Score CV",
-      "location": "Paris + Télétravail",
-      "strongFits": "fortes correspondances",
-      "productEngineer": "Ingénieur produit",
-      "backendDeveloper": "Développeur backend",
-      "dataAnalyst": "Analyste de données",
-      "companyCareers": "Page carrières"
-    },
-    "hiddenDemo": {
-      "commandCenter": "Centre de contrôle JobScraper",
-      "search": "Paris · Ingénieur produit · Télétravail possible",
-      "newRoles": "182 nouvelles offres",
-      "highMatches": "17 fortes correspondances",
-      "seniorProductEngineer": "Ingénieur produit senior",
-      "fullStackEngineer": "Développeur full stack",
-      "backendPlatformEngineer": "Ingénieur plateforme backend",
-      "companyPage": "Page de l'entreprise",
-      "cvAnalysis": "Analyse du CV",
-      "profileAdvice": "Profil solide : ajoutez des résultats mesurables à vos projets principaux.",
-      "followUpQueue": "Suivis à effectuer",
-      "interviews": "3 entretiens à préparer",
-      "checkIns": "5 candidatures à relancer",
-      "savedRoles": "12 offres enregistrées prêtes à recevoir une candidature"
     }
   },
   "LandingDemo": {
@@ -362,8 +352,7 @@
     "secureData": "Chargement sécurisé de vos données de recherche d'emploi.",
     "workspaceUnavailable": "Les données de votre espace sont temporairement indisponibles.",
     "workspaceData": "Chargement des données de l'espace",
-    "loading": "Chargement"
-    ,
+    "loading": "Chargement",
     "securingWorkspace": "Sécurisation de votre espace..."
   },
   "Dashboard": {
@@ -401,8 +390,7 @@
     "whereApplications": "État de vos candidatures",
     "saved": "Enregistrées",
     "interview": "Entretien",
-    "offer": "Offre"
-    ,
+    "offer": "Offre",
     "progress": "Progression",
     "snapshot": "Aperçu de la recherche",
     "applications": "Candidatures",
@@ -664,8 +652,7 @@
     "cvScoreBody": "Ce score reflète la compatibilité ATS, l'impact mesurable, la structure et la pertinence.",
     "scorecard": "Détail du score",
     "priorityFixes": "Améliorations prioritaires",
-    "noneYet": "Aucun élément"
-    ,
+    "noneYet": "Aucun élément",
     "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez.",
     "unsafeFile": "Ce document contient des macros ou du contenu exécutable. Exportez une copie PDF ou DOCX propre puis importez-la à nouveau.",
     "encryptedFile": "Ce document est chiffré ou protégé par mot de passe. Importez une copie PDF ou DOCX déverrouillée.",

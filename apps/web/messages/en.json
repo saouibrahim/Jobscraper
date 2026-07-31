@@ -61,19 +61,33 @@
     "Account preferences": "Account preferences"
   },
   "Home": {
-    "eyebrow": "Powerful job search automation",
-    "description": "Stop wasting hours searching job boards. JobScraper finds relevant jobs, checks real sources, organizes listings, and helps you apply faster.",
+    "badge": "40+ job sources, checked around the clock",
+    "title": "Your job search, running without you.",
+    "description": "JobScraper watches every job source that matters, scores each listing against your CV, and keeps your applications moving — so you spend minutes a day, not hours.",
     "startFree": "Start free",
+    "seeLive": "See live results",
     "tryDemo": "Try the demo",
+    "assurance": "Free plan, no card required · France, United Kingdom and United States",
+    "panel": {
+      "workspace": "Workspace",
+      "listings": "Listings",
+      "tracker": "Tracker",
+      "cvStudio": "CV Studio",
+      "preferences": "Preferences",
+      "sources": "Sources",
+      "title": "Today's matches",
+      "rankedBy": "Ranked by CV fit"
+    },
+    "stats": {
+      "cadenceLabel": "Refresh cadence",
+      "cadenceValue": "3h",
+      "sourcesLabel": "Job sources",
+      "sourcesValue": "40+"
+    },
+    "sourcesStrip": "Reading live listings from the sources you already trust",
     "progressEyebrow": "Less searching, more progress",
     "progressTitle": "Find, organize, and act on opportunities automatically.",
     "progressBody": "JobScraper saves time, reduces manual work, and helps you reach better opportunities faster. Intelligent assistance fills your profile, ranks jobs, and helps prepare tailored applications.",
-    "metrics": {
-      "sources": "Sources scanned",
-      "cadence": "Refresh cadence",
-      "ranking": "Job ranking",
-      "cvAware": "CV-aware"
-    },
     "capabilities": {
       "discoveryTitle": "Smart source discovery",
       "discoveryBody": "Find real job sources for your target role and location, including public ATS boards, official APIs, local job boards, and company career pages.",
@@ -85,38 +99,14 @@
       "responsibleBody": "JobScraper focuses on legally accessible public job pages and does not use private, blocked, login-only, or paywalled channels."
     },
     "workflow": {
-      "eyebrow": "User workflow",
-      "title": "A clear path from setup to applications.",
+      "eyebrow": "How it works",
+      "title": "Set it once. Then just review.",
+      "body": "The search runs on its own schedule, including while you sleep.",
       "step1": "Fill your CV or preferences with target roles, locations, and skills",
       "step2": "Open Listings and start an automatic search",
       "step3": "JobScraper checks every configured job site covering your locations",
       "step4": "Review listings from multiple sources in one inbox",
       "step5": "Open the original job, apply, and track every response"
-    },
-    "crawler": {
-      "cvScore": "CV score",
-      "location": "Paris + Remote",
-      "strongFits": "strong fits",
-      "productEngineer": "Product Engineer",
-      "backendDeveloper": "Backend Developer",
-      "dataAnalyst": "Data Analyst",
-      "companyCareers": "Company careers"
-    },
-    "hiddenDemo": {
-      "commandCenter": "JobScraper command center",
-      "search": "Paris · Product Engineer · Remote OK",
-      "newRoles": "182 new roles",
-      "highMatches": "17 high matches",
-      "seniorProductEngineer": "Senior Product Engineer",
-      "fullStackEngineer": "Full Stack Engineer",
-      "backendPlatformEngineer": "Backend Platform Engineer",
-      "companyPage": "Company page",
-      "cvAnalysis": "CV analysis",
-      "profileAdvice": "Strong profile, add measurable impact to top projects.",
-      "followUpQueue": "Follow-up queue",
-      "interviews": "3 interviews to prepare",
-      "checkIns": "5 applications need a check-in",
-      "savedRoles": "12 saved roles ready to apply"
     }
   },
   "LandingDemo": {
@@ -362,8 +352,7 @@
     "secureData": "Loading your private job-search data securely.",
     "workspaceUnavailable": "Live workspace data could not be reached yet.",
     "workspaceData": "Loading workspace data",
-    "loading": "Loading"
-    ,
+    "loading": "Loading",
     "securingWorkspace": "Securing your workspace..."
   },
   "Dashboard": {
@@ -401,8 +390,7 @@
     "whereApplications": "Where your applications stand",
     "saved": "Saved",
     "interview": "Interview",
-    "offer": "Offer"
-    ,
+    "offer": "Offer",
     "progress": "Progress",
     "snapshot": "Job search snapshot",
     "applications": "Applications",
@@ -664,8 +652,7 @@
     "cvScoreBody": "This score reflects ATS readiness, measurable impact, structure, and job-search relevance.",
     "scorecard": "Scorecard",
     "priorityFixes": "Priority fixes",
-    "noneYet": "None yet"
-    ,
+    "noneYet": "None yet",
     "genericError": "Sorry, something went wrong on our side. Please try again.",
     "unsafeFile": "This document contains executable or macro content. Export a clean PDF or DOCX copy and upload it again.",
     "encryptedFile": "This document is password-protected or encrypted. Upload an unlocked PDF or DOCX copy.",

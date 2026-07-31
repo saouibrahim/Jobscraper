@@ -22,25 +22,32 @@ export async function SiteFooter() {
 
   return (
     <footer className="border-t border-border bg-background">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:px-6 md:grid-cols-[1.2fr_0.8fr_0.8fr] lg:px-8">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 text-[14.5px] sm:px-6 md:grid-cols-[1.3fr_0.7fr_0.7fr] lg:px-8">
         <div>
-          <div className="flex items-center gap-3 font-semibold text-foreground">
+          <div className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground">
             <BrandMark compact />
             <span>JobScraper</span>
           </div>
-          <p className="mt-3 max-w-md leading-6 text-muted-foreground">
-            {t("description")}
-          </p>
-          <a className="mt-3 inline-block font-semibold text-primary" href={`mailto:${supportEmail}`}>
+          <p className="mt-4 max-w-sm leading-relaxed text-muted-foreground">{t("description")}</p>
+          <a
+            className="mt-4 inline-block rounded font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+            href={`mailto:${supportEmail}`}
+          >
             {supportEmail}
           </a>
         </div>
 
         <div>
-          <p className="font-semibold text-foreground">{t("product")}</p>
-          <div className="mt-3 grid gap-2 text-muted-foreground">
+          <p className="text-[13px] font-medium uppercase tracking-[0.06em] text-muted-foreground/70">
+            {t("product")}
+          </p>
+          <div className="mt-4 grid gap-3 text-muted-foreground">
             {productLinks.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:text-foreground">
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+              >
                 {item.label}
               </Link>
             ))}
@@ -49,10 +56,16 @@ export async function SiteFooter() {
         </div>
 
         <div>
-          <p className="font-semibold text-foreground">{t("legal")}</p>
-          <div className="mt-3 grid gap-2 text-muted-foreground">
+          <p className="text-[13px] font-medium uppercase tracking-[0.06em] text-muted-foreground/70">
+            {t("legal")}
+          </p>
+          <div className="mt-4 grid gap-3 text-muted-foreground">
             {legalLinks.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:text-foreground">
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+              >
                 {item.label}
               </Link>
             ))}

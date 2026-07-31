@@ -16,6 +16,9 @@ import { AnimatePresence, m } from "motion/react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { MotionCard, MotionReveal } from "@/components/motion-primitives";
+import { Badge } from "@/components/ui/badge";
+import { Card, Panel } from "@/components/ui/card";
+import { fieldClass } from "@/components/ui/input";
 
 type JobType = "Product Engineer" | "Data Analyst" | "Marketing Manager" | "UX Designer";
 type Country = "France" | "United States" | "United Kingdom";
@@ -94,21 +97,21 @@ export function LandingDemo() {
   }, [country, jobType]);
 
   return (
-    <section id="demo" className="border-y border-border bg-card">
-      <div className="mx-auto grid min-w-0 max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
+    <section id="demo" className="border-y border-border bg-muted/30">
+      <div className="mx-auto grid min-w-0 max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
         <MotionReveal className="flex min-w-0 flex-col justify-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{t("eyebrow")}</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-normal sm:text-4xl">
+          <p className="text-sm font-medium text-deep-blue">{t("eyebrow")}</p>
+          <h2 className="mt-4 text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
             {t("title")}
           </h2>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
             {t("description")}
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid gap-2 text-[13.5px] font-medium tracking-tight">
               {t("jobType")}
               <span className="relative">
-                <Filter className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <Filter className="pointer-events-none absolute left-3 top-3.5 z-10 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <select
                   value={jobType}
                   onChange={(event) => {
@@ -116,7 +119,7 @@ export function LandingDemo() {
                     setHasError(false);
                     setJobType(event.target.value as JobType);
                   }}
-                  className="h-11 w-full appearance-none rounded-lg border border-border bg-background pl-9 pr-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  className={`${fieldClass} h-11 appearance-none pl-9 pr-3`}
                 >
                   {jobTypes.map((item) => (
                     <option key={item.value} value={item.value}>
@@ -148,24 +151,24 @@ export function LandingDemo() {
               </span>
             </label>
           </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
+          <p className="mt-5 text-[13px] leading-relaxed text-muted-foreground/80">
             {t("availability")}
           </p>
         </MotionReveal>
 
         <MotionReveal className="min-w-0" delay={0.08}>
-        <div className="overflow-hidden rounded-lg border border-border bg-background shadow-panel">
-          <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Panel>
+          <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold">{t("listingsTitle")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="font-medium tracking-tight">{t("listingsTitle")}</p>
+              <p className="mt-1 text-[12.5px] text-muted-foreground">
                 {result ? t("feedsResponded", { count: result.feedsAvailable }) : t("checkingFeeds")}
               </p>
             </div>
-            <div className="flex w-fit items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
+            <Badge size="sm" className="w-fit">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {t("ranked")}
-            </div>
+            </Badge>
           </div>
 
           <AnimatePresence mode="wait" initial={false}>
@@ -207,20 +210,21 @@ export function LandingDemo() {
               exit={{ opacity: 0, y: -6 }}
             >
               {!result.exactMatch ? (
-                <div className="border-b border-border bg-accent/5 px-4 py-3 text-xs text-muted-foreground">
+                <div className="border-b border-border bg-accent px-5 py-3 text-[12.5px] text-accent-foreground">
                   {t("closestMatch", { country: countryLabel })}
                 </div>
               ) : null}
-              <div className="grid gap-3 p-4">
+              <div className="grid gap-3 p-5">
                 {result.jobs.map((job) => (
-                  <MotionCard key={job.id} className="rounded-lg border border-border bg-card p-4">
+                  <MotionCard key={job.id}>
+                    <Card className="p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold">{job.title}</h3>
-                          <span className="rounded-full bg-accent/10 px-2 py-1 text-xs font-semibold text-accent">
+                          <h3 className="text-[17px] font-medium tracking-tight">{job.title}</h3>
+                          <Badge variant="success" size="sm" className="font-mono">
                             {t("demoRelevance", { score: job.relevanceScore })}
-                          </span>
+                          </Badge>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {job.company} · {job.location}
@@ -230,7 +234,7 @@ export function LandingDemo() {
                         href={job.applyUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-9 w-fit shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+                        className="inline-flex h-9 w-fit shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-[13.5px] font-medium text-primary-foreground shadow-2 transition-transform hover:bg-primary-hover motion-safe:hover:-translate-y-px"
                       >
                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
                         {t("openJob")}
@@ -238,9 +242,9 @@ export function LandingDemo() {
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {job.tags.map((tag) => (
-                        <span key={tag} className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                        <Badge key={tag} variant="neutral" size="sm">
                           {tag}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
                     <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
@@ -257,6 +261,7 @@ export function LandingDemo() {
                         {job.salary ?? t("salaryOnListing")}
                       </span>
                     </div>
+                    </Card>
                   </MotionCard>
                 ))}
               </div>
@@ -273,7 +278,7 @@ export function LandingDemo() {
             </m.div>
           )}
           </AnimatePresence>
-        </div>
+        </Panel>
         </MotionReveal>
       </div>
     </section>

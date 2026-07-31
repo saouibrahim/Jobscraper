@@ -135,12 +135,12 @@ export function GoogleAnalytics() {
 
       {showBanner ? (
         <div
-          className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-3xl rounded-lg border border-border bg-card p-4 text-card-foreground shadow-soft sm:bottom-6 sm:p-5"
+          className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-2xl rounded-2xl border border-border bg-card/95 p-5 text-card-foreground shadow-3 backdrop-blur-md sm:bottom-6 sm:p-6"
           role="dialog"
           aria-labelledby="cookie-banner-title"
         >
-          <p id="cookie-banner-title" className="text-base font-semibold">{t("title")}</p>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <p id="cookie-banner-title" className="font-medium tracking-tight">{t("title")}</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
             {t("body")}
           </p>
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -152,21 +152,21 @@ export function GoogleAnalytics() {
                 setShowBanner(false);
                 setShowManager(true);
               }}
-              className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
+              className="h-10 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {t("customize")}
             </button>
             <button
               type="button"
               onClick={() => save({ analytics: false, advertising: false })}
-              className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
+              className="h-10 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {t("essentialOnly")}
             </button>
             <button
               type="button"
               onClick={() => save({ analytics: true, advertising: true })}
-              className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+              className="h-10 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground shadow-2 transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {t("acceptAll")}
             </button>
@@ -175,9 +175,9 @@ export function GoogleAnalytics() {
       ) : null}
 
       {showManager ? (
-        <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-navy/50 p-4 backdrop-blur-[2px]">
           <section
-            className="my-4 w-full max-w-xl rounded-lg border border-border bg-card p-5 text-card-foreground shadow-soft sm:p-6"
+            className="my-4 w-full max-w-xl rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-3 sm:p-7"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cookie-settings-title"
@@ -218,7 +218,7 @@ export function GoogleAnalytics() {
                     setShowBanner(true);
                   }
                 }}
-                className="h-10 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
+                className="h-10 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {t("cancel")}
               </button>
