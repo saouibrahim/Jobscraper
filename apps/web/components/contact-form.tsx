@@ -5,6 +5,7 @@ import { CheckCircle2, CircleAlert, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { reportSupportEvent } from "@/lib/support";
+import { fieldClass } from "@/components/ui/input";
 
 export function ContactForm() {
   const t = useTranslations("ContactPage");
@@ -52,32 +53,32 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <div className="grid gap-4">
-        <label className="grid gap-2 text-sm font-medium">
+    <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-8 shadow-1">
+      <div className="grid gap-5">
+        <label className="grid gap-2 text-[13.5px] font-medium tracking-tight">
           {t("name")}
           <input
             name="name"
             required
-            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className={`${fieldClass} h-11`}
           />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-[13.5px] font-medium tracking-tight">
           {t("email")}
           <input
             name="email"
             type="email"
             required
-            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className={`${fieldClass} h-11`}
           />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-[13.5px] font-medium tracking-tight">
           {t("topic")}
           <select
             name="topic"
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
-            className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className={`${fieldClass} h-11`}
           >
             <option value="support">{t("support")}</option>
             <option value="billing">{t("billing")}</option>
@@ -85,30 +86,30 @@ export function ContactForm() {
             <option value="enterprise">{t("enterprise")}</option>
           </select>
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-[13.5px] font-medium tracking-tight">
           {t("message")}
           <textarea
             name="message"
             required
             rows={5}
-            className="resize-none rounded-lg border border-border bg-background px-3 py-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className={`${fieldClass} resize-none py-3`}
           />
         </label>
       </div>
       <button
         type="submit"
         disabled={isSubmitting}
-        className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft"
+        className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-[15px] font-medium text-primary-foreground shadow-2 transition-transform hover:bg-primary-hover disabled:opacity-60 motion-safe:hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
         {isSubmitting ? t("sending") : t("send")}
       </button>
       {status ? (
         <div
-          className={`mt-4 flex items-start gap-2 rounded-lg border p-3 text-sm ${
+          className={`mt-5 flex items-start gap-2.5 rounded-xl border p-4 text-[14.5px] ${
             statusKind === "success"
-          ? "border-accent/30 bg-accent/10 text-accent"
-          : "border-danger/30 bg-danger/10 text-danger"
+              ? "border-success/25 bg-success/10 text-success"
+              : "border-danger/25 bg-danger/10 text-danger"
           }`}
         >
           {statusKind === "success" ? (

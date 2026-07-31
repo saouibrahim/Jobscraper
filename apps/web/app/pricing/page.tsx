@@ -5,6 +5,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { publicPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -58,82 +61,104 @@ export default async function PricingPage() {
       ]
     }
   ];
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <section className="border-b border-border bg-card">
-        <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
-          <h1 className="mx-auto mt-3 max-w-3xl text-4xl font-semibold tracking-normal sm:text-5xl">
+
+      <section className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-56 h-[32rem] bg-[radial-gradient(52%_60%_at_50%_44%,hsl(var(--primary)/0.09),transparent_70%)]"
+        />
+        <div className="relative mx-auto max-w-6xl px-4 pt-20 text-center sm:px-6 lg:px-8">
+          <p className="text-sm font-medium text-deep-blue">{t("eyebrow")}</p>
+          <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
             {t("title")}
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
             {t("body")}
           </p>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-4 lg:grid-cols-3">
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="grid items-start gap-5 lg:grid-cols-3">
           {plans.map((plan) => (
-            <article
+            <Card
               key={plan.name}
-              className={`rounded-lg border p-6 shadow-soft ${plan.highlighted ? "border-primary bg-primary/10" : "border-border bg-card"
-                }`}
+              className={`flex flex-col p-8 ${
+                plan.highlighted ? "border-primary/40 shadow-3 ring-1 ring-primary/15" : ""
+              }`}
             >
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">{plan.name}</h2>
+                <h2 className="text-xl font-medium tracking-tight">{plan.name}</h2>
                 {plan.highlighted ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Badge size="sm">
+                    <Sparkles className="size-3.5" aria-hidden="true" />
                     {t("popular")}
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{plan.description}</p>
-              <div className="mt-5 flex items-end gap-1">
-                <span className="text-4xl font-semibold">{plan.price}</span>
-                <span className="pb-1 text-sm text-muted-foreground">{plan.price === t("custom") ? "" : t("perMonth")}</span>
+
+              <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
+                {plan.description}
+              </p>
+
+              <div className="mt-7 flex items-end gap-1.5">
+                <span className="text-5xl font-semibold tracking-tightest">{plan.price}</span>
+                <span className="pb-2 text-sm text-muted-foreground">
+                  {plan.price === t("custom") ? "" : t("perMonth")}
+                </span>
               </div>
-              <Link
-                href={plan.href}
-                className={`mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${plan.highlighted
-                    ? "bg-primary text-primary-foreground hover:bg-primary-hover"
-                    : "border border-border bg-background text-foreground"
-                  }`}
+
+              <Button
+                asChild
+                size="lg"
+                variant={plan.highlighted ? "primary" : "outline"}
+                // French CTAs run long enough to clip against the button's
+                // default nowrap, so this one is allowed to wrap.
+                className="mt-7 h-auto min-h-12 w-full whitespace-normal py-2.5 text-center"
               >
-                {plan.cta}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <div className="mt-6 grid gap-3">
+                <Link href={plan.href}>
+                  {plan.cta}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+
+              <div className="mt-8 grid gap-3.5 border-t border-border pt-7">
                 {plan.features.map((feature) => (
-                  <div key={feature} className="flex gap-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div key={feature} className="flex gap-2.5 text-[14.5px] text-muted-foreground">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
                     {feature}
                   </div>
                 ))}
               </div>
-            </article>
+            </Card>
           ))}
         </div>
 
-        <section className="mt-8 rounded-lg border border-border bg-card p-5 shadow-soft">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <Card className="mt-6 p-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+              <div className="flex items-center gap-2 font-medium tracking-tight">
+                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
                 {t("fairUsage")}
               </div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              <p className="mt-2 max-w-3xl text-[14.5px] leading-relaxed text-muted-foreground">
                 {t("fairUsageBody")}
               </p>
             </div>
-            <Link href="/refund-policy" className="inline-flex h-10 w-fit items-center rounded-lg border border-border bg-background px-3 text-sm font-semibold">
-              {t("refundPolicy")}
-            </Link>
+            <Button asChild variant="outline" className="w-fit shrink-0">
+              <Link href="/refund-policy">{t("refundPolicy")}</Link>
+            </Button>
           </div>
-        </section>
+        </Card>
       </section>
+
       <SiteFooter />
     </main>
   );
