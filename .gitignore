@@ -130,3 +130,5 @@ desktop.ini
 
 # Graphify files
 graphify-out/
+# Impeccable ephemeral decision-page state
+apps/web/.impeccable/questions/

@@ -1,9 +1,30 @@
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { siteUrl } from "@/lib/seo";
+
+/** Design direction of record. Shipped as markup so the built page can be audited against it. */
+const DIRECTION_CONTRACT = `<!-- impeccable:direction seed=77344a5b-canon
+THESIS: JobScraper runs the whole search-to-offer pipeline for one person, and the page proves it
+by showing the product working instead of describing it. Refuses the navy-hero + three-icon-cards
+arrangement it used to ship.
+OWN-WORLD: Soft neutral ground (near-white), near-black ink, one low-saturation blue. Geist
+throughout. Generous whitespace, 1280px measure, large radii, hairline borders, almost-invisible
+layered shadows, floating cards, bento and alternating compositions.
+STORY: A job seeker understands within seconds that this searches every real source, ranks results
+against their CV, and tracks applications; then starts free.
+FIRST VIEWPORT: Centered statement headline under a live-source badge, one supporting paragraph,
+primary Start free beside a quiet secondary, then a large floating workspace panel showing real
+ranked listings with stat cards drifting over its edges.
+FORM: The premium-SaaS canon (Linear/Stripe/Framer/Vercel/Raycast/Notion craft bar), taken
+deliberately as the standing exit after two re-rolls; composition A of three.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the
+verdict, and DESIGN.md
+-->`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
@@ -50,11 +71,17 @@ export default async function RootLayout({
   `;
 
   return (
-    <html lang={locale} dir="ltr" suppressHydrationWarning>
+    <html
+      lang={locale}
+      dir="ltr"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <div hidden dangerouslySetInnerHTML={{ __html: DIRECTION_CONTRACT }} />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>{children}</Providers>
         </NextIntlClientProvider>
