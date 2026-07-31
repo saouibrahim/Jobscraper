@@ -76,7 +76,8 @@
       "preferences": "Préférences",
       "sources": "Sources",
       "title": "Correspondances du jour",
-      "rankedBy": "Classé selon votre CV"
+      "rankedBy": "Classé selon votre CV",
+      "example": "Exemple"
     },
     "stats": {
       "cadenceLabel": "Fréquence d'actualisation",
@@ -85,7 +86,6 @@
       "sourcesValue": "40+"
     },
     "sourcesStrip": "Des offres en direct, depuis les sources que vous connaissez déjà",
-    "progressEyebrow": "Moins de recherche, plus de progrès",
     "progressTitle": "Trouvez, organisez et traitez automatiquement les opportunités.",
     "progressBody": "JobScraper réduit le travail manuel et vous aide à atteindre plus vite les meilleures opportunités. L'assistance intelligente complète votre profil, classe les offres et prépare vos candidatures.",
     "capabilities": {
@@ -99,7 +99,6 @@
       "responsibleBody": "JobScraper s'appuie sur des pages d'offres publiques et légalement accessibles, sans recourir à des canaux privés, bloqués, réservés aux membres ou payants."
     },
     "workflow": {
-      "eyebrow": "Comment ça marche",
       "title": "Configurez une fois. Ensuite, vous n'avez qu'à consulter.",
       "body": "La recherche suit son propre rythme, même pendant votre sommeil.",
       "step1": "Ajoutez votre CV ou vos préférences : postes, lieux et compétences",
@@ -107,7 +106,9 @@
       "step3": "JobScraper vérifie chaque site configuré couvrant vos lieux",
       "step4": "Consultez toutes les offres dans une seule boîte de réception",
       "step5": "Ouvrez l'annonce originale, postulez et suivez les réponses"
-    }
+    },
+    "closingTitle": "Prêt à arrêter d'actualiser les sites d'emploi ?",
+    "closingBody": "Définissez vos postes une fois. JobScraper continue de chercher et vous signale ce qui mérite votre temps."
   },
   "LandingDemo": {
     "eyebrow": "Découverte d'offres en direct",

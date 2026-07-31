@@ -135,15 +135,15 @@ export function GoogleAnalytics() {
 
       {showBanner ? (
         <div
-          className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-2xl rounded-2xl border border-border bg-card/95 p-5 text-card-foreground shadow-3 backdrop-blur-md sm:bottom-6 sm:p-6"
+          className="fixed inset-x-3 bottom-3 z-[90] rounded-2xl border border-border bg-card/95 p-5 text-card-foreground shadow-3 backdrop-blur-md sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-sm"
           role="dialog"
           aria-labelledby="cookie-banner-title"
         >
           <p id="cookie-banner-title" className="font-medium tracking-tight">{t("title")}</p>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
             {t("body")}
           </p>
-          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {

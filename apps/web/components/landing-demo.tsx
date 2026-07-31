@@ -98,10 +98,9 @@ export function LandingDemo() {
 
   return (
     <section id="demo" className="border-y border-border bg-muted/30">
-      <div className="mx-auto grid min-w-0 max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
+      <div className="mx-auto grid min-w-0 max-w-7xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
         <MotionReveal className="flex min-w-0 flex-col justify-center">
-          <p className="text-sm font-medium text-deep-blue">{t("eyebrow")}</p>
-          <h2 className="mt-4 text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
+          <h2 className=" text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
             {t("title")}
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">

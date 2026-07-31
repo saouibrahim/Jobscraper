@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comp B — Split Editorial</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .hero { padding: 76px 0 0; position: relative; }
+  .hero-grid {
+    max-width: var(--max); margin: 0 auto; padding: 0 32px;
+    display: grid; grid-template-columns: 1.02fr 1fr; gap: 64px; align-items: center;
+  }
+  .hero h1 { margin: 24px 0 0; font-size: clamp(42px, 4.6vw, 64px); }
+  .hero .lede { margin-top: 24px; max-width: 480px; }
+  .cta { display: flex; gap: 12px; margin-top: 34px; }
+  .assure { margin-top: 20px; font-size: 13.5px; color: #9AA1AE; }
+
+  .stack { position: relative; height: 520px; }
+  .stack .panel { position: absolute; }
+  .p-main { inset: 0 0 auto 0; width: 100%; }
+  .p-card {
+    position: absolute; background: #fff; border: 1px solid var(--line);
+    border-radius: var(--r-lg); box-shadow: var(--sh-3); padding: 18px 20px; width: 268px;
+  }
+  .p-fit { right: -34px; top: 300px; }
+  .p-trk { left: -46px; top: 386px; width: 300px; }
+  .ring {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: conic-gradient(var(--blue) 0 96%, var(--ground-2) 96% 100%);
+    display: grid; place-items: center;
+  }
+  .ring::after {
+    content: "96"; width: 36px; height: 36px; border-radius: 50%; background: #fff;
+    display: grid; place-items: center; font-size: 13px; font-weight: 600; letter-spacing: -0.03em;
+  }
+  .kanban { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 14px; }
+  .kanban div { border-radius: 8px; background: var(--ground-2); height: 34px; border: 1px solid var(--line); }
+  .kanban div:first-child { background: var(--sky); border-color: var(--sky-2); }
+
+  .strip { margin-top: 108px; }
+  .strip-inner { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+
+  .feature { margin-top: 128px; }
+  .split-feature { display: grid; grid-template-columns: 1fr 1.15fr; gap: 72px; align-items: center; }
+  .steps { display: grid; gap: 2px; }
+  .step { display: grid; grid-template-columns: 30px 1fr; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .step .n {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 500;
+    background: #fff; border: 1px solid var(--line-2); color: var(--ink-2); box-shadow: var(--sh-1);
+  }
+  .step.on .n { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .step p { font-size: 14.5px; color: var(--muted); margin-top: 5px; }
+  .glass-note {
+    margin-top: 34px; padding: 20px 22px; border-radius: var(--r-md);
+    background: linear-gradient(180deg, #fff, #FBFCFE); border: 1px solid var(--line); box-shadow: var(--sh-1);
+    font-size: 14.5px; color: var(--ink-2);
+  }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-left">
+    <div class="logo"><span class="logo-mark"></span> JobScraper</div>
+    <div class="nav-links"><a href="#">Product</a><a href="#">Sources</a><a href="#">Pricing</a><a href="#">About</a></div>
+  </div>
+  <div class="nav-right">
+    <a class="btn btn-ghost" href="#">Log in</a>
+    <a class="btn btn-primary" href="#">Start free</a>
+  </div>
+</div>
+
+<section class="hero">
+  <div class="hero-grid">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> 41 sources · updated 4 minutes ago</span>
+      <h1>Stop searching.<br>Start choosing.</h1>
+      <p class="lede">JobScraper reads every source worth reading, ranks what it finds against your CV, and hands you a shortlist that is already yours to act on.</p>
+      <div class="cta">
+        <a class="btn btn-blue btn-lg" href="#">Start free</a>
+        <a class="btn btn-ghost btn-lg" href="#">Watch it run</a>
+      </div>
+      <p class="assure">Free plan, no card required · France, UK &amp; US</p>
+    </div>
+
+    <div class="stack">
+      <div class="panel p-main">
+        <div class="mock-bar">
+          <span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span>
+          <span class="mock-url">app.jobscraper.app/listings</span>
+        </div>
+        <div style="padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13.5px;font-weight:550;letter-spacing:-0.018em">Today’s matches</span>
+          <span class="tag">Ranked by CV fit</span>
+        </div>
+        <div class="row"><div><div class="row-title">Software Engineer</div><div class="row-meta">360Learning · Paris, Remote</div></div><span class="fit">96%</span></div>
+        <div class="row"><div><div class="row-title">Backend Developer</div><div class="row-meta">Qonto · Paris</div></div><span class="fit">91%</span></div>
+        <div class="row"><div><div class="row-title">Product Engineer</div><div class="row-meta">Linear · Remote</div></div><span class="fit">88%</span></div>
+        <div class="row"><div><div class="row-title">Data Analyst</div><div class="row-meta">France Travail · Lyon</div></div><span class="fit mid">84%</span></div>
+      </div>
+
+      <div class="p-card p-fit">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="ring"></div>
+          <div>
+            <div style="font-size:13.5px;font-weight:550;letter-spacing:-0.018em">Strong match</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px">React · TypeScript · 4 yrs</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-card p-trk">
+        <div style="font-size:13.5px;font-weight:550;letter-spacing:-0.018em">Application tracker</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:3px">6 saved · 3 applied · 1 interview</div>
+        <div class="kanban"><div></div><div></div><div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="strip wrap">
+  <div class="strip-inner">
+    <p class="sub" style="max-width:190px">Live from the sources you already trust</p>
+    <div class="sources" style="flex:1">
+      <span class="source"><i></i> France Travail</span>
+      <span class="source"><i></i> Adzuna</span>
+      <span class="source"><i></i> Reed</span>
+      <span class="source"><i></i> USAJOBS</span>
+      <span class="source"><i></i> Jooble</span>
+      <span class="source"><i></i> Greenhouse</span>
+      <span class="source"><i></i> Lever</span>
+      <span class="source"><i></i> Ashby</span>
+    </div>
+  </div>
+</section>
+
+<section class="feature wrap">
+  <div class="split-feature">
+    <div>
+      <p class="section-note">How it works</p>
+      <h2 style="margin-top:14px">Set it once.<br>Then just review.</h2>
+      <p class="lede" style="margin-top:18px">The search runs on its own schedule — including while you sleep.</p>
+      <div class="glass-note">On Pro, JobScraper re-checks every source every three hours. You wake up to what changed, not to another empty search box.</div>
+    </div>
+    <div class="steps">
+      <div class="step on">
+        <span class="n">1</span>
+        <div><h3>Upload your CV</h3><p>It becomes the ranking model for everything that follows — skills, seniority, and the roles you actually want.</p></div>
+      </div>
+      <div class="step">
+        <span class="n">2</span>
+        <div><h3>Name your roles and places</h3><p>Target titles, cities, countries, remote. Contract type when it matters — stage, alternance, internship.</p></div>
+      </div>
+      <div class="step">
+        <span class="n">3</span>
+        <div><h3>Let it run</h3><p>Every matching source is checked, results deduplicated, scored, and filed. Nothing expired, every link original.</p></div>
+      </div>
+      <div class="step">
+        <span class="n">4</span>
+        <div><h3>Apply and track</h3><p>Move a listing to applied and it stays on your board until it becomes an offer or a no.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap"><div class="logo"><span class="logo-mark"></span> JobScraper</div></div></footer>
+</body>
+</html>

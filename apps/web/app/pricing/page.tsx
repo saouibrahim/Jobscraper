@@ -69,11 +69,10 @@ export default async function PricingPage() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-56 h-[32rem] bg-[radial-gradient(52%_60%_at_50%_44%,hsl(var(--primary)/0.09),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 -top-56 h-[32rem] bg-[radial-gradient(52%_60%_at_50%_44%,var(--hero-wash),transparent_70%)]"
         />
-        <div className="relative mx-auto max-w-6xl px-4 pt-20 text-center sm:px-6 lg:px-8">
-          <p className="text-sm font-medium text-deep-blue">{t("eyebrow")}</p>
-          <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
+        <div className="relative mx-auto max-w-7xl px-4 pt-20 text-center sm:px-6 lg:px-8">
+          <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
             {t("title")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
@@ -82,7 +81,7 @@ export default async function PricingPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="grid items-start gap-5 lg:grid-cols-3">
           {plans.map((plan) => (
             <Card

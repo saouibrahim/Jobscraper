@@ -19,10 +19,9 @@ export default async function ContactPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <section className="mx-auto grid max-w-6xl gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
+      <section className="mx-auto grid max-w-7xl gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
         <div>
-          <p className="text-sm font-medium text-deep-blue">{t("eyebrow")}</p>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
+          <h1 className="text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
             {t("title")}
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">

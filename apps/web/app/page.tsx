@@ -76,7 +76,7 @@ export default async function Home() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-56 h-[38rem] bg-[radial-gradient(58%_66%_at_50%_42%,hsl(var(--primary)/0.10),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 -top-56 h-[38rem] bg-[radial-gradient(58%_66%_at_50%_42%,var(--hero-wash),transparent_70%)]"
         />
 
         <div className="relative mx-auto max-w-3xl px-4 pt-20 text-center sm:px-6 lg:px-8">
@@ -104,18 +104,20 @@ export default async function Home() {
         </div>
 
         <MotionReveal
-          className="relative mx-auto mt-16 max-w-6xl px-4 sm:px-6 lg:px-8"
+          className="relative mx-auto mt-16 max-w-7xl px-4 sm:px-6 lg:px-8"
           distance={12}
         >
+          {/* Both cards straddle an edge the panel leaves empty: the chrome bar's
+              right end, and the panel's bottom rule. Anywhere else covers a row. */}
           <StatCard
-            className="left-2 top-52 hidden lg:block xl:-left-4"
-            label={t("stats.cadenceLabel")}
-            value={t("stats.cadenceValue")}
-          />
-          <StatCard
-            className="right-2 top-32 hidden lg:block xl:-right-4"
+            className="-top-7 right-12 hidden lg:block"
             label={t("stats.sourcesLabel")}
             value={t("stats.sourcesValue")}
+          />
+          <StatCard
+            className="-bottom-7 left-12 hidden lg:block"
+            label={t("stats.cadenceLabel")}
+            value={t("stats.cadenceValue")}
           />
 
           <Panel>
@@ -146,8 +148,13 @@ export default async function Home() {
 
               <div>
                 <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-                  <p className="font-medium tracking-tight">{t("panel.title")}</p>
-                  <Badge variant="neutral" size="sm">
+                  <div className="flex items-center gap-2.5">
+                    <p className="font-medium tracking-tight">{t("panel.title")}</p>
+                    <Badge variant="neutral" size="sm">
+                      {t("panel.example")}
+                    </Badge>
+                  </div>
+                  <Badge variant="neutral" size="sm" className="hidden sm:inline-flex">
                     {t("panel.rankedBy")}
                   </Badge>
                 </div>
@@ -179,7 +186,7 @@ export default async function Home() {
         </MotionReveal>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("sourcesStrip")}</p>
         <MotionStagger className="mt-6 flex flex-wrap justify-center gap-2.5">
           {SOURCES.map((source) => (
@@ -194,10 +201,9 @@ export default async function Home() {
 
       <LandingDemo />
 
-      <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <MotionReveal className="max-w-2xl">
-          <p className="text-sm font-medium text-deep-blue">{t("progressEyebrow")}</p>
-          <h2 className="mt-4 text-3xl font-semibold tracking-tighter sm:text-[2.75rem] sm:leading-[1.1]">
+          <h2 className="text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
             {t("progressTitle")}
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t("progressBody")}</p>
@@ -258,10 +264,9 @@ export default async function Home() {
       </section>
 
       <section className="border-t border-border bg-muted/30">
-        <div className="mx-auto grid max-w-6xl gap-14 px-4 py-24 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
           <MotionReveal>
-            <p className="text-sm font-medium text-deep-blue">{t("workflow.eyebrow")}</p>
-            <h2 className="mt-4 text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
+            <h2 className="text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
               {t("workflow.title")}
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t("workflow.body")}</p>
@@ -288,12 +293,15 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <Card className="flex flex-col items-center gap-7 px-6 py-16 text-center">
           <CheckCircle2 className="size-8 text-primary" aria-hidden="true" />
-          <h2 className="max-w-2xl text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
-            {t("title")}
+          <h2 className="max-w-2xl text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
+            {t("closingTitle")}
           </h2>
+          <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">
+            {t("closingBody")}
+          </p>
           <Button asChild size="lg">
             <Link href="/signup">
               {t("startFree")}

@@ -1,0 +1,152 @@
+/* JobScraper — Phase 2 direction comps. Shared token core.
+   Canon: premium SaaS at agency craft (Linear/Stripe/Framer/Vercel/Raycast/Notion). */
+
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+
+:root {
+  --ground: #FBFBFD;
+  --ground-2: #F4F5F8;
+  --card: #FFFFFF;
+  --ink: #0A0C10;
+  --ink-2: #3A4150;
+  --muted: #6B7280;
+  --line: rgba(10, 14, 24, 0.07);
+  --line-2: rgba(10, 14, 24, 0.12);
+  --blue: #3A6DF0;
+  --blue-ink: #2B54C4;
+  --sky: #EAF1FE;
+  --sky-2: #D7E5FD;
+  --green: #0E9F6E;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+
+  --sh-1: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --sh-2: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 28px -12px rgba(16, 24, 40, 0.12);
+  --sh-3: 0 2px 4px rgba(16, 24, 40, 0.03), 0 24px 56px -20px rgba(16, 24, 40, 0.18);
+
+  --max: 1280px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+body {
+  font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: -0.011em;
+}
+
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
+
+/* ---------- nav ---------- */
+.nav {
+  height: 72px; display: flex; align-items: center; justify-content: space-between;
+  max-width: var(--max); margin: 0 auto; padding: 0 32px;
+}
+.nav-left { display: flex; align-items: center; gap: 40px; }
+.logo { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15.5px; letter-spacing: -0.02em; }
+.logo-mark {
+  width: 26px; height: 26px; border-radius: 8px;
+  background: linear-gradient(150deg, var(--blue), #6E97F7);
+  display: grid; place-items: center;
+  box-shadow: 0 1px 2px rgba(16,24,40,.14), inset 0 1px 0 rgba(255,255,255,.28);
+}
+.nav-links { display: flex; gap: 28px; }
+.nav-links a { color: var(--ink-2); text-decoration: none; font-size: 14.5px; font-weight: 450; }
+.nav-links a:hover { color: var(--ink); }
+.nav-right { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
+  font-family: inherit; font-size: 14.5px; font-weight: 500; letter-spacing: -0.01em;
+  border-radius: 999px; padding: 0 20px; height: 42px; text-decoration: none;
+  transition: transform .18s cubic-bezier(.2,.7,.3,1), box-shadow .18s, background .18s;
+}
+.btn-primary { background: var(--ink); color: #fff; box-shadow: var(--sh-2); }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: var(--sh-3); }
+.btn-blue { background: var(--blue); color: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.1), 0 8px 20px -8px rgba(58,109,240,.5); }
+.btn-blue:hover { transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--ink-2); border: 1px solid var(--line-2); }
+.btn-ghost:hover { background: #fff; color: var(--ink); }
+.btn-lg { height: 50px; padding: 0 26px; font-size: 15.5px; }
+
+/* ---------- type ---------- */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 500; letter-spacing: -0.005em; color: var(--blue-ink);
+  background: var(--sky); border: 1px solid var(--sky-2);
+  padding: 5px 12px 5px 8px; border-radius: 999px;
+}
+.eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(14,159,110,.16); }
+
+h1 {
+  font-size: clamp(44px, 5.2vw, 72px); line-height: 1.04; font-weight: 600;
+  letter-spacing: -0.035em;
+}
+h2 { font-size: clamp(32px, 3.4vw, 46px); line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+h3 { font-size: 18px; font-weight: 550; letter-spacing: -0.018em; }
+.lede { font-size: 18.5px; line-height: 1.62; color: var(--muted); font-weight: 400; letter-spacing: -0.008em; }
+.sub { font-size: 15.5px; line-height: 1.62; color: var(--muted); }
+.section-note { font-size: 13px; font-weight: 500; color: var(--blue-ink); letter-spacing: -0.005em; }
+
+/* ---------- surfaces ---------- */
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-lg); box-shadow: var(--sh-1);
+}
+.panel {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-xl); box-shadow: var(--sh-3); overflow: hidden;
+}
+
+/* ---------- app mock ---------- */
+.mock-bar {
+  height: 40px; display: flex; align-items: center; gap: 7px; padding: 0 16px;
+  border-bottom: 1px solid var(--line); background: #FCFCFE;
+}
+.mock-dot { width: 9px; height: 9px; border-radius: 50%; background: #E3E6EC; }
+.mock-url {
+  margin-left: 10px; font-size: 11.5px; color: #9AA1AE; font-family: 'Geist Mono', monospace;
+  background: #F5F6F9; border-radius: 6px; padding: 3px 10px;
+}
+
+.row {
+  display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center;
+  padding: 15px 20px; border-bottom: 1px solid var(--line);
+}
+.row:last-child { border-bottom: 0; }
+.row-title { font-size: 14.5px; font-weight: 500; letter-spacing: -0.014em; }
+.row-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.fit {
+  font-family: 'Geist Mono', monospace; font-size: 12.5px; font-weight: 500;
+  color: #0B7C56; background: #E9F7F1; border: 1px solid #CFEDE0;
+  padding: 4px 9px; border-radius: 8px;
+}
+.fit.mid { color: #8A6410; background: #FDF6E6; border-color: #F3E6C4; }
+.tag {
+  font-size: 11.5px; color: var(--ink-2); background: var(--ground-2);
+  border: 1px solid var(--line); padding: 3px 9px; border-radius: 6px;
+}
+
+/* ---------- source strip ---------- */
+.sources { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.source {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13.5px; font-weight: 450; color: var(--ink-2);
+  background: #fff; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 15px 7px 11px; box-shadow: var(--sh-1);
+}
+.source i {
+  width: 16px; height: 16px; border-radius: 5px; display: block;
+  background: linear-gradient(140deg, #C9D8F8, #EAF1FE);
+}
+
+footer { border-top: 1px solid var(--line); margin-top: 96px; padding: 44px 0; }

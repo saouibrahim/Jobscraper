@@ -76,7 +76,8 @@
       "preferences": "Preferences",
       "sources": "Sources",
       "title": "Today's matches",
-      "rankedBy": "Ranked by CV fit"
+      "rankedBy": "Ranked by CV fit",
+      "example": "Example"
     },
     "stats": {
       "cadenceLabel": "Refresh cadence",
@@ -85,7 +86,6 @@
       "sourcesValue": "40+"
     },
     "sourcesStrip": "Reading live listings from the sources you already trust",
-    "progressEyebrow": "Less searching, more progress",
     "progressTitle": "Find, organize, and act on opportunities automatically.",
     "progressBody": "JobScraper saves time, reduces manual work, and helps you reach better opportunities faster. Intelligent assistance fills your profile, ranks jobs, and helps prepare tailored applications.",
     "capabilities": {
@@ -99,7 +99,6 @@
       "responsibleBody": "JobScraper focuses on legally accessible public job pages and does not use private, blocked, login-only, or paywalled channels."
     },
     "workflow": {
-      "eyebrow": "How it works",
       "title": "Set it once. Then just review.",
       "body": "The search runs on its own schedule, including while you sleep.",
       "step1": "Fill your CV or preferences with target roles, locations, and skills",
@@ -107,7 +106,9 @@
       "step3": "JobScraper checks every configured job site covering your locations",
       "step4": "Review listings from multiple sources in one inbox",
       "step5": "Open the original job, apply, and track every response"
-    }
+    },
+    "closingTitle": "Ready to stop refreshing job boards?",
+    "closingBody": "Set your roles once. JobScraper keeps looking, and tells you what is worth your time."
   },
   "LandingDemo": {
     "eyebrow": "Live job discovery",
