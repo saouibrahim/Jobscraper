@@ -29,6 +29,15 @@ const PANEL_ROWS = [
   { role: "Full Stack Engineer", company: "Datadog", place: "Paris", fit: 79 }
 ];
 
+/** Source families JobScraper genuinely reads, shown as the discovery card's evidence. */
+const SCAN_ROWS = [
+  { name: "France Travail", kind: "official API" },
+  { name: "Adzuna · Reed · Jooble", kind: "official API" },
+  { name: "USAJOBS", kind: "official API" },
+  { name: "Greenhouse · Lever · Ashby", kind: "ATS feed" },
+  { name: "Remotive · Remote OK · Jobicy", kind: "remote feed" }
+];
+
 const SOURCES = [
   "France Travail",
   "Adzuna",
@@ -206,16 +215,17 @@ export default async function Home() {
                   {t("capabilities.discoveryBody")}
                 </p>
               </div>
-              <div aria-hidden="true" className="grid gap-2.5">
-                {[92, 74, 58].map((width) => (
-                  <div key={width} className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary/70"
-                      style={{ width: `${width}%` }}
-                    />
-                  </div>
+              <ul aria-hidden="true" className="grid gap-2">
+                {SCAN_ROWS.map((row) => (
+                  <li
+                    key={row.name}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3"
+                  >
+                    <span className="truncate text-[13.5px] text-foreground/80">{row.name}</span>
+                    <span className="shrink-0 font-mono text-[11.5px] text-success">{row.kind}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </Card>
           </MotionReveal>
 
