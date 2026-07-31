@@ -16,21 +16,34 @@ export default async function LoginPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-8 max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("welcomeBack")}</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-normal">{t("loginTitle")}</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            {t("loginBody")}
+      <section className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-56 h-[32rem] bg-[radial-gradient(52%_60%_at_50%_44%,hsl(var(--primary)/0.09),transparent_70%)]"
+        />
+        <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="text-sm font-medium text-deep-blue">{t("welcomeBack")}</p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tightest sm:text-5xl">
+              {t("loginTitle")}
+            </h1>
+            <p className="mt-5 leading-relaxed text-muted-foreground">{t("loginBody")}</p>
+          </div>
+
+          <div className="mt-12">
+            <AuthPanel mode="sign-in" />
+          </div>
+
+          <p className="mt-8 text-center text-[14.5px] text-muted-foreground">
+            {t("newHere")}{" "}
+            <Link
+              href="/signup"
+              className="rounded font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+            >
+              {t("createAccount")}
+            </Link>
           </p>
         </div>
-        <AuthPanel mode="sign-in" />
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          {t("newHere")}{" "}
-          <Link href="/signup" className="font-semibold text-primary">
-            {t("createAccount")}
-          </Link>
-        </p>
       </section>
       <SiteFooter />
     </main>

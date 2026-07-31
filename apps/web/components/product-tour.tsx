@@ -138,7 +138,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
         >
           {highlight ? (
             <div
-              className="pointer-events-none fixed rounded-lg border-2 border-primary bg-transparent shadow-[0_0_0_9999px_rgba(3,7,18,0.72)] transition-all duration-200"
+              className="pointer-events-none fixed rounded-xl border-2 border-primary bg-transparent shadow-[0_0_0_9999px_hsl(var(--navy)/0.72)] transition-all duration-200"
               style={highlight}
             />
           ) : (
@@ -146,7 +146,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
           )}
           <m.section
             key={step.target}
-            className="fixed inset-x-4 bottom-4 z-[110] mx-auto w-auto max-w-lg rounded-lg border border-border bg-card p-5 text-card-foreground shadow-soft sm:bottom-7 sm:p-6"
+            className="fixed inset-x-4 bottom-4 z-[110] mx-auto w-auto max-w-lg rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-3 sm:bottom-7 sm:p-7"
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-tour-title"
@@ -155,27 +155,29 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
             transition={{ duration: 0.24 }}
           >
             <div className="flex items-start justify-between gap-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Compass className="h-5 w-5" aria-hidden="true" />
-              </div>
+              <span className="grid size-11 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+                <Compass className="size-5" aria-hidden="true" />
+              </span>
               <button
                 type="button"
                 onClick={() => void finish()}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                 aria-label={t("skip")}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-primary">{progress}</p>
-            <h2 id="product-tour-title" className="mt-1 text-xl font-semibold tracking-normal">{step.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.body}</p>
-            <div className="mt-5 flex items-center justify-between gap-2">
+            <p className="mt-5 font-mono text-[12px] text-deep-blue">{progress}</p>
+            <h2 id="product-tour-title" className="mt-2 text-2xl font-medium tracking-tighter">
+              {step.title}
+            </h2>
+            <p className="mt-3 leading-relaxed text-muted-foreground">{step.body}</p>
+            <div className="mt-7 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
                 disabled={stepIndex === 0}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-40"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 {t("back")}
@@ -184,7 +186,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => void finish()}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground shadow-2 transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   {t("finish")}
@@ -193,7 +195,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setStepIndex((current) => Math.min(steps.length - 1, current + 1))}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground shadow-2 transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                 >
                   {t("next")}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
