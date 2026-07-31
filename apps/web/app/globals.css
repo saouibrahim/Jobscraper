@@ -86,6 +86,13 @@ body {
     "Segoe UI", sans-serif;
   letter-spacing: -0.011em;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Headlines carry the brand voice; body and UI stay in the workhorse face. */
+h1,
+h2 {
+  font-family: var(--font-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.03em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

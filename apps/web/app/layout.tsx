@@ -1,11 +1,23 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
+import { Schibsted_Grotesk } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { siteUrl } from "@/lib/seo";
+
+/**
+ * Display face. Geist is the UI workhorse (dense tables, tabular fit scores); headlines carry the
+ * identity, so they get a face that is not the one every AI-generated SaaS ships.
+ * latin-ext covers the accented glyphs the French locale needs.
+ */
+const displayFont = Schibsted_Grotesk({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-display",
+  display: "swap"
+});
 
 /** Design direction of record. Shipped as markup so the built page can be audited against it. */
 const DIRECTION_CONTRACT = `<!-- impeccable:direction seed=77344a5b-canon
@@ -74,7 +86,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       dir="ltr"
-      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${displayFont.variable}`}
       suppressHydrationWarning
     >
       <head>
