@@ -408,6 +408,52 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertEqual(len(jobs), 1)
         self.assertEqual(len([job for job in repo.jobs.values() if job.tenant_id == "tenant_test"]), 1)
 
+    def test_same_role_from_two_sources_is_ingested_once(self) -> None:
+        """Aggregators republish a posting under their own link, so the same job
+        arrives from several sources with different URLs. The URL check cannot
+        collapse those; identity matching has to reach across sources."""
+        repo = InMemoryRepository()
+        tokens = set_request_context("user_test", "tenant_test")
+        try:
+            board = repo.create_source(
+                SourceCreate(
+                    name="Company board",
+                    type=SourceType.company_site,
+                    url="https://example.com/careers",
+                    tags=["test"],
+                ),
+                tenant_id="tenant_test",
+            )
+            aggregator = repo.create_source(
+                SourceCreate(
+                    name="Aggregator",
+                    type=SourceType.job_board,
+                    url="https://aggregator.example/jobs",
+                    tags=["test"],
+                ),
+                tenant_id="tenant_test",
+            )
+            listing = {
+                "title": "Backend Engineer",
+                "company": "Example",
+                "location": "Paris",
+            }
+            repo.ingest_scraped_jobs_detailed(
+                board.id,
+                [{**listing, "apply_url": "https://example.com/jobs/1"}],
+            )
+            second = repo.ingest_scraped_jobs_detailed(
+                aggregator.id,
+                [{**listing, "apply_url": "https://aggregator.example/listing/9f3a"}],
+            )
+        finally:
+            reset_request_context(tokens)
+
+        self.assertEqual(len(second), 1)
+        tenant_jobs = [job for job in repo.jobs.values() if job.tenant_id == "tenant_test"]
+        self.assertEqual(len(tenant_jobs), 1)
+        self.assertEqual(str(tenant_jobs[0].url), "https://example.com/jobs/1")
+
     def test_deleting_one_source_does_not_remove_other_sources_or_tenants(self) -> None:
         repo = InMemoryRepository()
         first_context = set_request_context("user_a", "tenant_a")

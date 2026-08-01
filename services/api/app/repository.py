@@ -1018,7 +1018,7 @@ class InMemoryRepository:
             )
             url = _clean_text(item.get("apply_url")) or _clean_text(item.get("source_url")) or str(source.url)
 
-            existing = self._find_existing_job(source.tenant_id, source.id, url, title, company, location)
+            existing = self._find_existing_job(source.tenant_id, url, title, company, location)
             if existing:
                 if existing.id not in seen_job_ids:
                     ingested.append(existing)
@@ -1044,21 +1044,9 @@ class InMemoryRepository:
 
         return self.score_jobs_for_current_profile(ingested)
 
-    def _job_exists(
-        self,
-        tenant_id: str,
-        source_id: str,
-        url: str,
-        title: str,
-        company: str,
-        location: str,
-    ) -> bool:
-        return self._find_existing_job(tenant_id, source_id, url, title, company, location) is not None
-
     def _find_existing_job(
         self,
         tenant_id: str,
-        source_id: str,
         url: str,
         title: str,
         company: str,
@@ -1072,7 +1060,15 @@ class InMemoryRepository:
                     continue
                 if _normalize_url(str(job.url)) == normalized_url:
                     return job
-                if job.source_id == source_id and _job_identity(job.title, job.company, job.location) == fingerprint:
+                # Identity matching is deliberately not scoped to one source.
+                # Aggregators republish the same posting under their own URL, so
+                # the same role reaches us from several sources with the same
+                # title, company and location but different links — the URL
+                # check above cannot collapse those. The tradeoff is that two
+                # genuinely distinct openings with an identical title at the
+                # same company and city merge into one; for a job seeker that
+                # reads as one listing to click, which is the better failure.
+                if _job_identity(job.title, job.company, job.location) == fingerprint:
                     return job
         return None
 
