@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server";
 export default async function SettingsPage() {
   const t = await getTranslations("SettingsPage");
   return (
-    <AppFrame title="Settings" eyebrow="Account preferences">
+    <AppFrame page="settings">
       <div className="grid gap-4">
         <AppearanceSettings />
         <GuidanceSettings />

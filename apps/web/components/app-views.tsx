@@ -9,14 +9,16 @@ import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { ListingsTable } from "@/components/listings-table";
-import { getDashboardClientData, getProfile, getTenant, type TenantPlan } from "@/lib/client-api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { hasProAccess, useWorkspaceSession } from "@/components/workspace-session";
+import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
 
   return (
-    <AppFrame title="Dashboard" eyebrow="Job search progress">
+    <AppFrame page="dashboard">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <AnalyticsInsights data={dashboard.data} />
     </AppFrame>
@@ -36,7 +38,7 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
   }, []);
 
   return (
-    <AppFrame title="Listings" eyebrow="Job inbox">
+    <AppFrame page="listings">
       <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
       <ListingsTable
         key={activeRunId ?? "idle"}
@@ -50,7 +52,7 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 
 export function ApplicationsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
   return (
-    <AppFrame title="Application Tracker" eyebrow="Pro application tracking">
+    <AppFrame page="applications">
       <ApplicationTrackerAccessGate initialDashboard={initialDashboard} />
     </AppFrame>
   );
@@ -58,43 +60,22 @@ export function ApplicationsView({ initialDashboard }: { initialDashboard: Dashb
 
 function ApplicationTrackerAccessGate({ initialDashboard }: { initialDashboard: DashboardResult }) {
   const t = useTranslations("Applications");
-  const [plan, setPlan] = useState<TenantPlan | "admin" | null>(null);
+  // The plan is resolved once per visit by WorkspaceSessionProvider, so a
+  // navigation back to this page renders the tracker on the first frame instead
+  // of flashing a spinner while /v1/profile and /v1/tenants round-trip again.
+  const session = useWorkspaceSession();
 
-  useEffect(() => {
-    let cancelled = false;
-    getProfile()
-      .then(async (profile) => {
-        if (profile.permissions.includes("platform:admin")) {
-          return "admin" as const;
-        }
-        const tenant = await getTenant(profile.tenant_id);
-        return tenant.plan;
-      })
-      .then((nextPlan) => {
-        if (!cancelled) {
-          setPlan(nextPlan);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setPlan("starter");
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!plan) {
+  if (session.status === "loading") {
     return (
-      <div className="rounded-lg border border-border bg-card p-8 text-center shadow-soft" role="status">
-        <span className="mx-auto block h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
-        <p className="mt-3 text-sm text-muted-foreground">{t("checkingAccess")}</p>
+      <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-1" role="status">
+        <Skeleton className="mx-auto h-5 w-48" />
+        <Skeleton className="mx-auto mt-3 h-4 w-64" />
+        <p className="sr-only">{t("checkingAccess")}</p>
       </div>
     );
   }
 
-  if (plan === "starter") {
+  if (!hasProAccess(session)) {
     return <ApplicationTrackerUpgradeCard />;
   }
 

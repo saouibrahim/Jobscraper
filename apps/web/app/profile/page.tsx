@@ -3,16 +3,19 @@ import { getTranslations } from "next-intl/server";
 
 import { AppFrame } from "@/components/app-frame";
 import { ProfileClient } from "@/components/profile-client";
+import { Button } from "@/components/ui/button";
 
 export default async function ProfilePage() {
   const t = await getTranslations("ProfilePage");
   return (
-    <AppFrame title="Profile" eyebrow={t("eyebrow")}>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" href="/app/job-preferences">
-          {t("editPreferences")}
-        </Link>
-      </div>
+    <AppFrame
+      page="profile"
+      actions={
+        <Button asChild size="sm" variant="outline" className="max-sm:hidden">
+          <Link href="/app/job-preferences">{t("editPreferences")}</Link>
+        </Button>
+      }
+    >
       <ProfileClient />
     </AppFrame>
   );

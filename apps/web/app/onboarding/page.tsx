@@ -3,7 +3,7 @@ import { JobPreferencesForm } from "@/components/job-preferences-form";
 
 export default function OnboardingPage() {
   return (
-    <AppFrame title="Job Preferences" eyebrow="Personalization">
+    <AppFrame page="jobPreferences">
       <JobPreferencesForm />
     </AppFrame>
   );

@@ -1,80 +1,50 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { AppMenuBar } from "@/components/app-menu-bar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { AppTopbar } from "@/components/app-topbar";
 import { MotionPage } from "@/components/motion-primitives";
+import { WorkspaceSessionProvider } from "@/components/workspace-session";
+
+/**
+ * Every workspace page names itself with a key, not with an English string. The
+ * previous frame matched the incoming title against a hardcoded `Set` of
+ * English phrases and passed anything unmatched through untranslated, which is
+ * why the settings page shipped an untranslated eyebrow.
+ */
+export type WorkspacePageKey =
+  | "dashboard"
+  | "listings"
+  | "applications"
+  | "jobPreferences"
+  | "cvStudio"
+  | "profile"
+  | "settings"
+  | "admin";
 
 export function AppFrame({
-  title,
-  eyebrow,
+  page,
+  actions,
   children
 }: {
-  title: string;
-  eyebrow: string;
+  page: WorkspacePageKey;
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const t = useTranslations("Pages");
-  const translatedTitle = translatedPageValue(t, title);
-  const translatedEyebrow = translatedPageValue(t, eyebrow);
+  const t = useTranslations("WorkspacePages");
 
   return (
-    <div className="min-h-screen bg-background/70 text-foreground">
-      <AppMenuBar />
-      <main className="px-4 py-5 sm:px-6 lg:px-8">
-        <MotionPage>
-          <div className="mb-5 flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{translatedEyebrow}</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">{translatedTitle}</h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/app/profile"
-                className="inline-flex h-10 items-center rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
-              >
-                {t("Profile")}
-              </Link>
-              <Link
-                href="/app/settings"
-                className="inline-flex h-10 items-center rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
-              >
-                {t("Settings")}
-              </Link>
-            </div>
-          </div>
-          {children}
-        </MotionPage>
-      </main>
-    </div>
+    <WorkspaceSessionProvider>
+      <div className="min-h-screen bg-background text-foreground">
+        <AppSidebar />
+        <div className="md:pl-[4.5rem] xl:pl-64">
+          <AppTopbar title={t(page)} actions={actions} />
+          <main className="px-4 py-6 sm:px-6 lg:px-8">
+            <MotionPage>{children}</MotionPage>
+          </main>
+        </div>
+      </div>
+    </WorkspaceSessionProvider>
   );
-}
-
-function translatedPageValue(
-  t: ReturnType<typeof useTranslations<"Pages">>,
-  value: string
-) {
-  const supported = new Set([
-    "Dashboard",
-    "Job search progress",
-    "Listings",
-    "Job inbox",
-    "Sources",
-    "Scraping operations",
-    "Applications",
-    "Application Tracker",
-    "Pro application tracking",
-    "Job Preferences",
-    "Personalization",
-    "Candidate search profile",
-    "CV Studio",
-    "AI resume analysis",
-    "Resume analysis",
-    "Profile",
-    "Candidate identity",
-    "Settings",
-    "Account preferences"
-  ]);
-  return supported.has(value) ? t(value) : value;
 }

@@ -54,12 +54,24 @@ const config: Config = {
         "dialog-in": {
           from: { opacity: "0", transform: "translate(-50%, -50%) scale(0.98) translateY(8px)" },
           to: { opacity: "1", transform: "translate(-50%, -50%) scale(1) translateY(0)" }
+        },
+        // The sheet is already legible before it finishes moving, per the
+        // nothing-enters-from-nowhere rule: 0.92 opacity, 16px of travel.
+        "sheet-in": {
+          from: { opacity: "0.92", transform: "translateX(-16px)" },
+          to: { opacity: "1", transform: "translateX(0)" }
+        },
+        "sheet-out": {
+          from: { opacity: "1", transform: "translateX(0)" },
+          to: { opacity: "0", transform: "translateX(-16px)" }
         }
       },
       animation: {
         "fade-in": "fade-in 180ms ease-out",
         "fade-out": "fade-out 150ms ease-in",
-        "dialog-in": "dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+        "dialog-in": "dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "sheet-in": "sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "sheet-out": "sheet-out 150ms ease-in"
       }
     }
   },

@@ -3,7 +3,7 @@ import { ResumeStudio } from "@/components/resume-studio";
 
 export default function ResumesPage() {
   return (
-    <AppFrame title="CV Studio" eyebrow="AI resume analysis">
+    <AppFrame page="cvStudio">
       <ResumeStudio />
     </AppFrame>
   );
