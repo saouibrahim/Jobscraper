@@ -31,6 +31,9 @@ type ListingSort = "compatibility_desc" | "compatibility_asc" | "original";
 
 const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 
+/** Floor between full workspace refetches while a scrape is running. */
+const runSyncIntervalMs = 10_000;
+
 export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTableProps) {
   const t = useTranslations("Listings");
   const format = useFormatter();
@@ -54,6 +57,8 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastSyncAt = 0;
+    let lastSyncedJobsFound = -1;
 
     async function pollRun() {
       try {
@@ -66,18 +71,31 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
           jobsFound: run.jobs_found,
           coverageCount: run.coverage_count
         });
-        await onChanged?.();
-        if (run.status === "running" || run.status === "queued") {
+
+        // The poll itself is one request; `onChanged` forces a six-endpoint
+        // dashboard refetch past its own cache. Running it every tick meant
+        // seven requests every ~2.5s for the whole scrape. Sync only when the
+        // run has actually found something new, at most every 10s, and always
+        // once at the end so the rest of the workspace lands correct.
+        const isRunning = run.status === "running" || run.status === "queued";
+        const foundSomethingNew = run.jobs_found !== lastSyncedJobsFound;
+        const syncIsDue = Date.now() - lastSyncAt >= runSyncIntervalMs;
+        if (!isRunning || (foundSomethingNew && syncIsDue)) {
+          lastSyncAt = Date.now();
+          lastSyncedJobsFound = run.jobs_found;
+          await onChanged?.();
+          if (cancelled) {
+            return;
+          }
+        }
+
+        if (isRunning) {
           timer = setTimeout(pollRun, 1800);
         } else {
           window.localStorage.removeItem("jobscraper.activeJobSearchRunId");
           setCurrentRunId(null);
           setIsScraping(false);
-          setStatus(
-            run.status === "completed"
-              ? t("scrapeFinished", { discovered: run.jobs_found })
-              : t("scrapeFinishedWithIssues", { discovered: run.jobs_found })
-          );
+          setStatus(runCompletionMessage(t, run));
         }
       } catch (error) {
         if (!cancelled) {
@@ -684,6 +702,25 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
       </div>
     </section>
   );
+}
+
+/**
+ * A finished run that saved nothing is the product's most misread state: the
+ * sources answered, the relevance filter discarded everything, and "0 new
+ * listing(s) were added" reads as a broken scraper. Naming the sites checked
+ * and pointing at the filters says which of the two actually happened.
+ */
+function runCompletionMessage(
+  t: ReturnType<typeof useTranslations<"Listings">>,
+  run: { status: JobSearchRunStatus; jobs_found: number; coverage_count: number }
+) {
+  if (run.status !== "completed") {
+    return t("scrapeFinishedWithIssues", { discovered: run.jobs_found });
+  }
+  if (run.jobs_found === 0) {
+    return t("scrapeFinishedNoMatches", { sources: run.coverage_count });
+  }
+  return t("scrapeFinished", { discovered: run.jobs_found });
 }
 
 function ListingsEmptyState({

@@ -485,7 +485,8 @@
     "emptyBody": "Lancez une recherche et JobScraper interrogera vos sources enregistrées, puis classera les résultats selon votre CV.",
     "noFilterMatchesTitle": "Aucun résultat pour ce filtre",
     "noFilterMatchesBody": "Vous avez {count, plural, one {# offre enregistrée} other {# offres enregistrées}}. Revenez sur Toutes pour les afficher.",
-    "showAll": "Afficher toutes les offres"
+    "showAll": "Afficher toutes les offres",
+    "scrapeFinishedNoMatches": "Recherche terminée. {sources} site(s) d'emploi ont été consultés et rien ne correspondait à vos métiers et localisations actuels — élargissez-les dans Préférences pour voir plus de résultats."
   },
   "Applications": {
     "eyebrow": "Candidatures",

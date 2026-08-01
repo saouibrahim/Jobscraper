@@ -485,7 +485,8 @@
     "emptyBody": "Start a search and JobScraper will read your saved sources and rank what it finds against your CV.",
     "noFilterMatchesTitle": "Nothing matches this filter",
     "noFilterMatchesBody": "You have {count, plural, one {# listing} other {# listings}} saved. Switch back to All to see them.",
-    "showAll": "Show all listings"
+    "showAll": "Show all listings",
+    "scrapeFinishedNoMatches": "Search finished. {sources} job site(s) were checked and nothing matched your current roles and locations — widen them in Preferences to see more."
   },
   "Applications": {
     "eyebrow": "Applications",
