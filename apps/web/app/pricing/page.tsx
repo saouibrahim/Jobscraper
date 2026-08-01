@@ -72,7 +72,7 @@ export default async function PricingPage() {
           className="pointer-events-none absolute inset-x-0 -top-56 h-[32rem] bg-[radial-gradient(52%_60%_at_50%_44%,var(--hero-wash),transparent_70%)]"
         />
         <div className="relative mx-auto max-w-7xl px-4 pt-20 text-center sm:px-6 lg:px-8">
-          <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
+          <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
             {t("title")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">

@@ -203,7 +203,7 @@ export default async function Home() {
 
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <MotionReveal className="max-w-2xl">
-          <h2 className="text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
+          <h2 className="text-balance text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
             {t("progressTitle")}
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t("progressBody")}</p>
@@ -266,7 +266,7 @@ export default async function Home() {
       <section className="border-t border-border bg-muted/30">
         <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
           <MotionReveal>
-            <h2 className="text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
+            <h2 className="text-balance text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
               {t("workflow.title")}
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t("workflow.body")}</p>
@@ -296,7 +296,7 @@ export default async function Home() {
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <Card className="flex flex-col items-center gap-7 px-6 py-16 text-center">
           <CheckCircle2 className="size-8 text-primary" aria-hidden="true" />
-          <h2 className="max-w-2xl text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
+          <h2 className="max-w-2xl text-balance text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
             {t("closingTitle")}
           </h2>
           <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">

@@ -21,7 +21,7 @@ export default async function ContactPage() {
       <SiteHeader />
       <section className="mx-auto grid max-w-7xl gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
         <div>
-          <h1 className="text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
+          <h1 className="text-balance text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
             {t("title")}
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">

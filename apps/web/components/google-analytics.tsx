@@ -135,7 +135,7 @@ export function GoogleAnalytics() {
 
       {showBanner ? (
         <div
-          className="fixed inset-x-3 bottom-3 z-[90] rounded-2xl border border-border bg-card/95 p-5 text-card-foreground shadow-3 backdrop-blur-md sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-sm"
+          className="fixed inset-x-3 bottom-3 z-[90] rounded-2xl border border-border bg-card/95 p-5 text-card-foreground shadow-3 backdrop-blur-md sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-[21rem]"
           role="dialog"
           aria-labelledby="cookie-banner-title"
         >

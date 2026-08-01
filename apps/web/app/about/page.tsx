@@ -52,7 +52,7 @@ export default async function AboutPage() {
         />
         <div className="relative mx-auto grid max-w-7xl gap-14 px-4 pt-20 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:px-8">
           <div>
-            <h1 className="text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
+            <h1 className="text-balance text-4xl font-semibold tracking-tightest sm:text-[3.25rem] sm:leading-[1.06]">
               {t("title")}
             </h1>
             <p className="mt-6 text-lg leading-relaxed text-muted-foreground">{t("body")}</p>
@@ -87,7 +87,7 @@ export default async function AboutPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <h2 className="text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
+          <h2 className="text-balance text-3xl font-semibold tracking-tighter sm:text-[2.5rem] sm:leading-[1.1]">
             {t("principlesTitle")}
           </h2>
         </div>

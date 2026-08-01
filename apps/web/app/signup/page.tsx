@@ -23,7 +23,7 @@ export default async function SignUpPage() {
         />
         <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-xl text-center">
-            <h1 className="text-4xl font-semibold tracking-tightest sm:text-5xl">
+            <h1 className="text-balance text-4xl font-semibold tracking-tightest sm:text-5xl">
               {t("signupTitle")}
             </h1>
             <p className="mt-5 leading-relaxed text-muted-foreground">{t("signupBody")}</p>

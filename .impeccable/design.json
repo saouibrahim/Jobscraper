@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-01T00:00:00Z",
+  "title": "Design System: JobScraper",
+  "extensions": {
+    "colorMeta": {
+      "background": { "role": "neutral", "displayName": "Paper", "canonical": "hsl(240 20% 99%)", "dark": "hsl(222 14% 5%)", "tonalRamp": ["hsl(240 20% 12%)", "hsl(240 20% 24%)", "hsl(240 20% 38%)", "hsl(240 20% 52%)", "hsl(240 20% 68%)", "hsl(240 20% 82%)", "hsl(240 20% 93%)", "hsl(240 20% 99%)"] },
+      "foreground": { "role": "neutral", "displayName": "Ink", "canonical": "hsl(220 23% 5%)", "dark": "hsl(210 17% 97%)", "tonalRamp": ["hsl(220 23% 5%)", "hsl(220 23% 14%)", "hsl(220 20% 26%)", "hsl(220 18% 40%)", "hsl(220 16% 56%)", "hsl(220 16% 72%)", "hsl(220 18% 86%)", "hsl(220 20% 96%)"] },
+      "card": { "role": "neutral", "displayName": "Card White", "canonical": "hsl(0 0% 100%)", "dark": "hsl(225 9% 8%)", "tonalRamp": ["hsl(0 0% 8%)", "hsl(0 0% 20%)", "hsl(0 0% 34%)", "hsl(0 0% 48%)", "hsl(0 0% 63%)", "hsl(0 0% 78%)", "hsl(0 0% 90%)", "hsl(0 0% 100%)"] },
+      "muted": { "role": "neutral", "displayName": "Quiet Field", "canonical": "hsl(225 20% 96%)", "dark": "hsl(225 9% 12%)", "tonalRamp": ["hsl(225 20% 12%)", "hsl(225 20% 22%)", "hsl(225 20% 34%)", "hsl(225 20% 48%)", "hsl(225 20% 62%)", "hsl(225 20% 76%)", "hsl(225 20% 88%)", "hsl(225 20% 96%)"] },
+      "muted-foreground": { "role": "neutral", "displayName": "Quiet Ink", "canonical": "hsl(220 9% 46%)", "dark": "hsl(218 9% 64%)", "tonalRamp": ["hsl(220 9% 14%)", "hsl(220 9% 24%)", "hsl(220 9% 34%)", "hsl(220 9% 46%)", "hsl(220 9% 58%)", "hsl(220 9% 72%)", "hsl(220 9% 85%)", "hsl(220 9% 95%)"] },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "hsl(220 16% 92%)", "dark": "hsl(225 8% 16%)", "tonalRamp": ["hsl(220 16% 14%)", "hsl(220 16% 24%)", "hsl(220 16% 36%)", "hsl(220 16% 50%)", "hsl(220 16% 64%)", "hsl(220 16% 78%)", "hsl(220 16% 88%)", "hsl(220 16% 96%)"] },
+      "primary": { "role": "primary", "displayName": "Signal Blue", "canonical": "hsl(223 86% 58%)", "dark": "hsl(222 96% 68%)", "tonalRamp": ["hsl(223 86% 16%)", "hsl(223 86% 26%)", "hsl(223 86% 36%)", "hsl(223 86% 46%)", "hsl(223 86% 58%)", "hsl(223 86% 70%)", "hsl(223 86% 84%)", "hsl(223 86% 95%)"] },
+      "primary-hover": { "role": "primary", "displayName": "Signal Blue Pressed", "canonical": "hsl(224 74% 51%)", "dark": "hsl(222 96% 74%)", "tonalRamp": ["hsl(224 74% 15%)", "hsl(224 74% 24%)", "hsl(224 74% 34%)", "hsl(224 74% 43%)", "hsl(224 74% 51%)", "hsl(224 74% 66%)", "hsl(224 74% 81%)", "hsl(224 74% 94%)"] },
+      "accent": { "role": "secondary", "displayName": "Sky Tint", "canonical": "hsl(219 89% 96%)", "dark": "hsl(223 38% 15%)", "tonalRamp": ["hsl(219 60% 15%)", "hsl(219 65% 25%)", "hsl(219 70% 36%)", "hsl(219 75% 48%)", "hsl(219 80% 62%)", "hsl(219 85% 78%)", "hsl(219 89% 90%)", "hsl(219 89% 96%)"] },
+      "accent-foreground": { "role": "secondary", "displayName": "Sky Ink", "canonical": "hsl(224 64% 47%)", "dark": "hsl(222 90% 80%)", "tonalRamp": ["hsl(224 64% 14%)", "hsl(224 64% 23%)", "hsl(224 64% 32%)", "hsl(224 64% 41%)", "hsl(224 64% 47%)", "hsl(224 64% 63%)", "hsl(224 64% 80%)", "hsl(224 64% 94%)"] },
+      "accent-border": { "role": "secondary", "displayName": "Sky Hairline", "canonical": "hsl(219 80% 92%)", "dark": "hsl(223 32% 22%)", "tonalRamp": ["hsl(219 80% 15%)", "hsl(219 80% 25%)", "hsl(219 80% 36%)", "hsl(219 80% 48%)", "hsl(219 80% 62%)", "hsl(219 80% 76%)", "hsl(219 80% 86%)", "hsl(219 80% 92%)"] },
+      "deep-blue": { "role": "secondary", "displayName": "Deep Blue", "canonical": "hsl(224 64% 47%)", "dark": "hsl(222 90% 80%)", "tonalRamp": ["hsl(224 64% 14%)", "hsl(224 64% 23%)", "hsl(224 64% 32%)", "hsl(224 64% 41%)", "hsl(224 64% 47%)", "hsl(224 64% 63%)", "hsl(224 64% 80%)", "hsl(224 64% 94%)"] },
+      "navy": { "role": "neutral", "displayName": "Navy Scrim", "canonical": "hsl(220 23% 5%)", "dark": "hsl(222 14% 5%)", "tonalRamp": ["hsl(220 23% 5%)", "hsl(220 23% 13%)", "hsl(220 22% 24%)", "hsl(220 20% 38%)", "hsl(220 18% 54%)", "hsl(220 18% 70%)", "hsl(220 20% 85%)", "hsl(220 20% 96%)"] },
+      "success": { "role": "tertiary", "displayName": "Verified Green", "canonical": "hsl(160 84% 30%)", "dark": "hsl(160 60% 48%)", "tonalRamp": ["hsl(160 84% 10%)", "hsl(160 84% 18%)", "hsl(160 84% 24%)", "hsl(160 84% 30%)", "hsl(160 84% 40%)", "hsl(160 70% 58%)", "hsl(160 65% 78%)", "hsl(160 60% 93%)"] },
+      "danger": { "role": "tertiary", "displayName": "Alert Red", "canonical": "hsl(0 72% 51%)", "dark": "hsl(0 74% 62%)", "tonalRamp": ["hsl(0 72% 15%)", "hsl(0 72% 24%)", "hsl(0 72% 34%)", "hsl(0 72% 43%)", "hsl(0 72% 51%)", "hsl(0 72% 66%)", "hsl(0 72% 82%)", "hsl(0 72% 95%)"] },
+      "ring": { "role": "primary", "displayName": "Focus Ring", "canonical": "hsl(223 86% 58%)", "dark": "hsl(222 96% 68%)", "tonalRamp": ["hsl(223 86% 16%)", "hsl(223 86% 26%)", "hsl(223 86% 36%)", "hsl(223 86% 46%)", "hsl(223 86% 58%)", "hsl(223 86% 70%)", "hsl(223 86% 84%)", "hsl(223 86% 95%)"] },
+      "hero-wash": { "role": "primary", "displayName": "Hero Wash", "canonical": "hsl(223 86% 58% / 0.10)", "dark": "hsl(222 96% 68% / 0.16)", "tonalRamp": ["hsl(223 86% 58% / 0.04)", "hsl(223 86% 58% / 0.06)", "hsl(223 86% 58% / 0.08)", "hsl(223 86% 58% / 0.10)", "hsl(223 86% 58% / 0.13)", "hsl(223 86% 58% / 0.16)", "hsl(223 86% 58% / 0.2)", "hsl(223 86% 58% / 0.25)"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headline only (h1). Schibsted Grotesk, applied by a base rule in globals.css. One per page." },
+      "headline": { "displayName": "Headline", "purpose": "Section headings (h2). Display face; the last level that gets it." },
+      "title": { "displayName": "Title", "purpose": "Card headings (h3) and dialog titles. Geist Sans — the display face stops at h2." },
+      "body": { "displayName": "Body", "purpose": "Card prose and general copy, leading-relaxed, capped by container measure." },
+      "body-large": { "displayName": "Body Large", "purpose": "Hero supporting paragraph and section ledes, capped at max-w-xl / max-w-2xl." },
+      "label": { "displayName": "Label", "purpose": "Nav links, form labels, dense list rows, assurance lines. 13.5-14.5px." },
+      "numeric": { "displayName": "Numeric", "purpose": "Geist Mono. Fit scores, step numbers, source-kind tags, URL chips. Figures and machine strings only, never prose." }
+    },
+    "shadows": [
+      { "name": "shadow-1", "value": "0 1px 2px hsl(220 23% 12% / 0.04)", "purpose": "Resting hairline lift: cards, inputs, outline badges, source chips.", "dark": "0 1px 2px hsl(0 0% 0% / 0.32)" },
+      { "name": "shadow-2", "value": "0 1px 2px hsl(220 23% 12% / 0.04), 0 12px 28px -12px hsl(220 23% 12% / 0.12)", "purpose": "Filled actions: primary, contrast and danger buttons.", "dark": "0 1px 2px hsl(0 0% 0% / 0.32), 0 12px 28px -12px hsl(0 0% 0% / 0.5)" },
+      { "name": "shadow-3", "value": "0 2px 4px hsl(220 23% 12% / 0.03), 0 24px 56px -20px hsl(220 23% 12% / 0.18)", "purpose": "Floating tier: hero Panel, stat cards, dialog content, Clerk auth card.", "dark": "0 2px 4px hsl(0 0% 0% / 0.3), 0 24px 56px -20px hsl(0 0% 0% / 0.6)" },
+      { "name": "shadow-soft", "value": "var(--shadow-2)", "purpose": "Legacy alias for shadow-2. Existing surfaces only; not for new code." },
+      { "name": "shadow-panel", "value": "0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 22px 70px rgba(0, 0, 0, 0.18)", "purpose": "Inset-highlight variant retained for the not-yet-redesigned workspace. Not part of the public system." }
+    ],
+    "motion": [
+      { "name": "ease-signature", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "MotionConfig default and the dialog entrance. Fast out, long settle." },
+      { "name": "ease-interactive", "value": "cubic-bezier(0.2, 0.8, 0.2, 1)", "purpose": "Global button/link transition easing in globals.css, 160ms." },
+      { "name": "duration-interactive", "value": "160ms", "purpose": "Hover/active colour and transform on buttons and links." },
+      { "name": "duration-default", "value": "360ms", "purpose": "MotionConfig default transition duration." },
+      { "name": "duration-reveal", "value": "480ms", "purpose": "MotionReveal fade-and-rise on scroll-entry sections." },
+      { "name": "stagger-children", "value": "75ms", "purpose": "MotionStagger delay between children (delayChildren 40ms)." },
+      { "name": "dialog-in", "value": "240ms cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "CSS keyframe dialog entrance; kept out of the LazyMotion bundle." },
+      { "name": "fade-in", "value": "180ms ease-out", "purpose": "Overlay and generic appearance." },
+      { "name": "theme-transition", "value": "180ms ease", "purpose": "Body background-color and color when the theme flips." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "container", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one blue action. Pill, ambient shadow, lifts 1px on hover and presses down on click.",
+      "html": "<button class=\"ds-btn-primary\">Start free <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 3rem; padding: 0 1.5rem; border: none; border-radius: 9999px; background: hsl(223 86% 58%); color: #fff; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 500; letter-spacing: -0.018em; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 2px hsl(220 23% 12% / 0.04), 0 12px 28px -12px hsl(220 23% 12% / 0.12); transition: transform 200ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out; } .ds-btn-primary:hover { background: hsl(224 74% 51%); transform: translateY(-1px); } .ds-btn-primary:active { transform: translateY(1px) scale(0.96); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(240 20% 99%), 0 0 0 4px hsl(223 86% 58% / 0.6); }"
+    },
+    {
+      "name": "Contrast Button",
+      "kind": "button",
+      "refersTo": "button-contrast",
+      "description": "Ink-filled pill used for the header's Start free, where blue would compete with the hero.",
+      "html": "<button class=\"ds-btn-contrast\">Start free</button>",
+      "css": ".ds-btn-contrast { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem; border: none; border-radius: 9999px; background: hsl(220 23% 5%); color: hsl(240 20% 99%); font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 14px; font-weight: 500; letter-spacing: -0.018em; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 2px hsl(220 23% 12% / 0.04), 0 12px 28px -12px hsl(220 23% 12% / 0.12); transition: transform 200ms ease-out, opacity 200ms ease-out; } .ds-btn-contrast:hover { opacity: 0.9; transform: translateY(-1px); } .ds-btn-contrast:active { transform: translateY(1px) scale(0.96); } .ds-btn-contrast:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(240 20% 99%), 0 0 0 4px hsl(223 86% 58% / 0.6); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "The quiet secondary that stands beside every primary CTA. Card fill, hairline border.",
+      "html": "<button class=\"ds-btn-outline\">See it live</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 3rem; padding: 0 1.5rem; border: 1px solid hsl(220 16% 92%); border-radius: 9999px; background: #fff; color: hsl(220 23% 5%); font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 15px; font-weight: 500; letter-spacing: -0.018em; white-space: nowrap; cursor: pointer; transition: background-color 200ms ease-out, transform 200ms ease-out; } .ds-btn-outline:hover { background: hsl(225 20% 96%); } .ds-btn-outline:active { transform: scale(0.96); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(240 20% 99%), 0 0 0 4px hsl(223 86% 58% / 0.6); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "44px field on a card ground with a hairline border; focus shifts the border to blue and adds a soft ring.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"you@example.com\" />",
+      "css": ".ds-input { width: 100%; height: 2.75rem; padding: 0 0.875rem; border: 1px solid hsl(220 16% 92%); border-radius: 1rem; background: #fff; color: hsl(220 23% 5%); font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 14px; letter-spacing: -0.011em; outline: none; box-shadow: 0 1px 2px hsl(220 23% 12% / 0.04); transition: border-color 160ms ease, box-shadow 160ms ease; } .ds-input::placeholder { color: hsl(220 9% 46% / 0.7); } .ds-input:hover { border-color: hsl(220 16% 86%); } .ds-input:focus-visible { border-color: hsl(223 86% 58%); box-shadow: 0 1px 2px hsl(220 23% 12% / 0.04), 0 0 0 2px hsl(223 86% 58% / 0.3); } .ds-input:disabled { cursor: not-allowed; opacity: 0.6; }"
+    },
+    {
+      "name": "Live Badge",
+      "kind": "chip",
+      "refersTo": "badge-accent",
+      "description": "Sky-tinted pill with an optional static green dot and halo. The system's only status-pulse device; it does not animate.",
+      "html": "<span class=\"ds-badge-live\"><span class=\"ds-badge-dot\" aria-hidden=\"true\"></span>Live sources</span>",
+      "css": ".ds-badge-live { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; border: 1px solid hsl(219 80% 92%); border-radius: 9999px; background: hsl(219 89% 96%); color: hsl(224 64% 47%); font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 12.5px; font-weight: 500; letter-spacing: -0.018em; } .ds-badge-dot { width: 6px; height: 6px; border-radius: 9999px; background: hsl(160 84% 30%); box-shadow: 0 0 0 3px hsl(160 84% 30% / 0.16); }"
+    },
+    {
+      "name": "Score Badge",
+      "kind": "chip",
+      "refersTo": "badge-success",
+      "description": "Monospace fit score. Success tint above 85, neutral below — the only place colour encodes a number.",
+      "html": "<span class=\"ds-badge-score\">96%</span>",
+      "css": ".ds-badge-score { display: inline-flex; align-items: center; padding: 0.25rem 0.625rem; border: 1px solid hsl(160 84% 30% / 0.25); border-radius: 9999px; background: hsl(160 84% 30% / 0.1); color: hsl(160 84% 30%); font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace; font-size: 11.5px; font-weight: 500; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The default content surface: large radius, hairline border, resting ambient shadow, generous 32px padding.",
+      "html": "<div class=\"ds-card\"><span class=\"ds-card-tile\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19.07 4.93A10 10 0 0 0 6.99 3.34\"/><path d=\"M4 6h.01\"/><path d=\"M2.29 9.62A10 10 0 1 0 21.31 8.35\"/><path d=\"M16.24 7.76A6 6 0 1 0 8.23 16.67\"/><path d=\"M12 18h.01\"/><path d=\"M17.99 11.66A6 6 0 0 1 15.77 16.67\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/></svg></span><h3 class=\"ds-card-title\">Every real source, on a schedule</h3><p class=\"ds-card-body\">Official APIs and ATS feeds are read directly, so listings arrive first-hand rather than scraped second-hand.</p></div>",
+      "css": ".ds-card { border: 1px solid hsl(220 16% 92%); border-radius: 1.5rem; background: #fff; color: hsl(220 23% 5%); padding: 2rem; max-width: 26rem; box-shadow: 0 1px 2px hsl(220 23% 12% / 0.04); font-family: var(--font-sans), ui-sans-serif, sans-serif; } .ds-card-tile { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid hsl(219 80% 92%); border-radius: 1rem; background: hsl(219 89% 96%); color: hsl(224 64% 47%); } .ds-card-title { margin: 1.5rem 0 0; font-size: 1.5rem; font-weight: 500; letter-spacing: -0.03em; } .ds-card-body { margin: 0.75rem 0 0; color: hsl(220 9% 46%); font-size: 1rem; line-height: 1.625; letter-spacing: -0.011em; }"
+    },
+    {
+      "name": "Panel Row",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "One ranked listing inside the hero Panel: hairline-separated row, truncating title, mono score badge on the right.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-panel-row\"><div class=\"ds-panel-main\"><p class=\"ds-panel-role\">Software Engineer</p><p class=\"ds-panel-meta\">360Learning · Paris, Remote</p></div><span class=\"ds-panel-score\">96%</span></div><div class=\"ds-panel-row\"><div class=\"ds-panel-main\"><p class=\"ds-panel-role\">Data Analyst</p><p class=\"ds-panel-meta\">France Travail · Lyon</p></div><span class=\"ds-panel-score ds-panel-score--neutral\">84%</span></div></div>",
+      "css": ".ds-panel { overflow: hidden; border: 1px solid hsl(220 16% 92%); border-radius: 2rem; background: #fff; max-width: 30rem; box-shadow: 0 2px 4px hsl(220 23% 12% / 0.03), 0 24px 56px -20px hsl(220 23% 12% / 0.18); font-family: var(--font-sans), ui-sans-serif, sans-serif; } .ds-panel-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid hsl(220 16% 92%); } .ds-panel-row:last-child { border-bottom: none; } .ds-panel-role { margin: 0; font-size: 14.5px; font-weight: 500; letter-spacing: -0.018em; color: hsl(220 23% 5%); } .ds-panel-meta { margin: 2px 0 0; font-size: 12.5px; color: hsl(220 9% 46%); } .ds-panel-score { flex-shrink: 0; padding: 0.25rem 0.625rem; border: 1px solid hsl(160 84% 30% / 0.25); border-radius: 9999px; background: hsl(160 84% 30% / 0.1); color: hsl(160 84% 30%); font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; } .ds-panel-score--neutral { border-color: hsl(220 16% 92%); background: hsl(225 20% 96%); color: hsl(220 9% 46%); }"
+    },
+    {
+      "name": "Site Navigation",
+      "kind": "nav",
+      "refersTo": "button-outline",
+      "description": "Sticky 72px bar on a translucent blurred ground with a bottom hairline; quiet links that darken on hover, each with its own focus ring.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-nav-brand\" href=\"#\">JobScraper</a><nav class=\"ds-nav-links\"><a class=\"ds-nav-link\" href=\"#\">Pricing</a><a class=\"ds-nav-link\" href=\"#\">About</a><a class=\"ds-nav-link\" href=\"#\">Contact</a></nav><button class=\"ds-nav-cta\">Start free</button></header>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 2.5rem; height: 4.5rem; padding: 0 1.5rem; border-bottom: 1px solid hsl(220 16% 92%); background: hsl(240 20% 99% / 0.8); backdrop-filter: blur(12px); font-family: var(--font-sans), ui-sans-serif, sans-serif; } .ds-nav-brand { font-size: 15.5px; font-weight: 600; letter-spacing: -0.018em; color: hsl(220 23% 5%); text-decoration: none; } .ds-nav-links { display: flex; align-items: center; gap: 1.75rem; margin-right: auto; } .ds-nav-link { font-size: 14.5px; color: hsl(220 9% 46%); text-decoration: none; border-radius: 4px; transition: color 160ms cubic-bezier(0.2, 0.8, 0.2, 1); } .ds-nav-link:hover { color: hsl(220 23% 5%); } .ds-nav-link:focus-visible { outline: none; box-shadow: 0 0 0 4px hsl(240 20% 99%), 0 0 0 6px hsl(223 86% 58% / 0.6); } .ds-nav-cta { height: 2.5rem; padding: 0 1rem; border: none; border-radius: 9999px; background: hsl(220 23% 5%); color: hsl(240 20% 99%); font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 160ms ease, transform 160ms ease; } .ds-nav-cta:hover { opacity: 0.9; transform: translateY(-1px); } .ds-nav-cta:active { transform: scale(0.96); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Working Instrument",
+    "overview": "JobScraper's surface is a near-white workshop with one blue tool in it. The page's argument is that the product already works, so the hero does not describe the product — it renders it: a large floating workspace panel with ranked listings and two stat cards straddling its empty edges. Everything around that panel is deliberately quiet so the panel is the loudest thing on screen. Ground is soft neutral, ink is near-black, and the single low-saturation blue does load-bearing work only where the user is meant to act.\n\nThe world is the premium-SaaS canon — Linear, Stripe, Framer, Vercel, Raycast, Notion as the craft bar — taken deliberately as the standing exit after two concept-seed re-rolls (direction contract seed 77344a5b-canon, shipped as an HTML comment in app/layout.tsx). Choosing the canon on purpose means the craft bar is the whole point: hairline borders instead of heavy strokes, layered near-invisible shadows instead of drop shadows, large radii, a 1280px measure, and generous vertical air (96px between major sections).\n\nLight is the primary canvas and dark is a designed peer, not an inversion. Every dark value is authored independently in .dark, including --hero-wash, whose light value (10% blue) simply vanishes on near-black and so gets its own 16% opacity. The build diverges from the direction contract in one place worth naming: the contract said \"Geist throughout\"; the shipped build pairs Geist with Schibsted Grotesk for h1/h2 because Geist alone reads as the AI-convergent default face and is Vercel's own brand font. The build wins.",
+    "keyCharacteristics": [
+      "Near-white ground, near-black ink, exactly one accent blue",
+      "Product shown working, never described with invented proof",
+      "Hairline 1px borders; shadows are ambient, never drop",
+      "Fully rounded (pill) actions against large-radius surfaces",
+      "Dark theme authored, not derived",
+      "Motion is opt-in, gated, and small"
+    ],
+    "rules": [
+      { "name": "The One Blue Rule", "body": "There is exactly one accent hue. If a surface needs emphasis and blue is already spoken for, reach for Sky Tint or a hairline — never a second hue. Green and red are status, not palette.", "section": "colors" },
+      { "name": "The Authored-Dark Rule", "body": "Dark is not an inversion. Any new token must be authored in both :root and .dark in app/globals.css, and any value that depends on ground luminance (washes, glows, scrims) gets a per-theme value rather than an alpha that \"should work in both.\"", "section": "colors" },
+      { "name": "The Indirection Rule", "body": "Colors are HSL triplets consumed through hsl(var(--x) / <alpha-value>) in tailwind.config.ts. Always use the Tailwind token class (bg-card, text-muted-foreground, border-border). Never write a hex, and never write hsl(var(--x)) by hand in a component.", "section": "colors" },
+      { "name": "The Two-Face Rule", "body": "Schibsted Grotesk renders h1 and h2. Everything else — including h3 and card titles — is Geist. Do not apply font-display to a body element to \"make it feel important.\"", "section": "typography" },
+      { "name": "The No-Kicker Rule", "body": "Never place an eyebrow, kicker, or small uppercase label directly above a heading as a lead-in. Nine of these were written and all nine were removed in review; the heading opens the section by itself. Small uppercase labels remain legal as column headings in the footer and the panel sidebar, where nothing follows them as a headline.", "section": "typography" },
+      { "name": "The Parity Rule", "body": "Every string ships EN and FR. French runs roughly 20% longer, so headline and button widths must be checked in French. The pricing CTA required whitespace-normal with h-auto min-h-12 because the button base sets whitespace-nowrap — that is the sanctioned escape hatch when a translated label must wrap.", "section": "typography" },
+      { "name": "The Server-Rendered Landing Rule", "body": "The landing page stays a server component. Interactivity is pushed into leaf client components (LandingDemo, SiteHeader, motion primitives); do not convert app/page.tsx to \"use client\".", "section": "layout" },
+      { "name": "The Ambient-Only Rule", "body": "Shadows are diffuse, offset only downward, and never hard-edged. A hard offset shadow (box-shadow: 4px 4px 0) belongs to a neobrutalist world; this is not one.", "section": "elevation" },
+      { "name": "The Border-First Rule", "body": "Every raised surface carries a 1px border-border hairline and a shadow. The hairline is what holds the surface together in dark theme, where the shadow does almost nothing; the shadow is what holds it together in light theme, where the border nearly disappears. Neither alone is sufficient.", "section": "elevation" },
+      { "name": "The Nothing-Enters-From-Nowhere Rule", "body": "Reveals start at 0.92 opacity and travel at most 12–18px. Elements are already legible before they finish moving; nothing slides in from off-screen and nothing enters at opacity 0 except staggered list children.", "section": "components" }
+    ],
+    "dos": [
+      "Do import from components/ui/* — Button, Card, Panel, Input, Textarea, Select, Label, Badge, Dialog, Skeleton. Compose links as <Button asChild><Link/></Button>.",
+      "Do reach for the exported fieldClass when a field shape isn't covered by Input / Textarea / Select.",
+      "Do use Tailwind token classes for every color, so the surface follows the theme automatically.",
+      "Do use focus-visible: for all focus treatment — ring-2 ring-ring/60 with a ring-offset on the background. Every interactive element in the system, including bare links in the header and footer, carries one.",
+      "Do gate motion: motion-safe: for CSS, useReducedMotion() for JS, m.* only.",
+      "Do author every new token in both :root and .dark, and give luminance-dependent values (washes, scrims, glows) a per-theme value.",
+      "Do check every string in French. Assume ~20% more width; use whitespace-normal with h-auto min-h-* when a translated CTA must wrap.",
+      "Do keep proof honest: name real job sources, mark illustrative data \"Example.\""
+    ],
+    "donts": [
+      "Don't re-declare a card, input, or button inline. The old code did this in every file — divergent radii, borders, and heights across pages was the result. If a primitive is wrong, fix the primitive.",
+      "Don't hardcode a hex or a raw hsl() in a component. The Clerk appearance once did, and its dark value silently disagreed with the dark palette. The only file allowed to hold color literals is lib/design-tokens.ts, and npm run check guards it.",
+      "Don't select behaviour by comparing a translated label to an English string. app/about/page.tsx chose its icons that way and silently broke the moment the page was translated. Key off a stable identifier, never off display copy.",
+      "Don't name a font in config without loading it. Inter sat in tailwind.config.ts for months while the app rendered in system fonts. A fontFamily entry must point at a variable that a next/font (or geist) call actually defines in app/layout.tsx.",
+      "Don't add a kicker or eyebrow above a heading. All nine were removed in review.",
+      "Don't import motion.* — LazyMotion strict will throw. Use m.*.",
+      "Don't introduce a second accent hue, a hard offset shadow, an icon font or glyph icon (icons are Lucide SVGs), or a system display face.",
+      "Don't invent commercial proof: no testimonials, no customer logos, no metrics the product cannot substantiate. The logo strip lists sources JobScraper genuinely reads.",
+      "Don't convert app/page.tsx to a client component.",
+      "Don't use shadow-soft or shadow-panel in new public surfaces; they are legacy and workspace-scoped respectively.",
+      "Don't copy patterns out of app/app/**. The workspace has not been redesigned yet."
+    ]
+  }
+}
