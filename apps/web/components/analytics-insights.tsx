@@ -14,11 +14,15 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import {
   MotionCard,
-  MotionProgress,
   MotionReveal,
   MotionStagger,
   MotionStaggerItem
 } from "@/components/motion-primitives";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
 import type { ApplicationStage, DashboardData, JobListing } from "@/lib/api";
 
 type AnalyticsInsightsProps = {
@@ -33,11 +37,39 @@ export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
 
   return (
     <div className="grid gap-5">
-      <MotionStagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MotionStaggerItem><MetricCard label={t("jobsFound")} value={number(insight.totalListings)} body={t("jobsBody")} icon={BriefcaseBusiness} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label={t("strongFits")} value={number(insight.highFitCount)} body={t("averageFit", { value: number(insight.averageFit) })} icon={Sparkles} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label={t("applied")} value={number(insight.appliedCount)} body={t("applyRate", { value: number(insight.applyRate) })} icon={Send} /></MotionStaggerItem>
-        <MotionStaggerItem><MetricCard label={t("responses")} value={number(insight.responseCount)} body={t("responsesBody")} icon={CheckCircle2} /></MotionStaggerItem>
+      <MotionStagger className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <MotionStaggerItem>
+          <MetricCard
+            label={t("jobsFound")}
+            value={number(insight.totalListings)}
+            body={t("jobsBody")}
+            icon={BriefcaseBusiness}
+          />
+        </MotionStaggerItem>
+        <MotionStaggerItem>
+          <MetricCard
+            label={t("strongFits")}
+            value={number(insight.highFitCount)}
+            body={t("averageFit", { value: number(insight.averageFit) })}
+            icon={Sparkles}
+          />
+        </MotionStaggerItem>
+        <MotionStaggerItem>
+          <MetricCard
+            label={t("applied")}
+            value={number(insight.appliedCount)}
+            body={t("applyRate", { value: number(insight.applyRate) })}
+            icon={Send}
+          />
+        </MotionStaggerItem>
+        <MotionStaggerItem>
+          <MetricCard
+            label={t("responses")}
+            value={number(insight.responseCount)}
+            body={t("responsesBody")}
+            icon={CheckCircle2}
+          />
+        </MotionStaggerItem>
       </MotionStagger>
 
       <MotionReveal>
@@ -48,7 +80,7 @@ export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
       </MotionReveal>
 
       <MotionReveal delay={0.05}>
-        <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="grid gap-5 xl:grid-cols-2">
           <TopJobsCard listings={insight.topJobs} />
           <PipelineCard insight={insight} />
         </section>
@@ -69,17 +101,19 @@ function MetricCard({
   icon: LucideIcon;
 }) {
   return (
-    <MotionCard className="h-full rounded-lg border border-border bg-card p-4 shadow-soft">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-normal">{value}</p>
+    <MotionCard className="h-full">
+      <Card className="h-full p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="mt-2 text-3xl font-medium tracking-tighter tabular-nums">{value}</p>
+          </div>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+            <Icon className="size-5" aria-hidden="true" />
+          </span>
         </div>
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">{body}</p>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{body}</p>
+      </Card>
     </MotionCard>
   );
 }
@@ -95,131 +129,132 @@ function NextActionCard({ data }: { data: DashboardData }) {
         icon: FileText
       }
     : !data.setup.hasPreferences
-    ? {
-        title: t("addPreferencesTitle"),
-        body: t("addPreferencesBody"),
-        cta: t("openPreferences"),
-        href: "/app/job-preferences",
-        icon: SlidersHorizontal
-      }
-    : {
-        title: t("automaticSearchTitle"),
-        body: t("automaticSearchBody"),
-        cta: t("openListings"),
-        href: "/app/listings",
-        icon: BriefcaseBusiness
-      };
+      ? {
+          title: t("addPreferencesTitle"),
+          body: t("addPreferencesBody"),
+          cta: t("openPreferences"),
+          href: "/app/job-preferences",
+          icon: SlidersHorizontal
+        }
+      : {
+          title: t("automaticSearchTitle"),
+          body: t("automaticSearchBody"),
+          cta: t("openListings"),
+          href: "/app/listings",
+          icon: BriefcaseBusiness
+        };
   const ActionIcon = action.icon;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+    <Card className="p-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("whatNext")}</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">{action.title}</h2>
-        </div>
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <ListChecks className="h-5 w-5" aria-hidden="true" />
+        <h2 className="text-lg font-medium tracking-tight">{action.title}</h2>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+          <ListChecks className="size-5" aria-hidden="true" />
         </span>
       </div>
-      <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{action.body}</p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Link
-          href={action.href}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
-        >
-          <ActionIcon className="h-4 w-4" aria-hidden="true" />
+      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{action.body}</p>
+      <Button asChild className="mt-6">
+        <Link href={action.href}>
+          <ActionIcon aria-hidden="true" />
           {action.cta}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight aria-hidden="true" />
         </Link>
-      </div>
-    </section>
+      </Button>
+    </Card>
   );
 }
 
 function ChecklistCard({ data }: { data: DashboardData }) {
   const t = useTranslations("Dashboard");
   const rows = [
-    {
-      label: t("cvAnalyzed"),
-      done: data.setup.hasAnalyzedCv,
-      href: "/app/resumes"
-    },
-    {
-      label: t("preferencesAdded"),
-      done: data.setup.hasPreferences,
-      href: "/app/job-preferences"
-    },
-    {
-      label: t("firstSearch"),
-      done: data.setup.hasCompletedScrape,
-      href: "/app/listings"
-    },
-    {
-      label: t("applicationsConnected"),
-      done: data.applications.length > 0,
-      href: "/app/applications"
-    }
+    { label: t("cvAnalyzed"), done: data.setup.hasAnalyzedCv, href: "/app/resumes" },
+    { label: t("preferencesAdded"), done: data.setup.hasPreferences, href: "/app/job-preferences" },
+    { label: t("firstSearch"), done: data.setup.hasCompletedScrape, href: "/app/listings" },
+    { label: t("applicationsConnected"), done: data.applications.length > 0, href: "/app/applications" }
   ];
+  const completed = rows.filter((row) => row.done).length;
 
-  if (rows.every((row) => row.done)) {
+  if (completed === rows.length) {
     return null;
   }
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("searchSetup")}</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("keepSimple")}</h2>
-      <div className="mt-4 grid gap-2">
-        {rows.map((row) => (
-          <Link
-            key={row.label}
-            href={row.href}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm transition hover:bg-muted"
-          >
-            <span>{row.label}</span>
-                  <span className={row.done ? "text-accent" : "text-muted-foreground"}>
-              {row.done ? t("done") : t("toDo")}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("keepSimple")}</CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">
+        <Progress
+          value={completed}
+          max={rows.length}
+          label={t("searchSetup")}
+          className="mb-4"
+        />
+        <ul className="grid gap-2">
+          {rows.map((row) => (
+            <li key={row.label}>
+              <Link
+                href={row.href}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              >
+                <span>{row.label}</span>
+                <Badge size="sm" variant={row.done ? "success" : "neutral"}>
+                  {row.done ? t("done") : t("toDo")}
+                </Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 
 function TopJobsCard({ listings }: { listings: JobListing[] }) {
   const t = useTranslations("Dashboard");
+
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("bestMatches")}</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("jobsWorth")}</h2>
-      <div className="mt-4 grid gap-2">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("jobsWorth")}</CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">
         {listings.length ? (
-          listings.map((listing) => (
-            <Link
-              key={listing.id}
-              href="/app/listings"
-              className="rounded-lg border border-border bg-background/70 p-3 text-sm transition hover:bg-muted"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{listing.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{listing.company} / {listing.location}</p>
-                </div>
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-                  {listing.matchScore}%
-                </span>
-              </div>
-            </Link>
-          ))
+          <ul className="grid gap-2">
+            {listings.map((listing) => (
+              <li key={listing.id}>
+                <Link
+                  href="/app/listings"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-border p-3.5 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium tracking-tight">{listing.title}</span>
+                    <span className="mt-1 block text-[13px] text-muted-foreground">
+                      {listing.company} · {listing.location}
+                    </span>
+                  </span>
+                  <Badge
+                    size="sm"
+                    variant={listing.matchScore >= 85 ? "success" : "neutral"}
+                    className="shrink-0 font-mono"
+                  >
+                    {listing.matchScore}%
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p className="rounded-lg border border-border bg-background/70 p-3 text-sm text-muted-foreground">
-            {t("noListings")}
-          </p>
+          <EmptyState
+            className="border-0 py-6 shadow-none"
+            icon={BriefcaseBusiness}
+            title={t("bestMatches")}
+            description={t("noListings")}
+          />
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -234,26 +269,26 @@ function PipelineCard({ insight }: { insight: ClientInsight }) {
   const max = Math.max(...rows.map((row) => row.count), 1);
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("applicationTracker")}</p>
-      <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("whereApplications")}</h2>
-      <div className="mt-5 grid gap-3">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("whereApplications")}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 pt-5">
         {rows.map((row) => (
           <div key={row.stage}>
-            <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-              <span className="font-medium">{row.label}</span>
-              <span className="tabular-nums text-muted-foreground">{row.count}</span>
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium tracking-tight">{row.label}</span>
+              <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
+                {row.count}
+              </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <MotionProgress
-                className="h-full rounded-full bg-primary"
-                value={Math.max((row.count / max) * 100, row.count ? 8 : 0)}
-              />
-            </div>
+            {/* The bar is a proportion of the largest stage, not of a total, so
+                the count beside it stays the authoritative figure. */}
+            <Progress value={row.count} max={max} label={row.label} />
           </div>
         ))}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
