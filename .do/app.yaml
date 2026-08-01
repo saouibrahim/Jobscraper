@@ -149,6 +149,16 @@ services:
       - key: JOOBLE_API_KEY
         type: SECRET
         value: "CHANGE_ME"
+      - key: CAREERJET_AFFID
+        type: SECRET
+        value: "CHANGE_ME"
+      # Careerjet requires a caller IP on every request. This is the service's
+      # own outbound address, not an end user's — forwarding a real user's IP to
+      # a third party would be personal data under GDPR. Read it from the app
+      # console with:
+      #   python -c "import urllib.request;print(urllib.request.urlopen('https://api.ipify.org').read().decode())"
+      - key: CAREERJET_USER_IP
+        value: "CHANGE_ME"
   - name: scraper
     dockerfile_path: services/scraper/Dockerfile
     source_dir: /
@@ -215,6 +225,16 @@ services:
         value: "roothexer@gmail.com"
       - key: JOOBLE_API_KEY
         type: SECRET
+        value: "CHANGE_ME"
+      - key: CAREERJET_AFFID
+        type: SECRET
+        value: "CHANGE_ME"
+      # Careerjet requires a caller IP on every request. This is the service's
+      # own outbound address, not an end user's — forwarding a real user's IP to
+      # a third party would be personal data under GDPR. Read it from the app
+      # console with:
+      #   python -c "import urllib.request;print(urllib.request.urlopen('https://api.ipify.org').read().decode())"
+      - key: CAREERJET_USER_IP
         value: "CHANGE_ME"
       - key: SENTRY_DSN
         type: SECRET

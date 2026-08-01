@@ -106,6 +106,18 @@ class JoobleAdapter(JobSourceAdapter):
     source_type = "api"
 
 
+class ArbeitsagenturAdapter(JobSourceAdapter):
+    id = "arbeitsagentur"
+    name = "Bundesagentur für Arbeit job board API"
+    source_type = "api"
+
+
+class CareerjetAdapter(JobSourceAdapter):
+    id = "careerjet"
+    name = "Careerjet search API"
+    source_type = "api"
+
+
 class GenericCareerPageAdapter(JobSourceAdapter):
     id = "generic_career_page"
     name = "Generic company career page"

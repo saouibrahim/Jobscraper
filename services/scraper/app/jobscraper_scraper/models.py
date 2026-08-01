@@ -19,6 +19,8 @@ class SourceType(StrEnum):
     REMOTIVE = "remotive"
     REMOTEOK = "remoteok"
     JOBICY = "jobicy"
+    ARBEITSAGENTUR = "arbeitsagentur"
+    CAREERJET = "careerjet"
     LINKEDIN = "linkedin"
     INDEED = "indeed"
     JOBTEASER = "jobteaser"

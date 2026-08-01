@@ -1,6 +1,8 @@
 from .adapters import (
     AdzunaAdapter,
+    ArbeitsagenturAdapter,
     AshbyAdapter,
+    CareerjetAdapter,
     FakeDemoAdapter,
     FranceTravailAdapter,
     GenericCareerPageAdapter,
@@ -26,6 +28,8 @@ ADAPTERS: dict[str, type[JobSourceAdapter]] = {
     "adzuna": AdzunaAdapter,
     "reed": ReedAdapter,
     "jooble": JoobleAdapter,
+    "arbeitsagentur": ArbeitsagenturAdapter,
+    "careerjet": CareerjetAdapter,
     "generic_career_page": GenericCareerPageAdapter,
     "fake_demo": FakeDemoAdapter,
 }

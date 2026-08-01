@@ -9,7 +9,7 @@ import time
 import unicodedata
 from typing import Any
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import quote, urlencode, urljoin
 from urllib.request import Request, urlopen
 
 from .fetchers import LayeredScraplingFetcher
@@ -172,6 +172,10 @@ class ScraplingJobRunner:
             return self._remoteok_jobs(source, limit)
         if source.source_type == SourceType.JOBICY:
             return self._jobicy_jobs(source, limit)
+        if source.source_type == SourceType.ARBEITSAGENTUR:
+            return self._arbeitsagentur_jobs(source, limit)
+        if source.source_type == SourceType.CAREERJET:
+            return self._careerjet_jobs(source, limit)
         return None
 
     def _france_travail_jobs(
@@ -532,6 +536,90 @@ class ScraplingJobRunner:
                 description=item.get("snippet"),
                 apply_url=item.get("link"),
                 employment_type=_joined_values(item.get("type")),
+                raw=item,
+            )
+            for item in _deduplicate_api_items(items)
+        ]
+
+    def _arbeitsagentur_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        """Germany's federal employment agency, the counterpart to France Travail.
+        The X-API-Key below is the published constant for the public job board,
+        not a secret, so this source needs no configuration."""
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {"size": min(limit, 50), "page": 1}
+            if query:
+                params["was"] = query
+            location = self._preferred_location(source)
+            if location:
+                params["wo"] = location
+            payload = _request_json(
+                "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs"
+                f"?{urlencode(params)}",
+                headers={
+                    "Accept": "application/json",
+                    "X-API-Key": os.getenv("ARBEITSAGENTUR_API_KEY", "jobboerse-jobsuche"),
+                },
+            )
+            results = payload.get("stellenangebote", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("titel") or item.get("beruf"),
+                company=item.get("arbeitgeber") or "Employer",
+                location=_arbeitsagentur_location(item.get("arbeitsort")),
+                description=item.get("beruf"),
+                apply_url=_arbeitsagentur_url(item),
+                raw=item,
+            )
+            for item in _deduplicate_api_items(items)
+        ]
+
+    def _careerjet_jobs(
+        self,
+        source: SourceConfig,
+        limit: int,
+    ) -> list[RawJobListing]:
+        """Careerjet requires user_ip and user_agent identifying whoever triggered
+        the search. Scrapes run server-side on a schedule, and forwarding a real
+        user's IP to a third party is personal data under GDPR, so this sends the
+        service's own identity instead. Careerjet then rate-limits us as one
+        caller, which is correct for a server-side integration."""
+        affid = _required_env("CAREERJET_AFFID")
+        user_ip = os.getenv("CAREERJET_USER_IP", "").strip()
+        user_agent = os.getenv("CAREERJET_USER_AGENT", "JobScraper/1.0").strip()
+        if not user_ip:
+            return []
+        items: list[dict[str, Any]] = []
+        for query in self._api_search_queries(source):
+            params = {
+                "affid": affid,
+                "user_ip": user_ip,
+                "user_agent": user_agent,
+                "url": os.getenv("CAREERJET_SITE_URL", "https://www.jobscraper.app"),
+                "pagesize": min(limit, 50),
+                "keywords": query,
+                "location": self._preferred_location(source),
+            }
+            payload = _request_json(
+                f"https://public.api.careerjet.net/search?{urlencode(params)}",
+                headers={"Accept": "application/json"},
+            )
+            results = payload.get("jobs", []) if isinstance(payload, dict) else []
+            items.extend(item for item in results if isinstance(item, dict))
+        return [
+            self._raw_api_job(
+                source,
+                title=item.get("title"),
+                company=item.get("company") or "Employer",
+                location=item.get("locations"),
+                description=item.get("description"),
+                apply_url=item.get("url"),
                 raw=item,
             )
             for item in _deduplicate_api_items(items)
@@ -1214,6 +1302,23 @@ def _joined_values(*values: Any) -> str | None:
 def _employment_query_qualifier(employment_type: str, country: str) -> str:
     terms = EMPLOYMENT_QUERY_TERMS.get(employment_type, {})
     return terms.get(_normalized_text(country), terms.get("default", ""))
+
+
+def _arbeitsagentur_location(value: Any) -> str | None:
+    if not isinstance(value, dict):
+        return None
+    parts = [value.get("ort"), value.get("region"), value.get("land")]
+    return _joined_values(list(dict.fromkeys(part for part in parts if part)))
+
+
+def _arbeitsagentur_url(item: dict[str, Any]) -> str | None:
+    external = item.get("externeUrl")
+    if isinstance(external, str) and external.strip():
+        return external.strip()
+    reference = item.get("refnr")
+    if isinstance(reference, str) and reference.strip():
+        return f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{quote(reference.strip(), safe='')}"
+    return None
 
 
 def _deduplicate_api_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:

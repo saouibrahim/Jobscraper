@@ -290,6 +290,81 @@ class ScrapingUtilityTests(unittest.TestCase):
         self.assertEqual([job.title for job in jobs], ["Security Analyst"])
         self.assertEqual(jobs[0].apply_url, "https://in.jooble.org/jdp/123")
 
+    def test_arbeitsagentur_results_are_normalized_without_credentials(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.ARBEITSAGENTUR,
+            url="https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
+            metadata={"tags": ["keyword:Developer", "city:Berlin", "country:Germany"]},
+        )
+        payload = {
+            "stellenangebote": [
+                {
+                    "titel": "Developer",
+                    "beruf": "Web Developer",
+                    "arbeitgeber": "Example GmbH",
+                    "arbeitsort": {"ort": "Berlin", "region": "Berlin", "land": "Deutschland"},
+                    "externeUrl": "https://jobs.example.de/developer",
+                    "refnr": "10000-abcdefghij-S",
+                },
+                {
+                    "titel": "Developer",
+                    "beruf": "Web Developer",
+                    "arbeitgeber": "Referenced GmbH",
+                    "arbeitsort": {"ort": "Berlin", "land": "Deutschland"},
+                    "refnr": "10000-klmnopqrst-S",
+                },
+            ]
+        }
+
+        with patch(
+            "jobscraper_scraper.scrapling_runner._request_json",
+            return_value=payload,
+        ):
+            jobs = ScraplingJobRunner().scrape_preview(ScrapeRequest(source=source))
+
+        self.assertEqual(len(jobs), 2)
+        self.assertEqual(jobs[0].apply_url, "https://jobs.example.de/developer")
+        # No externeUrl, so the detail page is rebuilt from the reference number.
+        self.assertEqual(
+            jobs[1].apply_url,
+            "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-klmnopqrst-S",
+        )
+
+    def test_careerjet_returns_nothing_until_a_caller_ip_is_configured(self) -> None:
+        source = SourceConfig(
+            source_type=SourceType.CAREERJET,
+            url="https://www.careerjet.com/partners/api/",
+            metadata={"tags": ["keyword:Developer", "city:Paris", "country:France"]},
+        )
+        payload = {
+            "jobs": [
+                {
+                    "title": "Developer",
+                    "company": "Example SARL",
+                    "locations": "Paris",
+                    "description": "Build things.",
+                    "url": "https://www.careerjet.fr/jobad/1",
+                }
+            ]
+        }
+
+        with patch.dict(
+            "os.environ",
+            {"CAREERJET_AFFID": "test-affid", "CAREERJET_USER_IP": ""},
+        ), patch("jobscraper_scraper.scrapling_runner._request_json", return_value=payload):
+            without_ip = ScraplingJobRunner().scrape_preview(ScrapeRequest(source=source))
+
+        self.assertEqual(without_ip, [])
+
+        with patch.dict(
+            "os.environ",
+            {"CAREERJET_AFFID": "test-affid", "CAREERJET_USER_IP": "203.0.113.10"},
+        ), patch("jobscraper_scraper.scrapling_runner._request_json", return_value=payload):
+            with_ip = ScraplingJobRunner().scrape_preview(ScrapeRequest(source=source))
+
+        self.assertEqual([job.title for job in with_ip], ["Developer"])
+        self.assertEqual(with_ip[0].apply_url, "https://www.careerjet.fr/jobad/1")
+
     def test_reed_api_results_are_normalized_and_filtered(self) -> None:
         source = SourceConfig(
             source_type=SourceType.REED,
