@@ -342,7 +342,10 @@
     "workspaceUnavailable": "Live workspace data could not be reached yet.",
     "workspaceData": "Loading workspace data",
     "loading": "Loading",
-    "securingWorkspace": "Securing your workspace..."
+    "securingWorkspace": "Securing your workspace...",
+    "workspaceUnavailableBody": "We could not reach your workspace data. Your saved listings and applications are safe.",
+    "workspacePartial": "Part of your workspace could not be loaded, so some figures may be incomplete.",
+    "retry": "Try again"
   },
   "Dashboard": {
     "automaticSearchTitle": "Run your first job search",
@@ -451,7 +454,6 @@
     "location": "Location",
     "viewDetails": "View details",
     "openJob": "Open job",
-    "noFilterMatches": "No listings match this filter yet.",
     "role": "Role",
     "cvFit": "CV fit",
     "stage": "Stage",
@@ -481,7 +483,12 @@
       "contract": "Contract",
       "volunteer": "Volunteer",
       "unspecified": "Type not specified"
-    }
+    },
+    "emptyTitle": "No listings yet",
+    "emptyBody": "Start a search and JobScraper will read your saved sources and rank what it finds against your CV.",
+    "noFilterMatchesTitle": "Nothing matches this filter",
+    "noFilterMatchesBody": "You have {count, plural, one {# listing} other {# listings}} saved. Switch back to All to see them.",
+    "showAll": "Show all listings"
   },
   "Applications": {
     "eyebrow": "Applications",

@@ -9,24 +9,33 @@ import { AnalyticsInsights } from "@/components/analytics-insights";
 import { AppFrame } from "@/components/app-frame";
 import { ApplicationKanban } from "@/components/application-kanban";
 import { ListingsTable } from "@/components/listings-table";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hasProAccess, useWorkspaceSession } from "@/components/workspace-session";
+import { WorkspaceViewSkeleton } from "@/components/workspace-skeletons";
 import { getDashboardClientData } from "@/lib/client-api";
 import { emptyDashboardData, type DashboardResult } from "@/lib/api";
 
 export function DashboardView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing } = useLiveDashboardData(initialDashboard);
+  const t = useTranslations("Loading");
+  const { dashboard, isRefreshing, isInitialLoad, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
     <AppFrame page="dashboard">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <AnalyticsInsights data={dashboard.data} />
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} onRetry={refresh} />
+      {isInitialLoad ? (
+        <WorkspaceViewSkeleton label={t("workspaceData")} />
+      ) : (
+        <AnalyticsInsights data={dashboard.data} />
+      )}
     </AppFrame>
   );
 }
 
 export function ListingsView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const t = useTranslations("Loading");
+  const { dashboard, isRefreshing, isInitialLoad, refresh } = useLiveDashboardData(initialDashboard);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,13 +48,17 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
 
   return (
     <AppFrame page="listings">
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ListingsTable
-        key={activeRunId ?? "idle"}
-        listings={dashboard.data.listings}
-        activeRunId={activeRunId}
-        onChanged={refresh}
-      />
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} onRetry={refresh} />
+      {isInitialLoad ? (
+        <WorkspaceViewSkeleton metrics={0} rows={6} label={t("workspaceData")} />
+      ) : (
+        <ListingsTable
+          key={activeRunId ?? "idle"}
+          listings={dashboard.data.listings}
+          activeRunId={activeRunId}
+          onChanged={refresh}
+        />
+      )}
     </AppFrame>
   );
 }
@@ -83,12 +96,17 @@ function ApplicationTrackerAccessGate({ initialDashboard }: { initialDashboard: 
 }
 
 function ApplicationsLiveView({ initialDashboard }: { initialDashboard: DashboardResult }) {
-  const { dashboard, isRefreshing, refresh } = useLiveDashboardData(initialDashboard);
+  const t = useTranslations("Loading");
+  const { dashboard, isRefreshing, isInitialLoad, refresh } = useLiveDashboardData(initialDashboard);
 
   return (
     <>
-      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} />
-      <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
+      <DataNotice dashboard={dashboard} isRefreshing={isRefreshing} onRetry={refresh} />
+      {isInitialLoad ? (
+        <WorkspaceViewSkeleton metrics={0} rows={4} label={t("workspaceData")} />
+      ) : (
+        <ApplicationKanban applications={dashboard.data.applications} onChanged={refresh} />
+      )}
     </>
   );
 }
@@ -158,6 +176,10 @@ function useLiveDashboardData(initialDashboard: DashboardResult) {
   return {
     dashboard,
     isRefreshing,
+    // The first load has nothing to show yet, so the view renders a skeleton.
+    // A later refresh keeps the current data on screen instead of replacing a
+    // populated page with placeholders.
+    isInitialLoad: isRefreshing && dashboard.mode !== "api" && dashboard.mode !== "partial",
     refresh
   };
 }
@@ -174,34 +196,47 @@ function appInitialDashboard(initialDashboard: DashboardResult): DashboardResult
   };
 }
 
-function DataNotice({ dashboard, isRefreshing }: { dashboard: DashboardResult; isRefreshing: boolean }) {
+/**
+ * `partial` and `error` are different failures and now read differently. The
+ * previous version showed one banner whenever `mode !== "api"`, so a single
+ * failed sub-request — or an ordinary first load, which starts in `loading` —
+ * told the user the entire workspace was unreachable.
+ */
+function DataNotice({
+  dashboard,
+  isRefreshing,
+  onRetry
+}: {
+  dashboard: DashboardResult;
+  isRefreshing: boolean;
+  onRetry: () => void;
+}) {
   const t = useTranslations("Loading");
-  if (isRefreshing) {
-    return <LoadingSpinner />;
+
+  if (dashboard.mode === "error") {
+    return (
+      <Alert
+        variant="danger"
+        className="mb-5"
+        title={t("workspaceUnavailable")}
+        action={
+          <Button size="sm" variant="outline" onClick={onRetry} disabled={isRefreshing}>
+            {t("retry")}
+          </Button>
+        }
+      >
+        {t("workspaceUnavailableBody")}
+      </Alert>
+    );
   }
 
-  if (dashboard.mode === "api") {
-    return null;
+  if (dashboard.mode === "partial") {
+    return (
+      <Alert variant="warning" className="mb-5">
+        {t("workspacePartial")}
+      </Alert>
+    );
   }
 
-  return (
-    <p className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
-      {t("workspaceUnavailable")}
-    </p>
-  );
-}
-
-function LoadingSpinner() {
-  const t = useTranslations("Loading");
-  return (
-    <div
-      className="fixed right-4 top-20 z-50 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card/95 shadow-soft backdrop-blur"
-      role="status"
-      aria-label={t("workspaceData")}
-      title={t("loading")}
-    >
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-primary" />
-      <span className="sr-only">{t("workspaceData")}</span>
-    </div>
-  );
+  return null;
 }

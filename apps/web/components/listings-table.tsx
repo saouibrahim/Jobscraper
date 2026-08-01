@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
 import { m } from "motion/react";
 import { useFormatter, useTranslations } from "next-intl";
 
@@ -9,6 +9,8 @@ import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
 import { createApplication, createBookmark, getJobSearchRunListings, startJobSearch, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -543,7 +545,11 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
           </m.article>
         ))}
         {filteredListings.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">{t("noFilterMatches")}</p>
+          <ListingsEmptyState
+            total={rows.length}
+            isFiltered={activeFilter !== "all"}
+            onShowAll={() => setActiveFilter("all")}
+          />
         ) : null}
       </div>
 
@@ -669,10 +675,53 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
           </tbody>
         </table>
         {filteredListings.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">{t("noFilterMatches")}</p>
+          <ListingsEmptyState
+            total={rows.length}
+            isFiltered={activeFilter !== "all"}
+            onShowAll={() => setActiveFilter("all")}
+          />
         ) : null}
       </div>
     </section>
+  );
+}
+
+function ListingsEmptyState({
+  total,
+  isFiltered,
+  onShowAll
+}: {
+  total: number;
+  isFiltered: boolean;
+  onShowAll: () => void;
+}) {
+  const t = useTranslations("Listings");
+
+  // An empty result has two very different causes, and showing one message for
+  // both is why a working filter read as a broken product.
+  if (isFiltered && total > 0) {
+    return (
+      <EmptyState
+        className="border-0 shadow-none"
+        icon={Filter}
+        title={t("noFilterMatchesTitle")}
+        description={t("noFilterMatchesBody", { count: total })}
+        action={
+          <Button size="sm" variant="outline" onClick={onShowAll}>
+            {t("showAll")}
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <EmptyState
+      className="border-0 shadow-none"
+      icon={Inbox}
+      title={t("emptyTitle")}
+      description={t("emptyBody")}
+    />
   );
 }
 

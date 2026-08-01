@@ -342,7 +342,10 @@
     "workspaceUnavailable": "Les données de votre espace sont temporairement indisponibles.",
     "workspaceData": "Chargement des données de l'espace",
     "loading": "Chargement",
-    "securingWorkspace": "Sécurisation de votre espace..."
+    "securingWorkspace": "Sécurisation de votre espace...",
+    "workspaceUnavailableBody": "Impossible de récupérer les données de votre espace. Vos offres et candidatures enregistrées sont intactes.",
+    "workspacePartial": "Une partie de votre espace n'a pas pu être chargée, certains chiffres peuvent être incomplets.",
+    "retry": "Réessayer"
   },
   "Dashboard": {
     "automaticSearchTitle": "Lancez votre première recherche",
@@ -451,7 +454,6 @@
     "location": "Lieu",
     "viewDetails": "Voir les détails",
     "openJob": "Ouvrir l'offre",
-    "noFilterMatches": "Aucune offre ne correspond à ce filtre.",
     "role": "Poste",
     "cvFit": "Compatibilité CV",
     "stage": "Statut",
@@ -481,7 +483,12 @@
       "contract": "Contrat / mission",
       "volunteer": "Bénévolat",
       "unspecified": "Type non précisé"
-    }
+    },
+    "emptyTitle": "Aucune offre pour l'instant",
+    "emptyBody": "Lancez une recherche et JobScraper interrogera vos sources enregistrées, puis classera les résultats selon votre CV.",
+    "noFilterMatchesTitle": "Aucun résultat pour ce filtre",
+    "noFilterMatchesBody": "Vous avez {count, plural, one {# offre enregistrée} other {# offres enregistrées}}. Revenez sur Toutes pour les afficher.",
+    "showAll": "Afficher toutes les offres"
   },
   "Applications": {
     "eyebrow": "Candidatures",
