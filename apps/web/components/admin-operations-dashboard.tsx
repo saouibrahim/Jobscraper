@@ -13,7 +13,9 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { WorkspaceLoading } from "@/components/workspace-loading";
+import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   getAdminOperationsOverview,
   type AdminOperationsOverview
@@ -44,13 +46,28 @@ export function AdminOperationsDashboard() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-sm text-danger">
+      <Alert variant="danger" title={t("loadError")}>
         {error}
-      </div>
+      </Alert>
     );
   }
   if (!data) {
-    return <WorkspaceLoading message={t("loading")} />;
+    return (
+      <div className="grid gap-5" role="status" aria-busy="true" aria-label={t("loading")}>
+        <Card className="p-6">
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="mt-2 h-3.5 w-80" />
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="rounded-xl border border-border p-4">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="mt-3 h-7 w-16" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   const metrics = [
@@ -77,46 +94,40 @@ export function AdminOperationsDashboard() {
 
   return (
     <div className="grid gap-5">
-      <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          {t("eyebrow")}
-        </p>
-        <h2 className="mt-2 text-xl font-semibold">{t("title")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t("body")}</p>
+      <Card className="p-6">
+        <h2 className="text-lg font-medium tracking-tight">{t("title")}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("body")}</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {metrics.map((metric) => {
             const Icon = metric.icon;
             return (
-              <article
-                key={metric.label}
-                className="rounded-lg border border-border bg-background p-4"
-              >
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                  <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+              <article key={metric.label} className="rounded-xl border border-border p-4">
+                <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
                   {metric.label}
                 </div>
-                <p className="mt-3 text-2xl font-semibold">{metric.value}</p>
+                <p className="mt-3 font-mono text-2xl tabular-nums">{metric.value}</p>
               </article>
             );
           })}
         </div>
-      </section>
+      </Card>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-lg border border-border bg-card p-5 shadow-soft">
-          <div className="flex items-center gap-2 font-semibold">
-            <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+      <section className="grid gap-5 lg:grid-cols-2">
+        <Card className="p-6">
+          <h3 className="flex items-center gap-2 font-medium tracking-tight">
+            <Activity className="size-4 text-muted-foreground" aria-hidden="true" />
             {t("events")}
-          </div>
+          </h3>
           <MetricRows values={data.events_30d} emptyLabel={t("noEvents")} />
-        </article>
-        <article className="rounded-lg border border-border bg-card p-5 shadow-soft">
-          <div className="flex items-center gap-2 font-semibold">
-            <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
+        </Card>
+        <Card className="p-6">
+          <h3 className="flex items-center gap-2 font-medium tracking-tight">
+            <Mail className="size-4 text-muted-foreground" aria-hidden="true" />
             {t("email")}
-          </div>
+          </h3>
           <MetricRows values={data.email_status} emptyLabel={t("noEmail")} />
-        </article>
+        </Card>
       </section>
     </div>
   );
@@ -138,7 +149,7 @@ function MetricRows({
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center justify-between gap-4 py-3 text-sm">
           <span className="text-muted-foreground">{label.replaceAll("_", " ")}</span>
-          <strong>{value}</strong>
+          <span className="font-mono tabular-nums">{value}</span>
         </div>
       ))}
     </div>

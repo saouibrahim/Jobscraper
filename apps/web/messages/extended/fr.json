@@ -101,8 +101,7 @@
     "seniority": "Niveau d'expérience",
     "employmentTypes": "Types d'activité",
     "minimumSalary": "Salaire minimum",
-    "excluded": "Mots-clés exclus"
-    ,
+    "excluded": "Mots-clés exclus",
     "notSet": "Non renseigné",
     "none": "Aucun"
   },
@@ -160,8 +159,7 @@
     "typeDelete": "Saisissez DELETE",
     "typeDeleteError": "Saisissez DELETE pour confirmer la suppression du compte.",
     "deleteButton": "Supprimer le compte",
-    "deleting": "Suppression de votre compte"
-    ,
+    "deleting": "Suppression de votre compte",
     "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez."
   },
   "LegalGate": {
@@ -218,8 +216,7 @@
     "savedTitle": "Fournisseur d'IA enregistré",
     "savedBody": "{provider} est maintenant configuré pour les fonctionnalités d'IA approuvées.",
     "notSaved": "Fournisseur d'IA non enregistré",
-    "requestFailed": "La requête a échoué."
-    ,
+    "requestFailed": "La requête a échoué.",
     "saving": "Enregistrement...",
     "save": "Enregistrer",
     "testing": "Test en cours...",
@@ -235,7 +232,6 @@
   },
   "AdminOperations": {
     "pageTitle": "Tableau de bord propriétaire",
-    "eyebrow": "Opérations commerciales",
     "title": "Rentabilité et santé du produit",
     "body": "Indicateurs privés réservés au propriétaire de JobScraper. Les événements et coûts d'IA couvrent les 30 derniers jours.",
     "loading": "Chargement des indicateurs propriétaire",
@@ -350,7 +346,7 @@
       "listingsBody": "Offres pertinentes et dédupliquées provenant de sites automatiquement sélectionnés",
       "cvTitle": "Score du CV",
       "cvBody": "Des retours clairs pour transformer votre CV en meilleure stratégie de recherche",
-    "pipelineTitle": "Suivi des candidatures",
+      "pipelineTitle": "Suivi des candidatures",
       "pipelineBody": "Candidatures, entretiens, offres et rappels",
       "sourcingTitle": "Collecte responsable",
       "sourcingBody": "Pages carrières publiques et sources d'emploi accessibles uniquement"

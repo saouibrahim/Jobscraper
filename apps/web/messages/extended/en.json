@@ -101,8 +101,7 @@
     "seniority": "Seniority",
     "employmentTypes": "Types of work",
     "minimumSalary": "Minimum salary",
-    "excluded": "Excluded keywords"
-    ,
+    "excluded": "Excluded keywords",
     "notSet": "Not set",
     "none": "None"
   },
@@ -160,8 +159,7 @@
     "typeDelete": "Type DELETE",
     "typeDeleteError": "Type DELETE to confirm account deletion.",
     "deleteButton": "Delete account",
-    "deleting": "Deleting your account"
-    ,
+    "deleting": "Deleting your account",
     "genericError": "Sorry, something went wrong on our side. Please try again."
   },
   "LegalGate": {
@@ -218,8 +216,7 @@
     "savedTitle": "AI provider saved",
     "savedBody": "{provider} is now configured for approved platform AI features.",
     "notSaved": "AI provider not saved",
-    "requestFailed": "Request failed."
-    ,
+    "requestFailed": "Request failed.",
     "saving": "Saving...",
     "save": "Save",
     "testing": "Testing...",
@@ -235,7 +232,6 @@
   },
   "AdminOperations": {
     "pageTitle": "Owner dashboard",
-    "eyebrow": "Business operations",
     "title": "Profitability and product health",
     "body": "Private operational metrics for the JobScraper owner. All figures cover production data; event and AI metrics show the last 30 days.",
     "loading": "Loading owner metrics",
