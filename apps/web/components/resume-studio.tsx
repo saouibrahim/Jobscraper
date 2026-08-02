@@ -5,6 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, FileText, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input, fieldClass } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 import {
   deleteResume,
@@ -247,82 +258,79 @@ export function ResumeStudio() {
         onDelete={setResumePendingDelete}
       />
       <div className="grid gap-5 xl:grid-cols-[1fr_0.85fr]">
-      <form onSubmit={submit} className="rounded-lg border border-border bg-card p-5 shadow-soft">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("uploadEyebrow")}</p>
-            <h2 className="mt-1 text-lg font-semibold">{t("analyzeTitle")}</h2>
+      <Card asChild>
+        <form onSubmit={submit} className="p-6">
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="text-lg font-medium tracking-tight">{t("analyzeTitle")}</h2>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+              <Upload className="size-5" aria-hidden="true" />
+            </span>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Upload className="h-5 w-5" aria-hidden="true" />
+
+          <div className="mt-5 grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="cv-label">{t("cvLabel")}</Label>
+              <Input id="cv-label" name="label" defaultValue={t("primaryCv")} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="cv-file">{t("uploadCv")}</Label>
+              <input
+                id="cv-file"
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={onFileChange}
+                className={cn(fieldClass, "h-auto py-2.5 file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-accent-foreground")}
+              />
+              <span className="text-[12.5px] text-muted-foreground">{t("supportedFormats")}</span>
+            </div>
           </div>
-        </div>
 
-        <div className="mt-5 grid gap-4">
-          <label className="grid gap-2 text-sm font-medium">
-            {t("cvLabel")}
-            <input
-              name="label"
-              defaultValue={t("primaryCv")}
-              className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-medium">
-            {t("uploadCv")}
-            <input
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={onFileChange}
-              className="rounded-lg border border-border bg-background p-3 text-sm"
-            />
-            <span className="text-xs text-muted-foreground">{t("supportedFormats")}</span>
-          </label>
-        </div>
+          <Button type="submit" className="mt-5" disabled={isSubmitting || resumes.length >= 3}>
+            {isSubmitting ? (
+              <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles aria-hidden="true" />
+            )}
+            {isSubmitting ? t("analyzing") : t("analyzeCv")}
+          </Button>
+          {resumes.length >= 3 ? (
+            <Alert variant="warning" className="mt-4">
+              {t("limitReached")}
+            </Alert>
+          ) : null}
+          {status ? <StatusMessage kind={statusKind} message={status} /> : null}
+        </form>
+      </Card>
 
-        <button
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-          disabled={isSubmitting || resumes.length >= 3}
-        >
-          {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-          {isSubmitting ? t("analyzing") : t("analyzeCv")}
-        </button>
-        {resumes.length >= 3 ? (
-          <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
-            {t("limitReached")}
-          </p>
-        ) : null}
-        {status ? <StatusMessage kind={statusKind} message={status} /> : null}
-      </form>
-
-      <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+      <Card className="p-6">
         <div className="flex items-center gap-2">
-          <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">{t("analysis")}</h2>
+          <FileText className="size-5 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-lg font-medium tracking-tight">{t("analysis")}</h2>
         </div>
 
         {isSubmitting ? (
           <AnalysisLoading />
         ) : analysis ? (
-          <div className="mt-4 grid gap-4">
+          <div className="mt-5 grid gap-5">
             {selectedResume ? (
-              <div className="rounded-lg border border-border bg-background/70 p-3 text-sm">
+              <div className="rounded-xl border border-border p-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{selectedResume.label}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="font-medium tracking-tight">{selectedResume.label}</p>
+                    <p className="mt-1 text-[12.5px] text-muted-foreground">
                       {selectedResume.is_default ? t("usedForScraping") : t("savedAnalysis")}
                     </p>
                   </div>
                   {!selectedResume.is_default ? (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
                       onClick={() => setResumeForScraping(selectedResume)}
                       disabled={isMutatingResume}
-                      className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-60"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <CheckCircle2 aria-hidden="true" />
                       {t("useForScraping")}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </div>
@@ -337,28 +345,27 @@ export function ResumeStudio() {
             <Pills title={t("gaps")} values={analysis.gaps} />
             <Pills title={t("recommendedSearches")} values={analysis.recommended_searches} />
             <div className="grid gap-2 sm:grid-cols-2">
-              <Link
-                href="/app/job-preferences"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
-              >
-                {preferencesReady ? t("reviewPreferences") : t("completePreferences")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <button
+              <Button asChild>
+                <Link href="/app/job-preferences">
+                  {preferencesReady ? t("reviewPreferences") : t("completePreferences")}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => preferencesReady ? router.push("/app/listings") : router.push("/app/job-preferences")}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
               >
                 {preferencesReady ? t("findJobs") : t("finishRequiredFields")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p className="mt-5 text-sm text-muted-foreground">
             {selectedResume ? t("savedNoAnalysis") : t("uploadToAnalyze")}
           </p>
         )}
-      </section>
+      </Card>
       </div>
     </div>
   );
@@ -383,99 +390,116 @@ function SavedCvPanel({
   const selectedResume = resumes.find((resume) => resume.id === selectedResumeId) ?? null;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+    <Card className="p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("savedCvs")}</p>
-          <h2 className="mt-1 text-lg font-semibold">{t("chooseCv")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("savedCvsBody")}
-          </p>
+          <h2 className="text-lg font-medium tracking-tight">{t("chooseCv")}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("savedCvsBody")}</p>
         </div>
         {selectedResume ? (
-          <span className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+          <Badge size="sm" variant="neutral" className="w-fit">
             {t("selected", { label: selectedResume.label })}
-          </span>
+          </Badge>
         ) : null}
       </div>
-      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+      <div className="mt-5 grid gap-3 lg:grid-cols-3">
         {resumes.map((resume) => {
           const isSelected = resume.id === selectedResumeId;
           return (
             <article
               key={resume.id}
-              className={`rounded-lg border p-3 text-sm transition ${
-                isSelected ? "border-primary bg-primary/10" : "border-border bg-background/70"
-              }`}
+              className={cn(
+                "rounded-xl border p-4 text-sm transition-colors",
+                isSelected ? "border-accent-border bg-accent" : "border-border"
+              )}
             >
-              <button type="button" onClick={() => onSelect(resume)} className="w-full text-left">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{resume.label}</p>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">{resume.file_name}</p>
-                  </div>
+              <button
+                type="button"
+                onClick={() => onSelect(resume)}
+                className="w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium tracking-tight">{resume.label}</span>
+                    <span className="mt-1 block truncate text-[12.5px] text-muted-foreground">{resume.file_name}</span>
+                  </span>
                   {resume.is_default ? (
-                    <span className="shrink-0 rounded-full bg-primary/15 px-2 py-1 text-[11px] font-semibold text-primary">
+                    <Badge size="sm" variant="success" className="shrink-0">
                       {t("default")}
-                    </span>
+                    </Badge>
                   ) : null}
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
+                </span>
+                <span className="mt-2 block text-[12.5px] text-muted-foreground">
                   {resume.analysis ? t("savedScore", { score: resume.analysis.overall_score }) : t("noAnalysisYet")}
-                </p>
+                </span>
               </button>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={() => onUseForScraping(resume)}
                   disabled={resume.is_default || isMutatingResume}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-55"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <CheckCircle2 aria-hidden="true" />
                   {t("useForScraping")}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="sm"
+                  variant="outline"
+                  className="border-danger/30 text-danger hover:bg-danger/10 hover:text-danger"
                   onClick={() => onDelete(resume)}
                   disabled={isMutatingResume}
-                              className="inline-flex h-9 items-center gap-2 rounded-lg border border-danger/30 px-3 text-xs font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-55"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Trash2 aria-hidden="true" />
                   {t("delete")}
-                </button>
+                </Button>
               </div>
             </article>
           );
         })}
         {resumes.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border bg-background/70 p-4 text-sm text-muted-foreground lg:col-span-3">
-            {t("noSavedCvs")}
-          </p>
+          <EmptyState
+            className="lg:col-span-3"
+            icon={FileText}
+            title={t("chooseCv")}
+            description={t("noSavedCvs")}
+          />
         ) : null}
       </div>
-    </section>
+    </Card>
   );
 }
 
 function AnalysisLoading() {
   const t = useTranslations("Resume");
   return (
-    <div className="mt-4 rounded-lg border border-border bg-background/70 p-5 text-center">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" />
-      </div>
-      <p className="mt-4 text-sm font-semibold">{t("analyzingTitle")}</p>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {t("analyzingBody")}
-      </p>
-      <div className="mt-5 grid gap-2 text-left text-xs text-muted-foreground">
-        {[t("readingDocument"), t("findingKeywords"), t("scoring")].map((item) => (
-          <div key={item} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-            {item}
+    <div className="mt-5 grid gap-3" role="status" aria-busy="true" aria-label={t("analyzingTitle")}>
+      {/* Shaped like the analysis it replaces, not a spinner: score block,
+          summary lines, then the scorecard rows. */}
+      <div className="rounded-xl border border-border p-4">
+        <div className="flex items-center gap-4">
+          <Skeleton className="size-20 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-2 h-3 w-full max-w-xs" />
           </div>
-        ))}
+        </div>
       </div>
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-4/5" />
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="rounded-xl border border-border p-4">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-12" />
+          </div>
+          <Skeleton className="mt-3 h-2 w-full rounded-full" />
+        </div>
+      ))}
+      <p className="sr-only">{t("analyzingBody")}</p>
     </div>
   );
 }
@@ -493,42 +517,41 @@ function ConfirmDeleteResumeDialog({
 }) {
   const t = useTranslations("Resume");
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm">
-      <section className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
-            <Trash2 className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold">{t("deleteQuestion")}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t.rich("deleteBody", {
-                label: () => <span className="font-semibold text-foreground">{resume.label}</span>
-              })}
-            </p>
-          </div>
-        </div>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isDeleting}
-            className="h-10 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
-          >
+    // Was a bare div with no role, no aria-modal, no focus trap and no Escape
+    // handling — dialog semantics were entirely absent on a destructive action.
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isDeleting) {
+          onCancel();
+        }
+      }}
+    >
+      <DialogContent closeLabel={t("keepCv")}>
+        <span className="grid size-10 place-items-center rounded-xl bg-danger/10 text-danger">
+          <Trash2 className="size-5" aria-hidden="true" />
+        </span>
+        <DialogTitle className="mt-5">{t("deleteQuestion")}</DialogTitle>
+        <DialogDescription>
+          {t.rich("deleteBody", {
+            label: () => <span className="font-medium text-foreground">{resume.label}</span>
+          })}
+        </DialogDescription>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={isDeleting}>
             {t("keepCv")}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isDeleting}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-          >
-            {isDeleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+          <Button type="button" variant="danger" onClick={onConfirm} disabled={isDeleting}>
+            {isDeleting ? (
+              <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash2 aria-hidden="true" />
+            )}
             {isDeleting ? t("deleting") : t("deleteCv")}
-          </button>
+          </Button>
         </div>
-      </section>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -579,21 +602,18 @@ function resumeUploadErrorMessage(
 }
 
 function StatusMessage({ kind, message }: { kind: "info" | "success" | "error"; message: string }) {
-  const className =
-    kind === "error"
-      ? "border-danger/30 bg-danger/10 text-danger"
-      : kind === "success"
-        ? "border-accent/30 bg-accent/10 text-accent"
-        : "border-border bg-background text-muted-foreground";
-
-  return <p className={`mt-3 rounded-lg border p-3 text-sm ${className}`}>{message}</p>;
+  return (
+    <Alert variant={kind === "error" ? "danger" : kind === "success" ? "info" : "warning"} className="mt-4">
+      {message}
+    </Alert>
+  );
 }
 
 function Block({ title, text }: { title: string; text: string }) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
-      <p className="mt-2 text-sm text-foreground">{text}</p>
+      <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
+      <p className="mt-3 text-sm leading-relaxed">{text}</p>
     </div>
   );
 }
@@ -602,16 +622,13 @@ function ScoreSummary({ analysis }: { analysis: ResumeAnalysis }) {
   const t = useTranslations("Resume");
   const score = Math.max(0, Math.min(100, analysis.overall_score ?? 0));
   return (
-    <div className="grid gap-3 rounded-lg border border-border bg-background/70 p-4 md:grid-cols-[96px_1fr] md:items-center">
-      <div className="flex h-24 w-24 items-center justify-center rounded-full border-8 border-primary/20 bg-primary/10">
-        <span className="text-2xl font-bold">{score}</span>
+    <div className="rounded-xl border border-border p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-medium tracking-tight">{t("cvScore")}</p>
+        <span className="font-mono text-2xl tabular-nums">{score}</span>
       </div>
-      <div>
-        <p className="font-semibold">{t("cvScore")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("cvScoreBody")}
-        </p>
-      </div>
+      <Progress className="mt-3" value={score} label={t("cvScore")} />
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("cvScoreBody")}</p>
     </div>
   );
 }
@@ -624,18 +641,16 @@ function Scorecard({ values }: { values: ResumeAnalysis["scorecard"] }) {
 
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{t("scorecard")}</p>
-      <div className="mt-2 grid gap-2">
+      <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("scorecard")}</p>
+      <div className="mt-3 grid gap-2">
         {values.map((item) => (
-          <div key={item.dimension} className="rounded-lg border border-border bg-background/70 p-3">
+          <div key={item.dimension} className="rounded-xl border border-border p-4">
             <div className="flex items-center justify-between gap-3 text-sm">
-              <p className="font-semibold">{item.dimension}</p>
-              <span className="font-semibold text-primary">{item.score}/100</span>
+              <p className="font-medium tracking-tight">{item.dimension}</p>
+              <span className="font-mono text-[12.5px] tabular-nums text-muted-foreground">{item.score}/100</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${item.score}%` }} />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">{item.rationale}</p>
+            <Progress className="mt-2" value={item.score} label={item.dimension} />
+            <p className="mt-2 text-[12.5px] text-muted-foreground">{item.rationale}</p>
           </div>
         ))}
       </div>
@@ -651,18 +666,18 @@ function Suggestions({ values }: { values: ResumeAnalysis["suggestions"] }) {
 
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{t("priorityFixes")}</p>
-      <div className="mt-2 grid gap-2">
+      <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("priorityFixes")}</p>
+      <div className="mt-3 grid gap-2">
         {values.map((item) => (
-          <div key={item.title} className="rounded-lg border border-border bg-background/70 p-3 text-sm">
+          <div key={item.title} className="rounded-xl border border-border p-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold">{item.title}</p>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase text-muted-foreground">
-                {item.impact}
-              </span>
+              <p className="font-medium tracking-tight">{item.title}</p>
+              <Badge size="sm" variant="neutral">{item.impact}</Badge>
             </div>
-            <p className="mt-2 text-muted-foreground">{item.why}</p>
-            {item.example_rewrite ? <p className="mt-2 text-xs text-foreground">{item.example_rewrite}</p> : null}
+            <p className="mt-2 leading-relaxed text-muted-foreground">{item.why}</p>
+            {item.example_rewrite ? (
+              <p className="mt-2 text-[12.5px] leading-relaxed">{item.example_rewrite}</p>
+            ) : null}
           </div>
         ))}
       </div>
@@ -674,12 +689,12 @@ function Pills({ title, values }: { title: string; values: string[] }) {
   const t = useTranslations("Resume");
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
         {(values.length ? values : [t("noneYet")]).map((value) => (
-          <span key={value} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+          <Badge key={value} size="sm" variant="neutral">
             {value}
-          </span>
+          </Badge>
         ))}
       </div>
     </div>
