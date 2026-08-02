@@ -9,6 +9,10 @@ import {
   type JobSearchPreferences,
   type UserProfile
 } from "@/lib/client-api";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { localizedMarketLocationLabel } from "@/lib/job-markets";
 
 export function ProfileClient() {
@@ -31,11 +35,37 @@ export function ProfileClient() {
   }, [t]);
 
   if (error) {
-    return <Panel title={t("unavailable")}>{error}</Panel>;
+    return (
+      <Alert variant="danger" title={t("unavailable")}>
+        {error}
+      </Alert>
+    );
   }
 
   if (!profile || !preferences) {
-    return <Panel title={t("loadingTitle")}>{t("loadingBody")}</Panel>;
+    return (
+      <div
+        className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]"
+        role="status"
+        aria-busy="true"
+        aria-label={t("loadingTitle")}
+      >
+        {[0, 1].map((panel) => (
+          <Card key={panel} className="p-6">
+            <Skeleton className="h-5 w-40" />
+            <div className="mt-5 grid gap-4">
+              {Array.from({ length: 5 }, (_, row) => (
+                <div key={row}>
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="mt-2 h-4 w-2/3" />
+                </div>
+              ))}
+            </div>
+          </Card>
+        ))}
+        <p className="sr-only">{t("loadingBody")}</p>
+      </div>
+    );
   }
 
   return (
@@ -95,18 +125,18 @@ export function ProfileClient() {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="mt-4 text-muted-foreground">{children}</div>
-    </section>
+    <Card className="p-6">
+      <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+      <div className="mt-5">{children}</div>
+    </Card>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-medium text-foreground">{value}</dd>
+      <dt className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-sm">{value}</dd>
     </div>
   );
 }
@@ -114,12 +144,12 @@ function Row({ label, value }: { label: string; value: string }) {
 function Preference({ label, values, emptyLabel }: { label: string; values: string[]; emptyLabel: string }) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {(values.length ? values : [emptyLabel]).map((value) => (
-          <span key={value} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+          <Badge key={value} size="sm" variant="neutral">
             {value}
-          </span>
+          </Badge>
         ))}
       </div>
     </div>
