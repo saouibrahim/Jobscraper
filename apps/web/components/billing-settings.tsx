@@ -15,6 +15,7 @@ import {
   type TenantRecord
 } from "@/lib/client-api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
+import { Card } from "@/components/ui/card";
 
 type PlanDefinition = {
   id: TenantPlan;
@@ -196,11 +197,10 @@ export function BillingSettingsPanel() {
   }
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
+    <Card className="p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
+          <h2 className="text-lg font-medium tracking-tight">{t("title")}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
             {t("body")}
           </p>
@@ -351,6 +351,6 @@ export function BillingSettingsPanel() {
       <p className="mt-4 text-xs leading-5 text-muted-foreground">
         {t("stripeFootnote")}
       </p>
-    </section>
+    </Card>
   );
 }

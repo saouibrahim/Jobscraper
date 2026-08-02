@@ -5,18 +5,19 @@ import { BillingSettingsPanel } from "@/components/billing-settings";
 import { GuidanceSettings } from "@/components/guidance-settings";
 import { PrivacySettings } from "@/components/privacy-settings";
 import { getTranslations } from "next-intl/server";
+import { Card as UiCard } from "@/components/ui/card";
 
 export default async function SettingsPage() {
   const t = await getTranslations("SettingsPage");
   return (
     <AppFrame page="settings">
-      <div className="grid gap-4">
+      <div className="grid gap-5">
         <AppearanceSettings />
         <GuidanceSettings />
         <PrivacySettings />
         <AccountSettingsPanel />
         <BillingSettingsPanel />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           <Card
             title={t("emailTitle")}
             body={t("emailBody")}
@@ -37,9 +38,9 @@ export default async function SettingsPage() {
 
 function Card({ title, body }: { title: string; body: string }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-    </section>
+    <UiCard className="p-6">
+      <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{body}</p>
+    </UiCard>
   );
 }

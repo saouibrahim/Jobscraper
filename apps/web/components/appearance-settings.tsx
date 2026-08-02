@@ -4,6 +4,8 @@ import { Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useTheme, type AppTheme } from "@/components/theme-provider";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export function AppearanceSettings() {
   const t = useTranslations("SettingsPage");
@@ -19,12 +21,9 @@ export function AppearanceSettings() {
   ];
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("appearance")}</p>
-      <h2 className="mt-1 text-lg font-semibold">{t("themeTitle")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t("themeBody")}
-      </p>
+    <Card className="p-6">
+      <h2 className="text-lg font-medium tracking-tight">{t("themeTitle")}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("themeBody")}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {options.map((option) => {
           const Icon = option.icon;
@@ -34,24 +33,30 @@ export function AppearanceSettings() {
               key={option.id}
               type="button"
               onClick={() => setTheme(option.id)}
-              className={`flex min-h-24 items-start gap-3 rounded-lg border p-4 text-left transition ${
-                active
-                  ? "border-primary bg-primary/10"
-                  : "border-border bg-background hover:border-primary/50"
-              }`}
               aria-pressed={active}
+              className={cn(
+                "flex min-h-24 items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                active ? "border-accent-border bg-accent" : "border-border hover:bg-muted"
+              )}
             >
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+              <span
+                className={cn(
+                  "grid size-10 shrink-0 place-items-center rounded-xl",
+                  active ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                )}
+              >
+                <Icon className="size-5" aria-hidden="true" />
               </span>
-              <span>
-                <span className="block text-sm font-semibold">{option.label}</span>
-                <span className="mt-1 block text-sm leading-5 text-muted-foreground">{option.description}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium tracking-tight">{option.label}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                  {option.description}
+                </span>
               </span>
             </button>
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }
