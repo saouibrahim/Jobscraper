@@ -88,8 +88,11 @@ function SidebarBody({ inSheet = false }: { inSheet?: boolean }) {
   return (
     <>
       <div className={cn("flex h-[4.5rem] shrink-0 items-center px-4", !inSheet && "xl:px-5")}>
+        {/* The workspace brand returns to the workspace, not to the marketing
+            landing page. Signed-in users clicking it were being thrown out of
+            the product they were working in. */}
         <Link
-          href="/"
+          href="/app"
           aria-label={t("home")}
           className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-card"
         >
