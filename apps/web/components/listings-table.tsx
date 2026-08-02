@@ -1,16 +1,31 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal } from "lucide-react";
 import { m } from "motion/react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
-import { MotionDialog, MotionProgress } from "@/components/motion-primitives";
 import { createApplication, createBookmark, getJobSearchRunListings, startJobSearch, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableWrapper
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -290,11 +305,10 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
   }
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
-      <div className="flex flex-col gap-3 border-b border-border p-5 lg:flex-row lg:items-center lg:justify-between">
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-4 border-b border-border p-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("eyebrow")}</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-normal">{t("title")}</h2>
+          <h2 className="text-lg font-medium tracking-tight">{t("title")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("showingAutomatic", {
               shown: format.number(filteredListings.length),
@@ -308,257 +322,225 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
             busy={isScraping}
             label={t("startScraper")}
             busyLabel={t("scraping")}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition disabled:opacity-60"
+            className={cn(buttonVariants({ size: "sm" }), "disabled:opacity-60")}
           />
           <label className="relative">
             <span className="sr-only">{t("sortListings")}</span>
-            <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <select
+            <Select
               value={listingSort}
               onChange={(event) => setListingSort(event.target.value as ListingSort)}
-              className="h-9 rounded-lg border border-border bg-background pl-9 pr-8 text-sm font-medium text-foreground outline-none focus:border-primary"
+              className="h-9 w-auto"
               aria-label={t("sortListings")}
             >
               <option value="compatibility_desc">{t("bestMatchFirst")}</option>
               <option value="compatibility_asc">{t("lowestMatchFirst")}</option>
               <option value="original">{t("originalOrder")}</option>
-            </select>
+            </Select>
           </label>
           {filters.map((filter) => (
-            <button
+            <Button
               key={filter}
               type="button"
+              size="sm"
+              variant={activeFilter === filter ? "primary" : "outline"}
               onClick={() => setActiveFilter(filter)}
-              className={`h-9 rounded-lg border px-3 text-sm font-medium transition ${
-                activeFilter === filter
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+              aria-pressed={activeFilter === filter}
             >
-              {filterLabel(filter, t)} <span className="tabular-nums">{format.number(counts[filter])}</span>
-            </button>
+              {filterLabel(filter, t)}
+              <span className="font-mono text-[11.5px] tabular-nums opacity-80">
+                {format.number(counts[filter])}
+              </span>
+            </Button>
           ))}
         </div>
       </div>
 
       {jobSearchProgress && isActiveRunStatus(jobSearchProgress.status) ? <JobSearchLoader progress={jobSearchProgress} /> : null}
 
-      <MotionDialog
+      {/* Radix owns the focus trap, Escape and scroll lock that MotionDialog never had. */}
+      <Dialog
         open={Boolean(openedListing)}
-        labelledBy="application-check-title"
-        panelClassName="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-soft sm:p-6"
-        backdropClassName="z-[70]"
+        onOpenChange={(open) => {
+          if (!open) {
+            setOpenedListing(null);
+          }
+        }}
       >
         {openedListing ? (
-          <>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpenedListing(null)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                aria-label={t("closeApplicationQuestion")}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <h2 id="application-check-title" className="mt-5 text-xl font-semibold tracking-normal">
+          <DialogContent closeLabel={t("closeApplicationQuestion")}>
+            <span className="grid size-10 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+              <CheckCircle2 className="size-5" aria-hidden="true" />
+            </span>
+            <DialogTitle className="mt-5">
               {t("didApply", { title: openedListing.title, company: openedListing.company })}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              {t("didApplyBody")}
-            </p>
+            </DialogTitle>
+            <DialogDescription>{t("didApplyBody")}</DialogDescription>
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => markApplied()}
                 disabled={busyJobId === openedListing.id}
-                className="h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
               >
                 {busyJobId === openedListing.id ? t("updating") : t("yesApplied")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenedListing(null)}
-                className="h-11 rounded-lg border border-border bg-background px-4 text-sm font-semibold transition hover:bg-muted"
-              >
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setOpenedListing(null)}>
                 {t("notYet")}
-              </button>
+              </Button>
             </div>
-          </>
+          </DialogContent>
         ) : null}
-      </MotionDialog>
+      </Dialog>
 
-      <MotionDialog
+      <Dialog
         open={Boolean(detailsListing)}
-        panelClassName="max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-soft"
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailsListing(null);
+          }
+        }}
       >
         {detailsListing ? (
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">{detailsListing.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{detailsListing.company} / {detailsListing.location}</p>
-              <div className="mt-3 grid gap-3 md:grid-cols-[120px_1fr]">
-                <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="text-xs text-muted-foreground">{t("cvCompatibility")}</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary">{detailsListing.matchScore}%</p>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                    <MotionProgress className="h-full rounded-full bg-primary" value={detailsListing.matchScore} />
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="text-xs text-muted-foreground">{t("quickSummary")}</p>
-                  <p className="mt-2 text-sm leading-6 text-foreground">
-                    {summarizeJobDescription(detailsListing.description, t("summaryUnavailable"))}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("summaryFootnote")}
-                  </p>
-                </div>
+          <DialogContent closeLabel={t("closeDetails")} className="max-h-[88vh] max-w-4xl overflow-y-auto">
+            <DialogTitle>{detailsListing.title}</DialogTitle>
+            <DialogDescription>
+              {detailsListing.company} - {detailsListing.location}
+            </DialogDescription>
+
+            <div className="mt-5 grid gap-3 md:grid-cols-[9rem_1fr]">
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-[13px] text-muted-foreground">{t("cvCompatibility")}</p>
+                <p className="mt-1 font-mono text-2xl tabular-nums">{detailsListing.matchScore}%</p>
+                <Progress
+                  className="mt-3"
+                  value={detailsListing.matchScore}
+                  label={t("cvCompatibility")}
+                />
               </div>
-              <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-                <DetailPill label={t("source")} value={detailsListing.source} />
-                <DetailPill label={t("jobType")} value={employmentTypeLabel(detailsListing.employmentType, t)} />
-                <DetailPill label={t("salary")} value={detailsListing.salary} />
-                <DetailPill label={t("posted")} value={detailsListing.postedAt} />
-                <DetailPill label={t("workMode")} value={detailsListing.remote ? t("remoteEligible") : t("onSiteHybrid")} />
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => openOriginalListing(detailsListing)}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                >
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  {t("openJobListing")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => saveListing(detailsListing)}
-                  disabled={busyJobId === detailsListing.id}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
-                >
-                  <Bookmark className="h-4 w-4" aria-hidden="true" />
-                  {t("save")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => markApplied(detailsListing)}
-                  disabled={busyJobId === detailsListing.id}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-                >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  {t("markApplied")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDetailsListing(null)}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold transition hover:bg-muted"
-                >
-                  {t("close")}
-                </button>
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-[13px] text-muted-foreground">{t("quickSummary")}</p>
+                <p className="mt-2 text-sm leading-relaxed">
+                  {summarizeJobDescription(detailsListing.description, t("summaryUnavailable"))}
+                </p>
+                <p className="mt-2 text-[12.5px] text-muted-foreground">{t("summaryFootnote")}</p>
               </div>
             </div>
-            <button type="button" onClick={() => setDetailsListing(null)} className="h-8 w-8 shrink-0 rounded-lg border border-border" aria-label={t("closeDetails")}>
-              <X className="mx-auto h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-      </MotionDialog>
 
-      {status ? <p className="border-b border-border p-4 text-sm text-muted-foreground">{status}</p> : null}
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <DetailPill label={t("source")} value={detailsListing.source} />
+              <DetailPill label={t("jobType")} value={employmentTypeLabel(detailsListing.employmentType, t)} />
+              <DetailPill label={t("salary")} value={detailsListing.salary} />
+              <DetailPill label={t("posted")} value={detailsListing.postedAt} />
+              <DetailPill label={t("workMode")} value={detailsListing.remote ? t("remoteEligible") : t("onSiteHybrid")} />
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={() => openOriginalListing(detailsListing)}>
+                <ExternalLink aria-hidden="true" />
+                {t("openJobListing")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => saveListing(detailsListing)}
+                disabled={busyJobId === detailsListing.id}
+              >
+                <Bookmark aria-hidden="true" />
+                {t("save")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="subtle"
+                onClick={() => markApplied(detailsListing)}
+                disabled={busyJobId === detailsListing.id}
+              >
+                <CheckCircle2 aria-hidden="true" />
+                {t("markApplied")}
+              </Button>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      {status ? (
+        <Alert variant="info" className="m-5 mb-0">
+          {status}
+        </Alert>
+      ) : null}
 
       <div className="divide-y divide-border lg:hidden">
         {filteredListings.map((listing) => (
           <m.article key={listing.id} layout className="p-4">
             <div className="flex items-start gap-3">
-              <button
-                type="button"
-                onClick={() => saveListing(listing)}
-                disabled={busyJobId === listing.id}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition disabled:opacity-60 ${
-                  listing.stage === "saved"
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-muted-foreground"
-                }`}
-                aria-label={t("saveJobAria", { title: listing.title })}
-              >
-                <Bookmark className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <SaveButton
+                listing={listing}
+                busy={busyJobId === listing.id}
+                onSave={() => saveListing(listing)}
+                label={t("saveJobAria", { title: listing.title })}
+              />
               <div className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setDetailsListing(listing)}
-                  className="text-left text-sm font-semibold text-card-foreground"
+                  className="text-left text-sm font-medium tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                 >
                   {listing.title}
                 </button>
-                <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
-                <p className="mt-1 text-xs font-medium text-primary">
+                <p className="mt-1 text-[13px] text-muted-foreground">{listing.company}</p>
+                <p className="mt-1 text-[12.5px] text-muted-foreground">
                   {employmentTypeLabel(listing.employmentType, t)}
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
+              <Badge size="sm" variant={stageVariant(listing.stage)} className="shrink-0">
                 {stageLabel(listing.stage, t)}
-              </span>
+              </Badge>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
               <div>
                 <p className="text-muted-foreground">{t("location")}</p>
-                <p className="mt-1 font-medium text-foreground">{listing.location}</p>
-                {listing.remote ? <p className="mt-1 text-primary">{t("remoteEligible")}</p> : null}
+                <p className="mt-1 font-medium">{listing.location}</p>
+                {listing.remote ? <p className="mt-1 text-muted-foreground">{t("remoteEligible")}</p> : null}
               </div>
               <div>
                 <p className="text-muted-foreground">{t("source")}</p>
-                <p className="mt-1 font-medium text-foreground">{listing.source}</p>
+                <p className="mt-1 font-medium">{listing.source}</p>
               </div>
               <div>
                 <p className="text-muted-foreground">{t("salary")}</p>
-                <p className="mt-1 font-medium text-foreground">{listing.salary}</p>
+                <p className="mt-1 font-medium">{listing.salary}</p>
               </div>
               <div>
                 <p className="text-muted-foreground">{t("posted")}</p>
-                <p className="mt-1 font-medium text-foreground">{listing.postedAt}</p>
+                <p className="mt-1 font-medium">{listing.postedAt}</p>
               </div>
             </div>
 
             <div className="mt-4">
-              <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-muted-foreground">{t("cvCompatibility")}</span>
-                <span className="font-semibold">{listing.matchScore}%</span>
+                <span className="font-mono tabular-nums">{listing.matchScore}%</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${listing.matchScore}%` }} />
-              </div>
+              <Progress className="mt-2" value={listing.matchScore} label={t("cvCompatibility")} />
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
               {visibleListingTags(listing.tags).map((tag) => (
-                <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                <Badge key={tag} size="sm" variant="neutral">
                   {tag}
-                </span>
+                </Badge>
               ))}
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDetailsListing(listing)}
-                className="h-9 rounded-lg border border-border bg-background text-sm font-semibold"
-              >
+              <Button type="button" size="sm" variant="outline" onClick={() => setDetailsListing(listing)}>
                 {t("viewDetails")}
-              </button>
-              <button
-                type="button"
-                onClick={() => openOriginalListing(listing)}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
-              >
+              </Button>
+              <Button type="button" size="sm" onClick={() => openOriginalListing(listing)}>
                 {t("openJob")}
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+                <ArrowUpRight aria-hidden="true" />
+              </Button>
             </div>
           </m.article>
         ))}
@@ -571,127 +553,136 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         ) : null}
       </div>
 
-      <div className="hidden overflow-x-auto lg:block">
-        <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-          <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-            <tr>
-              <th className="px-5 py-3 font-semibold">{t("role")}</th>
-              <th className="px-5 py-3 font-semibold">{t("location")}</th>
-              <th className="px-5 py-3 font-semibold">{t("source")}</th>
-              <th className="px-5 py-3 font-semibold">{t("salary")}</th>
-              <th className="px-5 py-3 font-semibold">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setListingSort((current) =>
-                      current === "compatibility_desc" ? "compatibility_asc" : "compatibility_desc"
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 transition hover:text-foreground"
-                  aria-label={listingSort === "compatibility_desc" ? t("sortLowToHigh") : t("sortHighToLow")}
-                >
-                  {t("cvFit")}
-                  {listingSort === "compatibility_desc" ? (
-                    <ArrowDown className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  ) : listingSort === "compatibility_asc" ? (
-                    <ArrowUp className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  ) : (
-                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              </th>
-              <th className="px-5 py-3 font-semibold">{t("stage")}</th>
-              <th className="px-5 py-3 font-semibold">{t("posted")}</th>
-              <th className="px-5 py-3 text-right font-semibold">{t("actions")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {filteredListings.map((listing) => (
-              <m.tr key={listing.id} layout className="transition hover:bg-muted/30">
-                <td className="px-5 py-4">
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => saveListing(listing)}
-                      disabled={busyJobId === listing.id}
-                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition disabled:opacity-60 ${
-                        listing.stage === "saved"
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
-                      aria-label={t("saveJobAria", { title: listing.title })}
-                    >
-                      <Bookmark className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setDetailsListing(listing)}
-                        className="text-left font-semibold text-card-foreground transition hover:text-primary"
-                      >
-                        {listing.title}
-                      </button>
-                      <p className="mt-1 text-xs text-muted-foreground">{listing.company}</p>
-                      <p className="mt-1 text-xs font-medium text-primary">
-                        {employmentTypeLabel(listing.employmentType, t)}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {visibleListingTags(listing.tags).map((tag) => (
-                          <span key={tag} className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
-                            {tag}
-                          </span>
-                        ))}
+      <div className="hidden lg:block">
+        <TableWrapper className="rounded-none border-0 shadow-none">
+          <Table className="min-w-[980px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>{t("role")}</TableHead>
+                <TableHead>{t("location")}</TableHead>
+                <TableHead>{t("source")}</TableHead>
+                <TableHead>{t("salary")}</TableHead>
+                <TableHead>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setListingSort((current) =>
+                        current === "compatibility_desc" ? "compatibility_asc" : "compatibility_desc"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                    aria-label={listingSort === "compatibility_desc" ? t("sortLowToHigh") : t("sortHighToLow")}
+                  >
+                    {t("cvFit")}
+                    {listingSort === "compatibility_desc" ? (
+                      <ArrowDown className="size-3.5 text-primary" aria-hidden="true" />
+                    ) : listingSort === "compatibility_asc" ? (
+                      <ArrowUp className="size-3.5 text-primary" aria-hidden="true" />
+                    ) : (
+                      <ArrowUpDown className="size-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </TableHead>
+                <TableHead>{t("stage")}</TableHead>
+                <TableHead>{t("posted")}</TableHead>
+                <TableHead className="text-right">{t("actions")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredListings.map((listing) => (
+                <TableRow key={listing.id}>
+                  <TableCell>
+                    <div className="flex items-start gap-3">
+                      <SaveButton
+                        listing={listing}
+                        busy={busyJobId === listing.id}
+                        onSave={() => saveListing(listing)}
+                        label={t("saveJobAria", { title: listing.title })}
+                      />
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsListing(listing)}
+                          className="text-left font-medium tracking-tight transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                        >
+                          {listing.title}
+                        </button>
+                        <p className="mt-1 text-[12.5px] text-muted-foreground">{listing.company}</p>
+                        <p className="mt-1 text-[12.5px] text-muted-foreground">
+                          {employmentTypeLabel(listing.employmentType, t)}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {visibleListingTags(listing.tags).map((tag) => (
+                            <Badge key={tag} size="sm" variant="neutral">
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </td>
-                <td className="px-5 py-4 text-muted-foreground">
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                    {listing.location}
-                  </div>
-                  {listing.remote ? <p className="mt-1 text-xs text-primary">{t("remoteEligible")}</p> : null}
-                </td>
-                <td className="px-5 py-4 text-muted-foreground">{listing.source}</td>
-                <td className="px-5 py-4 font-medium">{listing.salary}</td>
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
-                      <MotionProgress className="h-full rounded-full bg-primary" value={listing.matchScore} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="size-3.5" aria-hidden="true" />
+                      {listing.location}
+                    </span>
+                    {listing.remote ? (
+                      <p className="mt-1 text-[12.5px]">{t("remoteEligible")}</p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{listing.source}</TableCell>
+                  <TableCell className="font-medium">{listing.salary}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Progress
+                        className="w-20"
+                        value={listing.matchScore}
+                        label={t("cvCompatibility")}
+                      />
+                      <Badge
+                        size="sm"
+                        variant={listing.matchScore >= 85 ? "success" : "neutral"}
+                        className="font-mono"
+                      >
+                        {listing.matchScore}%
+                      </Badge>
                     </div>
-                    <span className="text-xs font-semibold">{listing.matchScore}%</span>
-                  </div>
-                </td>
-                <td className="px-5 py-4">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stageClass(listing.stage)}`}>
-                    {stageLabel(listing.stage, t)}
-                  </span>
-                </td>
-                <td className="px-5 py-4 text-muted-foreground">{listing.postedAt}</td>
-                <td className="px-5 py-4">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openOriginalListing(listing)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                      aria-label={t("openJobAria", { title: listing.title })}
-                    >
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDetailsListing(listing)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                      aria-label={t("moreActionsAria", { title: listing.title })}
-                    >
-                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </td>
-              </m.tr>
-            ))}
-          </tbody>
-        </table>
+                  </TableCell>
+                  <TableCell>
+                    <Badge size="sm" variant={stageVariant(listing.stage)}>
+                      {stageLabel(listing.stage, t)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{listing.postedAt}</TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="size-8 rounded-xl"
+                        onClick={() => openOriginalListing(listing)}
+                        aria-label={t("openJobAria", { title: listing.title })}
+                      >
+                        <ArrowUpRight aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="size-8 rounded-xl"
+                        onClick={() => setDetailsListing(listing)}
+                        aria-label={t("moreActionsAria", { title: listing.title })}
+                      >
+                        <MoreHorizontal aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableWrapper>
         {filteredListings.length === 0 ? (
           <ListingsEmptyState
             total={rows.length}
@@ -700,7 +691,34 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
           />
         ) : null}
       </div>
-    </section>
+    </Card>
+  );
+}
+
+/** The save control repeats in the mobile card and the table row. */
+function SaveButton({
+  listing,
+  busy,
+  onSave,
+  label
+}: {
+  listing: JobListing;
+  busy: boolean;
+  onSave: () => void;
+  label: string;
+}) {
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant={listing.stage === "saved" ? "primary" : "outline"}
+      className="mt-0.5 size-8 shrink-0 rounded-xl"
+      onClick={onSave}
+      disabled={busy}
+      aria-label={label}
+    >
+      <Bookmark aria-hidden="true" />
+    </Button>
   );
 }
 
@@ -795,15 +813,14 @@ function DetailPill({ label, value }: { label: string; value: string }) {
   );
 }
 
-function stageClass(stage: JobListingStage) {
-  const classes: Record<JobListingStage, string> = {
-    new: "bg-muted text-muted-foreground",
-    saved: "bg-primary/10 text-primary",
-    applied: "bg-accent/10 text-accent",
-    interview: "bg-deep-blue/10 text-deep-blue",
-    offer: "bg-accent/10 text-accent"
-  };
-  return classes[stage];
+function stageVariant(stage: JobListingStage) {
+  if (stage === "saved") {
+    return "accent" as const;
+  }
+  if (stage === "applied" || stage === "interview" || stage === "offer") {
+    return "success" as const;
+  }
+  return "neutral" as const;
 }
 
 function isActiveRunStatus(status: JobSearchRunStatus) {
