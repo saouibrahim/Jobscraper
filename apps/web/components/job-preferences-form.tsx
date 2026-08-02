@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import {
-  BriefcaseBusiness,
-  Save,
-  SlidersHorizontal,
-  UserRound
-} from "lucide-react";
+import { BriefcaseBusiness, Check, Save, SlidersHorizontal, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Input as UiInput, Select } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -324,15 +322,15 @@ function PreferenceSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`grid gap-5 p-5 sm:p-6 ${bordered ? "border-t border-border" : ""}`}>
+    <section className={cn("grid gap-5 p-6", bordered && "border-t border-border")}>
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" aria-hidden="true" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
+          <Icon className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-lg font-medium tracking-tight">{title}</h2>
           {description ? (
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -340,6 +338,17 @@ function PreferenceSection({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Marks a field as required without relying on colour alone to say so. */
+function RequiredMark() {
+  const t = useTranslations("Preferences");
+  return (
+    <span className="text-danger" title={t("requiredField")}>
+      {" *"}
+      <span className="sr-only">{t("requiredField")}</span>
+    </span>
   );
 }
 
@@ -359,20 +368,20 @@ function Input({
   required?: boolean;
 }) {
   return (
-    <label className="grid gap-2 text-sm font-medium">
-      <span>
+    <div className="grid gap-2">
+      <Label htmlFor={name}>
         {label}
-        {required ? <span className="text-danger"> *</span> : null}
-      </span>
-      <input
+        {required ? <RequiredMark /> : null}
+      </Label>
+      <UiInput
+        id={name}
         name={name}
         type={type}
         defaultValue={defaultValue}
         placeholder={placeholder}
         required={required}
-        className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
       />
-    </label>
+    </div>
   );
 }
 
@@ -395,24 +404,19 @@ function SingleSelect({
 }) {
   const hasLegacyValue = defaultValue && !options.some(([value]) => value === defaultValue);
   return (
-    <label className="grid gap-2 text-sm font-medium">
-      <span>
+    <div className="grid gap-2">
+      <Label htmlFor={name}>
         {label}
-        {required ? <span className="text-danger"> *</span> : null}
-      </span>
-      <select
-        name={name}
-        defaultValue={defaultValue}
-        required={required}
-        className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-      >
+        {required ? <RequiredMark /> : null}
+      </Label>
+      <Select id={name} name={name} defaultValue={defaultValue} required={required}>
         {optional ? <option value="">{optionalLabel}</option> : null}
         {hasLegacyValue ? <option value={defaultValue}>{defaultValue}</option> : null}
         {options.map(([value, text]) => (
           <option key={value} value={value}>{text}</option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </div>
   );
 }
 
@@ -437,21 +441,43 @@ function MultiChoice({
   ];
   return (
     <fieldset className="grid gap-2 md:col-span-2">
-      <legend className="text-sm font-medium">{label}</legend>
-      <div className="max-h-52 overflow-y-auto rounded-lg border border-border bg-background p-3">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {choices.map((choice) => (
-            <label key={choice.value} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm transition hover:bg-muted">
-              <input
-                type="checkbox"
-                name={name}
-                value={choice.value}
-                defaultChecked={normalizedDefaults.has(choice.value.toLowerCase())}
-                className="h-4 w-4 accent-primary"
-              />
-              <span>{choice.label}</span>
-            </label>
-          ))}
+      <legend className="text-[13.5px] font-medium tracking-tight">{label}</legend>
+      <div className="max-h-52 overflow-y-auto rounded-xl border border-border p-3">
+        <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+          {choices.map((choice) => {
+            const id = `${name}-${choice.value}`;
+            return (
+              <div
+                key={choice.value}
+                className="flex min-h-9 items-center gap-2.5 rounded-lg px-2 transition-colors hover:bg-muted"
+              >
+                {/* A real checkbox, visually hidden, wearing the Checkbox
+                    primitive's styling via peer-checked. Radix's Checkbox only
+                    creates its hidden form input from a post-hydration effect,
+                    and this form is read with FormData — a native control is
+                    the only version whose submission can be verified from the
+                    rendered markup. */}
+                <input
+                  id={id}
+                  type="checkbox"
+                  name={name}
+                  value={choice.value}
+                  defaultChecked={normalizedDefaults.has(choice.value.toLowerCase())}
+                  className="peer sr-only"
+                />
+                <label
+                  htmlFor={id}
+                  aria-hidden="true"
+                  className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-md border border-border bg-card text-transparent shadow-1 transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+                >
+                  <Check className="size-3.5" aria-hidden="true" />
+                </label>
+                <Label htmlFor={id} className="cursor-pointer font-normal">
+                  {choice.label}
+                </Label>
+              </div>
+            );
+          })}
         </div>
       </div>
     </fieldset>
@@ -592,15 +618,16 @@ function CurrencySelect({
   const currencyNames = new Intl.DisplayNames([locale], { type: "currency" });
 
   return (
-    <label className="grid gap-2 text-sm font-medium">
-      <span>
-        {label}<span className="text-danger"> *</span>
-      </span>
-      <select
+    <div className="grid gap-2">
+      <Label htmlFor="salary_currency">
+        {label}
+        <RequiredMark />
+      </Label>
+      <Select
+        id="salary_currency"
         name="salary_currency"
         defaultValue={normalizedValue}
         required
-        className="h-11 rounded-lg border border-border bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
       >
         {!hasLegacyValue ? <option value={normalizedValue}>{normalizedValue}</option> : null}
         {currencies.map(([code, name]) => (
@@ -608,8 +635,8 @@ function CurrencySelect({
             {code} - {currencyNames.of(code) ?? name}
           </option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </div>
   );
 }
 

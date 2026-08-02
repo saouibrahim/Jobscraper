@@ -332,7 +332,8 @@
       "checkFields": "Vérifiez les champs indiqués puis réessayez.",
       "githubExample": "L'URL GitHub doit être complète, par exemple https://github.com/votrenom.",
       "checkInformation": "Vérifiez vos informations puis réessayez."
-    }
+    },
+    "requiredField": "Obligatoire"
   },
   "Loading": {
     "account": "Chargement de votre compte…",

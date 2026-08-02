@@ -332,7 +332,8 @@
       "checkFields": "Please check the highlighted fields and try again.",
       "githubExample": "GitHub URL must be a full URL, for example https://github.com/yourname.",
       "checkInformation": "Please check your information and try again."
-    }
+    },
+    "requiredField": "Required"
   },
   "Loading": {
     "account": "Loading your account…",
