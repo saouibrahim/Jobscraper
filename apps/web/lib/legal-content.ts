@@ -131,7 +131,7 @@ function englishDocuments(v: LegalVariables) {
         section("6. Service Providers",
           "We may use vetted providers for authentication, hosting, databases, file storage, payments, email, analytics, error monitoring, customer support, and model processing.",
           "Providers receive only the information reasonably needed for their role and are subject to contractual, confidentiality, and security obligations where required.",
-          "Current infrastructure may include Clerk, Vercel, Railway, Supabase, Stripe, Google Analytics, Google Ad Manager, and the model provider selected by the JobScraper administrator.",
+          "Current infrastructure may include Clerk, Vercel, DigitalOcean, Supabase, Stripe, Google Analytics, Google Ad Manager, and the model provider selected by the JobScraper administrator.",
           "Google Analytics is loaded only after analytics consent. Free users may voluntarily watch a rewarded advertisement to unlock a manual scraping run when that feature is enabled.",
           "Accepting the Terms does not opt you into analytics or advertising. Those optional choices are controlled separately through Cookie settings."
         ),
@@ -370,7 +370,7 @@ function frenchDocuments(v: LegalVariables) {
         section("6. Prestataires",
           "Nous pouvons utiliser des prestataires évalués pour l'authentification, l'hébergement, les bases de données, le stockage, les paiements, les e-mails, l'analyse, la surveillance des erreurs, l'assistance et le traitement par modèle.",
           "Les prestataires reçoivent uniquement les informations raisonnablement nécessaires et sont soumis aux obligations contractuelles, de confidentialité et de sécurité requises.",
-          "L'infrastructure actuelle peut inclure Clerk, Vercel, Railway, Supabase, Stripe, Google Analytics, Google Ad Manager et le fournisseur de modèle choisi par l'administrateur.",
+          "L'infrastructure actuelle peut inclure Clerk, Vercel, DigitalOcean, Supabase, Stripe, Google Analytics, Google Ad Manager et le fournisseur de modèle choisi par l'administrateur.",
           "Google Analytics n'est chargé qu'après votre consentement aux analyses. Les utilisateurs gratuits peuvent choisir de regarder une publicité récompensée pour débloquer une recherche manuelle lorsque cette fonction est activée.",
           "L'acceptation des Conditions ne vaut pas consentement aux analyses ou à la publicité. Ces choix facultatifs sont gérés séparément dans les paramètres de cookies."
         ),

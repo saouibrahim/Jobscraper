@@ -140,7 +140,7 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             documentation_url="https://www.reed.co.uk/developers/jobseeker",
             setup_steps=[
                 "Create a Reed developer account and request a Jobseeker API key.",
-                "Add REED_API_KEY to both the Railway API and scraper services.",
+                "Add REED_API_KEY to both the api and scraper components.",
                 "Keep Reed attribution and links to the original job in the listing details.",
             ],
         ),
