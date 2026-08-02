@@ -1,6 +1,7 @@
 import os
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from app.models import (
@@ -12,13 +13,14 @@ from app.models import (
     ScrapeRunCreate,
     ScrapeRunStatus,
     SourceCreate,
+    SourceRead,
     TenantPlan,
     SourceType,
     UserProfileUpdate,
 )
 from app.repository import InMemoryRepository, NotFoundError, _normalize_url, reset_request_context, set_request_context
 from app.scraper_client import _request_for_source
-from app.source_catalog import matching_catalog_sources, source_create_from_catalog
+from app.source_catalog import default_source_catalog, matching_catalog_sources, source_create_from_catalog
 from app.market_source_inventory import LOCAL_MARKET_SITES, iter_market_source_candidates
 
 
@@ -453,6 +455,38 @@ class JobSearchWorkflowTests(unittest.TestCase):
         tenant_jobs = [job for job in repo.jobs.values() if job.tenant_id == "tenant_test"]
         self.assertEqual(len(tenant_jobs), 1)
         self.assertEqual(str(tenant_jobs[0].url), "https://example.com/jobs/1")
+
+    def test_every_catalog_adapter_maps_to_its_own_scraper_source_type(self) -> None:
+        """An adapter missing from PUBLIC_FEED_ADAPTERS degrades to "custom",
+        which sends the source down the HTML path instead of its API one. That
+        fails silently — the scrape returns nothing rather than erroring — and
+        unit tests that build a SourceConfig directly never see it."""
+        from app.scraper_client import _scraper_source_type
+
+        api_adapters = {
+            source.adapter_id
+            for source in default_source_catalog()
+            if source.is_active and source.type == SourceType.api
+        }
+        self.assertTrue(api_adapters)
+
+        for adapter_id in sorted(api_adapters):
+            with self.subTest(adapter=adapter_id):
+                source = SourceRead(
+                    id=f"src_{adapter_id}",
+                    tenant_id="tenant_test",
+                    name=adapter_id,
+                    type=SourceType.api,
+                    url="https://example.com/api",
+                    tags=[f"adapter:{adapter_id}"],
+                    cadence_minutes=1440,
+                    is_active=True,
+                    total_jobs_discovered=0,
+                    last_run_at=None,
+                    created_at=datetime.now(timezone.utc),
+                    updated_at=datetime.now(timezone.utc),
+                )
+                self.assertEqual(_scraper_source_type(source), adapter_id)
 
     def test_deleting_one_source_does_not_remove_other_sources_or_tenants(self) -> None:
         repo = InMemoryRepository()

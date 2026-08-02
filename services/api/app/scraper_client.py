@@ -21,6 +21,8 @@ PUBLIC_FEED_ADAPTERS = {
     "remotive",
     "remoteok",
     "jobicy",
+    "arbeitsagentur",
+    "careerjet",
 }
 
 
