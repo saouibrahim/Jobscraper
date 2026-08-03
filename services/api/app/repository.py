@@ -927,6 +927,16 @@ class InMemoryRepository:
             self.job_search_runs[run_id] = updated
             return updated
 
+    def record_job_search_fetched(self, run_id: str, fetched: int) -> JobSearchRunRead:
+        """Accumulate the pre-filter count across the sources of one run."""
+        with self._lock:
+            run = self.get_job_search_run(run_id)
+            updated = _copy_model(
+                run, update={"jobs_fetched": run.jobs_fetched + max(0, int(fetched))}
+            )
+            self.job_search_runs[run_id] = updated
+            return updated
+
     def complete_job_search_run(self, run_id: str, errors: list[str] | None = None) -> JobSearchRunRead:
         with self._lock:
             run = self.get_job_search_run(run_id)

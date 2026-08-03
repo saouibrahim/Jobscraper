@@ -138,7 +138,15 @@ export type JobSearchStartResponse = {
 
 export type JobSearchRunListingsResponse = {
   status: JobSearchRunStatus;
+  /** Listings saved from this run. */
   jobs_found: number;
+  /**
+   * Listings the sources returned before the relevance filter ran. Greater than
+   * `jobs_found` means the filter discarded the difference — the distinction
+   * between "the sources are broken" and "your filters are narrow".
+   * Optional because older API builds do not send it.
+   */
+  jobs_fetched?: number;
   current_source?: string | null;
   coverage_count: number;
   jobs: ApiJob[];

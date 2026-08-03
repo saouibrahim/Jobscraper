@@ -986,6 +986,7 @@ def get_job_search_run_listings(
     return JobSearchRunListingsResponse(
         status=run.status,
         jobs_found=run.jobs_found,
+        jobs_fetched=run.jobs_fetched,
         current_source=run.current_source,
         coverage_count=len(run.source_ids),
         jobs=jobs,
@@ -1226,6 +1227,15 @@ async def _execute_job_search_run(
             jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
             jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
             repo.record_job_search_jobs(run_id, jobs)
+            # Falls back to the post-filter length for older scraper builds that
+            # do not send fetched_count, so the number is never wrong-low.
+            repo.record_job_search_fetched(
+                run_id,
+                int(
+                    scrape_result.get("fetched_count")
+                    or len(scrape_result.get("normalized", []))
+                ),
+            )
             persist_repository_state()
             _complete_scrape_run_safe(
                 repo,

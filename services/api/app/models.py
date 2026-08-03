@@ -347,6 +347,12 @@ class JobSearchRunRead(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
     status: JobSearchRunStatus
     jobs_found: int = 0
+    # Listings the sources returned, summed across every source in the run,
+    # before the relevance filter ran. `jobs_found` counts what was saved, so
+    # `jobs_fetched > jobs_found` means the filter discarded the difference —
+    # which is the distinction between "the sources are broken" and "your
+    # filters are narrow", and the user could not previously tell them apart.
+    jobs_fetched: int = 0
     current_source: str | None = None
     error_message: str | None = None
     started_at: datetime
@@ -399,6 +405,7 @@ class JobRead(BaseModel):
 class JobSearchRunListingsResponse(BaseModel):
     status: JobSearchRunStatus
     jobs_found: int
+    jobs_fetched: int = 0
     current_source: str | None = None
     coverage_count: int = 0
     jobs: list[JobRead] = Field(default_factory=list)
