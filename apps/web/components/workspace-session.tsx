@@ -105,11 +105,29 @@ export function loadWorkspaceSession(): Promise<WorkspaceSession> {
   return sessionPromise;
 }
 
-/** Call after anything that can change the plan, such as a Stripe upgrade. */
+// Mounted providers, so a refresh reaches React and not just the module memo.
+const subscribers = new Set<(session: WorkspaceSession) => void>();
+
+/**
+ * Call after anything that changes the session: saving first-run preferences,
+ * a Stripe upgrade.
+ *
+ * This *must* push the new value into every mounted provider. Clearing the
+ * module memo alone left the context holding the stale session, because the
+ * provider's effect only runs while its status is "loading" — so a completed
+ * setup still read `hasCompletedSetup: false`, and `SetupGate` bounced the user
+ * from the end of the wizard back to its first step with their answers gone.
+ * The same staleness silently applied to plan changes after a Stripe upgrade.
+ */
 export function refreshWorkspaceSession(): Promise<WorkspaceSession> {
   sessionPromise = null;
   resolvedSession = null;
-  return loadWorkspaceSession();
+  return loadWorkspaceSession().then((session) => {
+    for (const notify of subscribers) {
+      notify(session);
+    }
+    return session;
+  });
 }
 
 const WorkspaceSessionContext = createContext<WorkspaceSessionState>(loadingState);
@@ -133,6 +151,17 @@ export function WorkspaceSessionProvider({ children }: { children: React.ReactNo
       cancelled = true;
     };
   }, [state.status]);
+
+  // Separate from the effect above, which deliberately stops running once the
+  // session is ready. Without this subscription a refresh would update the
+  // module memo and never reach the rendered tree.
+  useEffect(() => {
+    const notify = (session: WorkspaceSession) => setState({ status: "ready", ...session });
+    subscribers.add(notify);
+    return () => {
+      subscribers.delete(notify);
+    };
+  }, []);
 
   return (
     <WorkspaceSessionContext.Provider value={state}>{children}</WorkspaceSessionContext.Provider>
