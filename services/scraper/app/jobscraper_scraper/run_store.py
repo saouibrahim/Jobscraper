@@ -31,11 +31,13 @@ class InMemoryScrapeRunStore:
 
         try:
             validate_source_policy(request.source.source_type, request.policy)
-            raw_jobs = ScraplingJobRunner().scrape_preview(request)
+            preview = ScraplingJobRunner().scrape_preview_result(request)
+            raw_jobs = preview.jobs
             normalized_jobs = [normalize_job(job) for job in raw_jobs]
             run.status = ScrapeRunStatus.SUCCEEDED
             run.raw = raw_jobs
             run.normalized = normalized_jobs
+            run.fetched_count = preview.fetched_count
             run.raw_count = len(raw_jobs)
             run.normalized_count = len(normalized_jobs)
         except Exception as exc:

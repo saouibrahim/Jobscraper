@@ -111,6 +111,10 @@ class ScrapeRun(BaseModel):
     source: SourceConfig
     requested_by: str | None = None
     tenant_id: str | None = None
+    # What the source returned, before the relevance filter ran. `raw_count` is
+    # what survived it, so `fetched_count > raw_count` means the filter did the
+    # discarding — not the source. Telling those two apart is the whole point.
+    fetched_count: int = 0
     raw_count: int = 0
     normalized_count: int = 0
     error: str | None = None

@@ -219,9 +219,41 @@ class ScrapingUtilityTests(unittest.TestCase):
             ),
         ]
 
-        filtered = runner._filter_jobs(jobs, source)
+        _fetched, filtered = runner._filter_jobs(jobs, source)
 
         self.assertEqual([job.title for job in filtered], ["Cybersecurity Intern"])
+
+    def test_filter_reports_what_was_fetched_not_just_what_survived(self):
+        """A discarded listing must still be counted as fetched.
+
+        Before this, `_filter_jobs` returned only the survivors, so a run that
+        fetched 400 and kept 3 reported "3 found" — indistinguishable from a
+        source that returned nothing. The user reads that as broken.
+        """
+        source = SourceConfig(
+            source_type=SourceType.LEVER,
+            url="https://api.lever.co/v0/postings/example?mode=json",
+            metadata={"tags": ["keyword:Security Analyst", "city:Paris", "country:France"]},
+        )
+        runner = ScraplingJobRunner()
+        jobs = [
+            runner._raw_api_job(
+                source,
+                title=title,
+                company="Example",
+                location="Paris, France",
+                description="",
+                apply_url="https://example.com/role",
+                raw={},
+            )
+            for title in ("Security Analyst", "Pastry Chef", "Dog Walker")
+        ]
+
+        fetched, kept = runner._filter_jobs(jobs, source)
+
+        self.assertEqual(fetched, 3)
+        self.assertEqual([job.title for job in kept], ["Security Analyst"])
+        self.assertGreater(fetched, len(kept))
 
     def test_description_mention_does_not_override_unrelated_title(self) -> None:
         source = SourceConfig(
@@ -248,7 +280,7 @@ class ScrapingUtilityTests(unittest.TestCase):
             )
         ]
 
-        self.assertEqual(runner._filter_jobs(jobs, source), [])
+        self.assertEqual(runner._filter_jobs(jobs, source), (len(jobs), []))
 
     def test_jooble_api_results_are_normalized_and_filtered(self) -> None:
         source = SourceConfig(
@@ -745,7 +777,7 @@ class ScrapingUtilityTests(unittest.TestCase):
             )
         ]
 
-        self.assertEqual(len(runner._filter_jobs(jobs, source)), 1)
+        self.assertEqual(len(runner._filter_jobs(jobs, source)[1]), 1)
 
     def test_global_profile_matrix_keeps_only_relevant_local_roles(self) -> None:
         profiles = [
@@ -848,7 +880,7 @@ class ScrapingUtilityTests(unittest.TestCase):
                     )
                 ]
 
-                filtered = runner._filter_jobs(jobs, source)
+                _fetched, filtered = runner._filter_jobs(jobs, source)
 
                 self.assertEqual(
                     [job.title for job in filtered],
@@ -889,7 +921,7 @@ class ScrapingUtilityTests(unittest.TestCase):
                     raw={},
                 )
 
-        self.assertEqual(len(runner._filter_jobs([job], source)), 1)
+        self.assertEqual(len(runner._filter_jobs([job], source)[1]), 1)
 
     def test_remote_role_explicitly_tied_to_another_country_is_rejected(self) -> None:
         source = SourceConfig(
@@ -926,7 +958,7 @@ class ScrapingUtilityTests(unittest.TestCase):
             ),
         ]
 
-        filtered = runner._filter_jobs(jobs, source)
+        _fetched, filtered = runner._filter_jobs(jobs, source)
 
         self.assertEqual([job.apply_url for job in filtered], ["https://example.com/europe-remote"])
 

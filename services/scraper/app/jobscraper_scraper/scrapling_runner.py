@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from dataclasses import dataclass
 import hashlib
 from html import unescape
 import json
@@ -18,6 +19,20 @@ from .normalization import normalize_employment_type
 from .provider_coordination import ProviderCoordinator, provider_coordinator
 
 
+@dataclass(frozen=True)
+class ScrapePreviewResult:
+    """Both halves of a scrape.
+
+    `fetched_count` is what the source actually returned, before the relevance
+    filter ran. Keeping only `jobs` is what made a run that fetched 400 listings
+    and kept 3 report "3 found", which reads to the user as a broken source
+    rather than a narrow filter.
+    """
+
+    jobs: list[RawJobListing]
+    fetched_count: int
+
+
 class ScraplingJobRunner:
     """Small synchronous runner used by previews and reusable from queue workers."""
 
@@ -25,24 +40,37 @@ class ScraplingJobRunner:
         self._coordinator = coordinator or provider_coordinator
 
     def scrape_preview(self, request: ScrapeRequest) -> list[RawJobListing]:
+        """Kept for callers that only want the surviving listings."""
+        return self.scrape_preview_result(request).jobs
+
+    def scrape_preview_result(self, request: ScrapeRequest) -> ScrapePreviewResult:
         official_jobs = self._fetch_official_api_jobs(request.source, request.limit)
         if official_jobs is not None:
-            return self._filter_jobs(official_jobs, request.source)[: request.limit]
+            return self._previewed(official_jobs, request)
 
         page = self._fetch(request.source)
         api_jobs = self._extract_public_api_jobs(page, request.source)
         if api_jobs is not None:
-            return self._filter_jobs(api_jobs, request.source)[: request.limit]
+            return self._previewed(api_jobs, request)
 
+        # Note the asymmetry: the card path caps at `limit` *before* extraction,
+        # so its fetched count is the number of cards taken, not the number the
+        # page offered. Reporting the page total would mean extracting every
+        # card just to count it.
         cards = list(self._select_listing_cards(page, request.source))[: request.limit]
 
         if not cards:
-            return []
+            return ScrapePreviewResult(jobs=[], fetched_count=0)
 
-        return self._filter_jobs(
-            [self._extract_card(card, request.source) for card in cards],
-            request.source,
-        )[: request.limit]
+        return self._previewed(
+            [self._extract_card(card, request.source) for card in cards], request
+        )
+
+    def _previewed(
+        self, jobs: list[RawJobListing], request: ScrapeRequest
+    ) -> ScrapePreviewResult:
+        fetched, kept = self._filter_jobs(jobs, request.source)
+        return ScrapePreviewResult(jobs=kept[: request.limit], fetched_count=fetched)
 
     def _fetch(self, source: SourceConfig) -> Any:
         return LayeredScraplingFetcher().fetch(source)
@@ -846,7 +874,10 @@ class ScraplingJobRunner:
                 break
         return name or fallback
 
-    def _filter_jobs(self, jobs: list[RawJobListing], source: SourceConfig) -> list[RawJobListing]:
+    def _filter_jobs(
+        self, jobs: list[RawJobListing], source: SourceConfig
+    ) -> tuple[int, list[RawJobListing]]:
+        """Returns (fetched, kept). The caller needs both to be honest."""
         keywords = self._metadata_values(source, "keyword")
         cities = self._metadata_values(source, "city")
         regions = self._metadata_values(source, "region")
@@ -861,35 +892,29 @@ class ScraplingJobRunner:
             for tag in source.metadata.get("tags", [])
         }
         if not keywords and not cities and not regions and not countries:
-            return jobs
+            return len(jobs), jobs
 
-        ranked = sorted(
-            jobs,
-            key=lambda job: self._job_relevance(
+        # Score once per listing. This previously ran _job_relevance twice for
+        # every job — once as the sort key, once in the filter — which is 2N
+        # evaluations where N does. Harmless across the API sources, but this is
+        # the hot path the moment HTML scraping multiplies listing counts.
+        scored = [
+            (
+                self._job_relevance(
+                    job,
+                    keywords,
+                    cities,
+                    regions,
+                    countries,
+                    remote_allowed,
+                    employment_types,
+                ),
                 job,
-                keywords,
-                cities,
-                regions,
-                countries,
-                remote_allowed,
-                employment_types,
-            ),
-            reverse=True,
-        )
-        return [
-            job
-            for job in ranked
-            if self._job_relevance(
-                job,
-                keywords,
-                cities,
-                regions,
-                countries,
-                remote_allowed,
-                employment_types,
             )
-            > 0
+            for job in jobs
         ]
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return len(jobs), [job for score, job in scored if score > 0]
 
     def _job_relevance(
         self,
