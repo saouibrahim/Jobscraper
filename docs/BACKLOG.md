@@ -1,0 +1,169 @@
+# JobScraper — Backlog
+
+The living register of known defects, dead code, and deferred work. Before this file
+existed, all of it lived in chat transcripts and agent memory, which meant a fact was only
+as durable as the session that discovered it.
+
+**Conventions.** Every entry states what is wrong, where, and how you would know it was
+fixed. An entry leaves this file when the fix is merged to `main` — not when it is written.
+Entries carry the commit that closed them so the history stays auditable.
+
+Last reconciled against the tree: 2026-08-03, branch `redesign/phase-2` at `d16e20f`.
+
+---
+
+## 0. Phase map
+
+Two tracks run in parallel. Only the frontend redesign carries phase numbers; the scraper
+engine work has none. That asymmetry is why Phase 3 was skipped once — "next phase" was
+read against the wrong track. Numbering is defined here, not in the blueprint.
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| 2 | Public surfaces — landing, pricing, legal, auth panels | Complete (`f7c1125`) |
+| 3 | FTUE — signup → terms → CV → preferences → first scrape | **Not started, next** |
+| 4 | Workspace UI — sidebar, dashboard, listings, tracker, CV Studio, settings, admin | Complete (7/7 steps) |
+
+Engine track (unnumbered): source adapters, dedup, relevance filtering, HTML scraping.
+
+---
+
+## 1. Open defects
+
+### 1.1 Zero-match scrapes report no pre-filter count
+**Half fixed.** The UI now distinguishes "no listings yet" from "your filters excluded
+everything", and a completed run with nothing saved names the sites it checked rather than
+claiming "0 added" (`0137f46`, `cf7d220`). What is still missing is the honest number: the
+API does not report how many listings were fetched before the relevance filter ran, so the
+user cannot tell a broken source from a narrow filter.
+
+*Needs:* a pre-filter count on the run record, surfaced as "N fetched, 0 matched your
+filters" with a link that widens them.
+*Done when:* a run that fetches and discards shows both numbers.
+
+### 1.2 `getDashboardData()` is a stub, so SSR contributes nothing
+`apps/web/lib/api.ts` always returns `mode: "loading"` with empty data. Every workspace
+page server-renders an empty shell and then refetches everything on the client. The
+skeletons added in Phase 4 hide this well enough that it no longer *looks* broken, which is
+exactly why it needs writing down — the cost is now invisible.
+
+*Done when:* first paint carries real data, or the stub is deliberately kept and this entry
+is closed with the reasoning recorded.
+
+### 1.3 Legal acceptance gate is unmigrated and not a real dialog
+`apps/web/components/legal-acceptance-gate.tsx` is the **first screen a new account ever
+sees** and it is pre-Phase-2 markup: hand-rolled `rounded-lg border border-border bg-card`
+panels, raw `<button className="h-11 rounded-lg bg-primary …">`, bare checkboxes. It
+declares `role="dialog" aria-modal="true"` on a plain `<div>` with no focus trap and no
+Escape handling — the same defect class fixed in four Phase 4 dialogs.
+
+Owned by Phase 3, listed here because it is a live accessibility defect, not just unstyled.
+*Done when:* rebuilt on `Dialog` + `Checkbox` + `Button`, focus trapped, FR/EN intact.
+
+---
+
+## 2. Dead code
+
+None of this is imported or reachable. It was left in place deliberately during Phase 4 —
+migrating a component nobody renders is wasted work — but it should not accumulate.
+
+| Path | Why dead |
+| --- | --- |
+| `apps/web/app/{listings,applications,resumes,settings,profile,job-preferences}/page.tsx` | Fully-implemented pages shadowed by `next.config.mjs` redirects to their `/app/*` twin. The redirect wins; these files never render. |
+| `apps/web/app/onboarding/page.tsx` | Shadowed by a redirect to `/app/job-preferences`. Duplicates the preferences page verbatim. |
+| `apps/web/app/onboarding-guide/page.tsx` | Self-redirects to `/app` on its first line. |
+| `apps/web/components/ai-provider-settings.tsx` | Not imported anywhere. |
+| `apps/web/components/deployment-readiness.tsx` | Not imported anywhere. |
+| `apps/web/components/analytics-panel.tsx` | 80 lines, never routed. |
+| `apps/web/app/{app/analytics,app/sources,analytics,sources}/` | Empty directories (untracked by git — local artifacts only). |
+
+Phase 3 decides the fate of the two onboarding routes: revive them as the FTUE, or delete
+them. Do not resolve that here.
+
+*Done when:* each row is either deleted or has a written reason to stay.
+
+---
+
+## 3. Configuration and ops
+
+### 3.1 `NEXT_PUBLIC_SUPPORT_EMAIL` is unset — fallback points at a domain we do not own
+Seven call sites fall back to `support@jobscraper.ai`. The project owns `jobscraper.app`.
+Every legal page (terms, privacy, cookies, refund, legal notice), the contact page, and the
+footer currently publish an address that cannot receive mail. On a France-first product
+where the legal pages are a compliance surface, this is worse than cosmetic.
+
+*Done when:* the variable is set in the DigitalOcean panel and Vercel, and the fallback
+string is changed to an owned address so a future unset cannot resurrect the bug.
+
+### 3.2 `jobscraper.app` and `www.jobscraper.app` do not resolve
+Both time out (`000`) as of 2026-08-03. The Vercel project reports `live: false`. Un-pausing
+did not change either symptom, and preview deployments **do** build — which argues against
+the paused-project theory I originally gave. Two diagnoses have now failed (TLS, then
+pause); treat the cause as unknown rather than guessing a third.
+
+*Next check:* Vercel → Settings → Domains status; any project/team banner; whether a
+production deployment is still assigned after pushing from a non-production branch.
+
+### 3.3 `RAILWAY_GIT_COMMIT_SHA` fallback survives in three `observability.py` files
+Harmless dead code post-migration — the variable is never set on DigitalOcean, so the
+fallback silently yields nothing. Cleanup, not a bug.
+
+---
+
+## 4. Engine
+
+### 4.1 HTML scraping is built but never runs
+Scrapling never HTML-scrapes in production. Of 26 active catalog sources, 12 are pure APIs
+and 14 are ATS JSON endpoints fetched with Scrapling used as an HTTP client. All 320
+`generic_career_page` sources are inactive, so Chromium is installed at build time and
+never launched.
+
+A probe of 191 non-restricted candidates (98 sampled) found roughly: 46% require JS, 29%
+disallowed by robots.txt, 13% directly scrapeable, 12% unreachable. The scrapeable tail
+includes Welcome to the Jungle, XING, karriere.at, and Ausbildung.de.
+
+LinkedIn, Indeed and Glassdoor are excluded on purpose — they are `restricted`
+partner-application tracks, not oversights.
+
+*Done when:* the verified-scrapeable sources are activated with selectors and a run
+produces listings attributable to the HTML path.
+
+### 4.2 Careerjet is wired but unverified against production
+`CAREERJET_AFFID` and `CAREERJET_USER_IP` are set on the api component in DigitalOcean.
+The adapter has never been confirmed returning listings from a live run.
+
+*Done when:* a production run shows Careerjet-sourced listings.
+
+---
+
+## 5. Release gates
+
+1. **Merge `redesign/phase-2` → `main`.** 20 commits, pushed at `d16e20f`; `main` sits at
+   `614719e`. Blocked on reviewing the preview, which is blocked on §3.2. Merging
+   auto-deploys all three DigitalOcean services (`deploy_on_push: true`) — so the merge is
+   a deploy, not just a merge.
+2. **Phase 3 FTUE.** No plan document exists yet; write one before building.
+
+---
+
+## Closed
+
+Kept so a regression is recognisable as a regression.
+
+- **Workspace polling storm** — `cf7d220`. The 1800 ms run poll awaited `onChanged()`,
+  forcing a six-endpoint refetch past the 15 s cache every tick. Now syncs only when
+  `jobs_found` moves, at most every 10 s, and always once on terminal status. ~2.8 req/s → ~1.15.
+- **"Live workspace data could not be reached yet." banner on healthy first loads** —
+  `0137f46`. Fired whenever `mode !== "api"`, which included `loading` and `partial`.
+  Now `error` → danger alert with retry, `partial` → quiet warning, `loading` → skeleton.
+- **Application tracker flicker** — `f32792c`. Two independent mount-time fetches resolved
+  plan separately, so the page and the nav item each popped in. `workspace-session.tsx` now
+  resolves profile + plan once per visit from a module-scope snapshot.
+- **Workspace brand link threw signed-in users to the marketing page** — `b23d9b8`.
+  The sidebar brand pointed at `/`; now `/app`.
+- **New API adapters silently fetched nothing** — `e050d91`. `arbeitsagentur` and
+  `careerjet` were missing from `PUBLIC_FEED_ADAPTERS`, so `_scraper_source_type()`
+  returned `"custom"` and sent JSON endpoints down the HTML path — empty results, no error.
+  A regression test now walks every active API adapter.
+- **Railway named as a live subprocessor after the DigitalOcean migration** — `d16e20f`.
+  FR and EN legal copy both corrected.
