@@ -676,6 +676,26 @@
     "saving": "Enregistrement…",
     "missingTitles": "Ajoutez au moins un poste pour que nous sachions quoi chercher.",
     "genericError": "Impossible d'enregistrer vos préférences. Veuillez réessayer.",
-    "refine": "Vous pourrez tout affiner plus tard dans Préférences."
+    "refine": "Vous pourrez tout affiner plus tard dans Préférences.",
+    "stepCv": "Votre CV",
+    "stepScrape": "Première recherche",
+    "back": "Retour",
+    "next": "Continuer",
+    "skip": "Passer pour l'instant",
+    "cvTitle": "Ajoutez votre CV",
+    "cvBody": "Nous comparons votre CV à chaque offre trouvée et évaluons sa pertinence. Sans CV, vous obtenez quand même des résultats, mais sans score de correspondance.",
+    "cvConsent": "J'accepte que JobScraper analyse mon CV. Un CV peut révéler des informations sensibles telles que la santé, la nationalité ou l'appartenance syndicale, et l'analyse porte sur l'ensemble du document.",
+    "cvChoose": "Choisir un fichier",
+    "cvFormats": "PDF ou DOCX, jusqu'à 10 Mo.",
+    "cvSelected": "Sélectionné : {name}",
+    "cvUploading": "Lecture de votre CV…",
+    "cvNeedConsent": "Veuillez accepter l'analyse avant d'envoyer votre CV, ou passez cette étape.",
+    "cvError": "Impossible de lire ce fichier. Essayez-en un autre ou passez cette étape.",
+    "scrapeTitle": "Prêt à chercher",
+    "scrapeBody": "Nous allons interroger les sites d'emploi français et internationaux. Cela prend généralement moins d'une minute.",
+    "scrapeStart": "Lancer ma première recherche",
+    "scrapeRunning": "Recherche en cours…",
+    "scrapeError": "Impossible de lancer la recherche. Réessayez ou accédez à votre espace pour la lancer depuis là.",
+    "scrapeSkip": "Accéder à mon espace"
   }
 }

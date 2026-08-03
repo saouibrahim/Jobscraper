@@ -10,7 +10,10 @@ const nextConfig = {
       { source: "/applications", destination: "/app/applications", permanent: false },
       { source: "/job-preferences", destination: "/app/job-preferences", permanent: false },
       { source: "/listings", destination: "/app/listings", permanent: false },
-      { source: "/onboarding", destination: "/app/job-preferences", permanent: false },
+      // /onboarding and /onboarding-guide are gone. Their pages were a verbatim
+      // duplicate of the preferences form and a one-line redirect to /app, both
+      // unreachable behind redirects. First-run setup now lives at /app/welcome,
+      // which SetupGate routes new accounts to.
       { source: "/profile", destination: "/app/profile", permanent: false },
       { source: "/resumes", destination: "/app/resumes", permanent: false },
       { source: "/settings", destination: "/app/settings", permanent: false }

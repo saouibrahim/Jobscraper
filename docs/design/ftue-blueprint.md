@@ -185,4 +185,23 @@ Unchanged from Phase 4, restated because a wizard is where they get broken:
 5. A lapsed-terms user still gets the acceptance gate.
 6. ~~The legal gate traps focus and locks scroll, and cannot be escaped except by accepting
    or signing out.~~ **Done** — rebuilt on the primitives.
-7. `/onboarding` and `/onboarding-guide` no longer exist, and neither does the redirect.
+7. ~~`/onboarding` and `/onboarding-guide` no longer exist, and neither does the redirect.~~
+   **Done.**
+
+## 8. Built so far
+
+- **Step 1 — legal gate** rebuilt on the primitives (`4023f9b`).
+- **Step 2 — `SetupGate`** routes incomplete accounts to `/app/welcome`; completion derived
+  from `preferences.target_titles` (`051c705`).
+- **Step 3 — the wizard**: three steps (essentials → CV → first search) with a progress
+  indicator, both locales at full parity.
+- **Step 8 — dead onboarding routes deleted.**
+
+**Still open:** the terms step was *not* folded into the wizard. The compliance review found
+that `LegalGate.processingTwo` is an acknowledgement of contractual necessity rather than
+consent, so re-presenting it as wizard step 1 would need the copy reworked first — a legal
+question, not a layout one. The gate stays where it is until that wording is settled.
+
+Art. 9 consent for CV analysis is attached to the CV step, which is where the special
+category processing actually happens and why that step stays skippable. **The wording is
+plain-language and needs a lawyer's sign-off** — see `docs/legal/compliance-review.md`.

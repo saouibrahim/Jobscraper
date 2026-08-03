@@ -676,6 +676,26 @@
     "saving": "Saving…",
     "missingTitles": "Add at least one job title so we know what to look for.",
     "genericError": "We could not save your preferences. Please try again.",
-    "refine": "You can refine all of this later in Preferences."
+    "refine": "You can refine all of this later in Preferences.",
+    "stepCv": "Your CV",
+    "stepScrape": "First search",
+    "back": "Back",
+    "next": "Continue",
+    "skip": "Skip for now",
+    "cvTitle": "Add your CV",
+    "cvBody": "We compare your CV against every listing we find and score how well each one fits. Without it you still get results — just no fit scores.",
+    "cvConsent": "I agree to JobScraper analysing my CV. A CV can reveal sensitive information such as health, nationality or union membership, and analysis covers whatever the document contains.",
+    "cvChoose": "Choose a file",
+    "cvFormats": "PDF or DOCX, up to 10 MB.",
+    "cvSelected": "Selected: {name}",
+    "cvUploading": "Reading your CV…",
+    "cvNeedConsent": "Please agree to the analysis before uploading, or skip this step.",
+    "cvError": "We could not read that file. Try another, or skip this step.",
+    "scrapeTitle": "Ready to search",
+    "scrapeBody": "We'll search French and international job boards now. This usually takes under a minute.",
+    "scrapeStart": "Run my first search",
+    "scrapeRunning": "Searching…",
+    "scrapeError": "The search could not be started. You can retry, or go to your workspace and start it there.",
+    "scrapeSkip": "Go to my workspace"
   }
 }

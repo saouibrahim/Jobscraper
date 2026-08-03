@@ -56,14 +56,13 @@ is closed with the reasoning recorded.
 
 | Path | Why dead |
 | --- | --- |
-| `apps/web/app/onboarding/page.tsx` | Shadowed by a redirect to `/app/job-preferences`, and nothing re-exports it. Duplicates the preferences page verbatim. |
-| `apps/web/app/onboarding-guide/page.tsx` | Self-redirects to `/app` on its first line. Nothing re-exports it. |
 | `apps/web/components/ai-provider-settings.tsx` | Not imported anywhere. |
 | `apps/web/components/deployment-readiness.tsx` | Not imported anywhere. |
 | `apps/web/components/analytics-panel.tsx` | 80 lines, never routed. |
 | `apps/web/app/{app/analytics,app/sources,analytics,sources}/` | Empty directories (untracked by git — local artifacts only). |
 
-Only the two onboarding pages are deletable, and Phase 3 owns that call.
+`app/onboarding/page.tsx` and `app/onboarding-guide/page.tsx` were deleted in Phase 3, along
+with the `/onboarding` redirect. First-run setup lives at `/app/welcome`.
 
 ### Not dead — corrected 2026-08-03
 An earlier revision of this file listed
