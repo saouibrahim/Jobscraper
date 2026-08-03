@@ -29,9 +29,13 @@ async def scrape_preview(request: ScrapeRequest) -> ScrapePreviewResponse:
     except SourcePolicyError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     runner = ScraplingJobRunner()
-    raw_jobs = runner.scrape_preview(request)
-    normalized_jobs = [normalize_job(job) for job in raw_jobs]
-    return ScrapePreviewResponse(raw=raw_jobs, normalized=normalized_jobs)
+    preview = runner.scrape_preview_result(request)
+    normalized_jobs = [normalize_job(job) for job in preview.jobs]
+    return ScrapePreviewResponse(
+        raw=preview.jobs,
+        normalized=normalized_jobs,
+        fetched_count=preview.fetched_count,
+    )
 
 
 @app.post("/scrape/runs", response_model=ScrapeRun, tags=["scraping"])

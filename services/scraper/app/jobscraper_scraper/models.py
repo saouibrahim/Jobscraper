@@ -103,6 +103,10 @@ class NormalizedJobListing(BaseModel):
 class ScrapePreviewResponse(BaseModel):
     raw: list[RawJobListing]
     normalized: list[NormalizedJobListing]
+    # What the source returned before the relevance filter ran. `len(raw)` is
+    # what survived it. Defaulted so an older caller reading this response
+    # cannot break on the new field.
+    fetched_count: int = 0
 
 
 class ScrapeRun(BaseModel):
