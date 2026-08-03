@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { setupRoute } from "@/components/setup-gate";
 import { getProfile, updateProfile } from "@/lib/client-api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
 
@@ -35,7 +36,17 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
   const [highlight, setHighlight] = useState<HighlightBox | null>(null);
   const step = steps[stepIndex];
 
+  // The tour must not run during first-run setup. It is mounted inside
+  // SetupGate, so on /app/welcome it would otherwise start over the wizard and
+  // point at sidebar targets that the full-bleed wizard does not render —
+  // leaving it to fall back to its centered overlay on top of the form. The
+  // tour explains a workspace the user has not reached yet; it waits.
+  const onSetupRoute = pathname === setupRoute;
+
   useEffect(() => {
+    if (onSetupRoute) {
+      return;
+    }
     let mounted = true;
     getProfile()
       .then((profile) => {
@@ -66,7 +77,11 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
       mounted = false;
       window.removeEventListener(restartEvent, restart);
     };
-  }, []);
+    // onSetupRoute must be a dependency, not just an early-return guard. The
+    // wizard finishes with a client-side navigation, so this layout never
+    // remounts — with an empty array the effect would stay bailed out from its
+    // one run on /app/welcome and the tour would never start at all.
+  }, [onSetupRoute]);
 
   const refreshHighlight = useCallback(() => {
     if (!isOpen) {
@@ -129,7 +144,10 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <AnimatePresence initial={false}>
-      {isOpen ? (
+      {/* Belt and braces: a tour already open when the user is bounced to
+          setup — a lapsed-terms account, say — closes rather than sitting on
+          top of the wizard. */}
+      {isOpen && !onSetupRoute ? (
         <m.div
           className="fixed inset-0 z-[100]"
           initial={{ opacity: 0 }}
