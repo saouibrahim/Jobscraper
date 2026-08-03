@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { formatPlanPrice } from "@/lib/pricing";
 import { publicPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,10 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PricingPage() {
   const t = await getTranslations("Pricing");
+  const locale = await getLocale();
   const plans = [
     {
       name: t("free"),
-      price: "$0",
+      price: formatPlanPrice(locale, "starter"),
       description: t("freeBody"),
       cta: t("startFree"),
       href: "/signup",
@@ -33,7 +35,7 @@ export default async function PricingPage() {
     },
     {
       name: t("pro"),
-      price: "$15",
+      price: formatPlanPrice(locale, "growth"),
       description: t("proBody"),
       cta: t("choosePro"),
       href: "/signup",

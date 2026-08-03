@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, FlaskConical, LoaderCircle, Receipt, ShieldCheck } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { useAppFeedback } from "@/components/app-feedback";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@/lib/client-api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
 import { Card } from "@/components/ui/card";
+import { formatPlanPrice } from "@/lib/pricing";
 
 type PlanDefinition = {
   id: TenantPlan;
@@ -28,6 +29,7 @@ type PlanDefinition = {
 
 export function BillingSettingsPanel() {
   const t = useTranslations("Billing");
+  const locale = useLocale();
   const { notify } = useAppFeedback();
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>();
@@ -40,7 +42,7 @@ export function BillingSettingsPanel() {
     {
       id: "starter",
       name: t("free"),
-      price: "$0",
+      price: formatPlanPrice(locale, "starter"),
       description: t("freeBody"),
       features: [
         t("features.manualSearch"),
@@ -52,7 +54,7 @@ export function BillingSettingsPanel() {
     {
       id: "growth",
       name: t("pro"),
-      price: "$49",
+      price: formatPlanPrice(locale, "growth"),
       description: t("proBody"),
       highlighted: true,
       features: [
