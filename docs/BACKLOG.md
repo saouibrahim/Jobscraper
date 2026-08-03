@@ -14,17 +14,25 @@ Last reconciled against the tree: 2026-08-03, branch `redesign/phase-2` at `d16e
 
 ## 0. Phase map
 
-Two tracks run in parallel. Only the frontend redesign carries phase numbers; the scraper
-engine work has none. That asymmetry is why Phase 3 was skipped once — "next phase" was
-read against the wrong track. Numbering is defined here, not in the blueprint.
+| Phase | Scope | Stages | State |
+| --- | --- | --- | --- |
+| 1 | Infrastructure & MCP — Railway → DigitalOcean | 0–6 | Complete |
+| 2 | Design system & UI overhaul (public surfaces) | 0–8 | Complete (`f7c1125`) |
+| 3 | FTUE — setup gate, welcome wizard, first scrape | 1–8 | Complete, 7/8 (terms step deferred) |
+| 4 | Workspace UI — sidebar, dashboard, listings, tracker, CV Studio, settings, admin | 1–7 | Complete |
+| 5 | Scraping engine — HTML scraping, source health, honest counts | TBD | Next |
+| Final | Compliance review, legal sign-off, price/Stripe agreement | — | Deferred here by decision |
 
-| Phase | Scope | State |
-| --- | --- | --- |
-| 2 | Public surfaces — landing, pricing, legal, auth panels | Complete (`f7c1125`) |
-| 3 | FTUE — signup → terms → CV → preferences → first scrape | **Not started, next** |
-| 4 | Workspace UI — sidebar, dashboard, listings, tracker, CV Studio, settings, admin | Complete (7/7 steps) |
+Phases 1 and 2 were planned in plan mode and their stage detail is archived in
+`docs/plans/`. Phases 3 and 4 were never plan-moded; their contracts are
+`docs/design/ftue-blueprint.md` and `docs/design/workspace-redesign-blueprint.md`.
 
-Engine track (unnumbered): source adapters, dedup, relevance filtering, HTML scraping.
+**How this table went wrong once.** Plan-mode plans are never written to disk — they live
+only in the session that produced them. When that session ended, Phase 1 and every stage
+number went with it, and this map was rebuilt from commit messages instead. The
+reconstruction lost Phase 1 entirely and reported "there is no Phase 1" as fact. Recovered
+2026-08-03 from the transcript. **Any future plan-mode plan gets written to `docs/plans/`
+before work starts on it.**
 
 ---
 
