@@ -169,7 +169,7 @@
     "title": "Review JobScraper's terms",
     "intro": "Before using the CRM, please review the agreements that govern the service and explain how your job-search data is processed.",
     "processingOne": "JobScraper processes your account identity, job preferences, CV content and analysis, listings, application activity, and security logs to provide and protect the service.",
-    "processingTwo": "Service providers may include Clerk, Vercel, Railway, Supabase, Stripe, storage providers, and the AI provider selected by JobScraper. Optional analytics and advertising remain controlled separately through Cookie settings.",
+    "processingTwo": "Service providers may include Clerk, Vercel, DigitalOcean, Supabase, Stripe, storage providers, and the AI provider selected by JobScraper. Optional analytics and advertising remain controlled separately through Cookie settings.",
     "terms": "Terms of Service",
     "privacy": "Privacy Policy",
     "cookies": "Cookie Policy",

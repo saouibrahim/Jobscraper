@@ -169,7 +169,7 @@
     "title": "Consultez les conditions de JobScraper",
     "intro": "Avant d'utiliser l'application, consultez les accords qui régissent le service et expliquent le traitement de vos données de recherche d'emploi.",
     "processingOne": "JobScraper traite l'identité de votre compte, vos préférences, le contenu et l'analyse de votre CV, les offres, l'activité de candidature et les journaux de sécurité afin de fournir et protéger le service.",
-    "processingTwo": "Les prestataires peuvent inclure Clerk, Vercel, Railway, Supabase, Stripe, des services de stockage et le fournisseur d'IA sélectionné par JobScraper. Les analyses et publicités facultatives restent gérées séparément dans les paramètres de cookies.",
+    "processingTwo": "Les prestataires peuvent inclure Clerk, Vercel, DigitalOcean, Supabase, Stripe, des services de stockage et le fournisseur d'IA sélectionné par JobScraper. Les analyses et publicités facultatives restent gérées séparément dans les paramètres de cookies.",
     "terms": "Conditions d'utilisation",
     "privacy": "Politique de confidentialité",
     "cookies": "Politique relative aux cookies",

@@ -188,8 +188,14 @@ Kept so a regression is recognisable as a regression.
   `careerjet` were missing from `PUBLIC_FEED_ADAPTERS`, so `_scraper_source_type()`
   returned `"custom"` and sent JSON endpoints down the HTML path — empty results, no error.
   A regression test now walks every active API adapter.
-- **Railway named as a live subprocessor after the DigitalOcean migration** — `d16e20f`.
-  FR and EN legal copy both corrected.
+- **Railway named as a live subprocessor after the DigitalOcean migration** — `d16e20f`,
+  **reopened and completed later the same day.** The original fix changed
+  `lib/legal-content.ts` and I recorded the entry as closed. It was not: the same claim also
+  lived in `messages/extended/{en,fr}.json:172` (`LegalGate.processingTwo`) — the sentence
+  rendered *directly above the two consent checkboxes whose acceptance is recorded*. So the
+  worse of the two instances survived, in both locales, and shipped to production. Found by
+  the compliance review, not by me. Closing an entry on a grep that was narrower than the
+  claim is how a register starts lying.
 - **Legal acceptance gate was not a real dialog.** The first screen every new account sees
   declared `role="dialog" aria-modal="true"` on a plain `<div>` — no focus trap, no scroll
   lock, so focus tabbed straight out into the workspace behind it. Its two mandatory
