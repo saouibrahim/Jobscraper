@@ -1,0 +1,169 @@
+# Phase 5: Scraping Engine — turn on the scraping half of the product
+
+Written 2026-08-03, before any Phase 5 work. Follows the Stage 0 / user-gate convention
+that Phases 1 and 2 actually used (`docs/plans/`), rather than the flat step lists of
+Phases 3 and 4.
+
+## Context
+
+JobScraper sells itself as both an aggregator and a scraper. Today it is only an
+aggregator. **Scrapling never HTML-scrapes in production.** Of 26 active catalog sources,
+12 are pure APIs and 14 are ATS JSON endpoints fetched with Scrapling used as an HTTP
+client. All `generic_career_page` sources sit `is_active=False` behind
+`verification_status="verification_required"`.
+
+Two findings change the shape of this work, both verified in the tree:
+
+1. **The hard part already exists.** `jobscraper_scraper/fetchers.py` has
+   `LayeredScraplingFetcher`, which already layers `Fetcher` → `DynamicFetcher` →
+   `StealthyFetcher` with `headless=True, network_idle=True`. Playwright browsers are
+   installed at build time via the `INSTALL_PLAYWRIGHT_BROWSERS=true` arg set in Phase 1.
+   The JS-capable fetch path is built and shipped — it simply has no active source pointing
+   at it. This phase is mostly activation and extraction, not new infrastructure.
+2. **Robots.txt is not enforced anywhere.** `jobscraper_scraper/policy.py` is sixteen lines
+   and checks one boolean, `policy.allowed`. There is no `robots.txt` fetch, no
+   `RobotFileParser`, no crawl-delay handling. The 29% "robots disallow" figure from the
+   probe is a *script's* judgement recorded in a report, not a runtime guarantee. Turning on
+   HTML scraping without fixing this would be the single riskiest thing in the project.
+
+Probe results over 191 non-restricted candidates (98 sampled): ~13% directly scrapeable
+(Welcome to the Jungle, XING, karriere.at, Ausbildung.de), ~46% require JS, ~29% disallowed
+by robots.txt, ~12% unreachable. LinkedIn, Indeed and Glassdoor are excluded deliberately —
+they are `restricted` partner-application tracks, not oversights.
+
+## Branch / rollback
+
+Branch `phase-5/scraping-engine` off `main`. Every stage is independently revertible.
+Source activation is data, not code — a bad source is switched off without a deploy.
+
+---
+
+## Stage 0 — Baseline (no behaviour change)
+
+Measure before touching anything, so later claims about improvement are checkable.
+
+1. Instrument one production run end to end: sources attempted, HTTP outcome per source,
+   listings fetched, listings surviving the relevance filter, listings saved after dedup.
+2. Record wall-clock and memory per source class (API vs ATS JSON), to have a baseline
+   before any browser launches.
+3. Write the numbers into this file. No code path changes.
+
+**Exit:** a documented before-picture. Nothing user-visible.
+
+---
+
+## Stage 1 — Honest counts
+
+Closes the last half-open Phase 4 bug (`docs/BACKLOG.md` §1.1). No legal or cost exposure,
+so it goes first.
+
+1. Carry a pre-filter fetched count on the run record.
+2. Surface "N fetched, 0 matched your filters" with a link that widens them.
+3. Distinguish *source returned nothing* from *filter discarded everything* — today both
+   read as "broken" to the user.
+
+**Exit:** a run that fetches and discards says so, with both numbers.
+
+---
+
+## Stage 2 — Robots and policy enforcement — **USER GATE**
+
+The legal posture of the product. Must land before any HTML source is activated.
+
+1. Fetch and cache `robots.txt` per host; honour `Disallow` and `Crawl-delay`.
+2. Refuse disallowed fetches in the runner — not in a report, not by hand.
+3. Identify honestly with a real User-Agent and a contact URL.
+4. Per-host rate limiting and backoff.
+5. Record the decision per fetch so a refusal is auditable after the fact.
+
+**Gate:** the crawl policy is a legal position, and the compliance review already flags
+scraping as an area needing counsel. Sign-off needed on: the User-Agent string, whether
+`Crawl-delay` is honoured strictly, and whether ToS-prohibited-but-robots-allowed sites are
+in or out. **My recommendation: strictly out.** Robots-allowed is not ToS-allowed, and the
+difference is what separates a defensible crawler from a liability.
+
+---
+
+## Stage 3 — Extraction layer
+
+1. A declarative per-source selector schema (title, company, location, URL, date, salary),
+   stored as source config rather than code, so adding a site is data.
+2. Extraction failure is a *typed* failure, not an empty list — see Stage 6.
+3. Normalisation into the existing job model; reuse `normalization.py`.
+
+**Exit:** one static site produces real listings in a test run.
+
+---
+
+## Stage 4 — Activate the verified-scrapeable tail — **USER GATE**
+
+The ~13% that passed the probe and need no browser: Welcome to the Jungle, XING,
+karriere.at, Ausbildung.de.
+
+1. Re-verify each against Stage 2's live robots check — the probe is weeks old.
+2. Write selectors, activate one at a time, watch Stage 6's health signal.
+3. Keep `access_method` and `verification_status` honest per source.
+
+**Gate:** which specific sites go live. This is a per-domain decision with a per-domain
+legal answer, and it is yours.
+
+---
+
+## Stage 5 — Dynamic fetch for JS-heavy boards — **USER GATE (cost)**
+
+The ~46% needing a real browser. `LayeredScraplingFetcher` already does this; the question
+is what it costs.
+
+1. Measure a real Chromium fetch on DigitalOcean: memory ceiling, wall-clock, concurrency
+   before the component is starved.
+2. Cap concurrency; queue rather than scale.
+3. Reserve the browser path for sources that provably need it — a static fetch that works
+   must never escalate.
+
+**Gate:** headless Chromium at scale changes the DigitalOcean bill, and that number is a
+direct input to the pricing study behind 14,98. Decide *after* Stage 5.1 produces real
+figures, not before. It is entirely reasonable to stop at Stage 4 and ship.
+
+---
+
+## Stage 6 — Source health
+
+The `arbeitsagentur`/`careerjet` bug proved this class of failure is invisible: both were
+missing from `PUBLIC_FEED_ADAPTERS`, so they took the HTML path against JSON endpoints and
+returned nothing, with no error.
+
+1. Per-source success rate, last-success timestamp, consecutive-failure count.
+2. A source returning zero for N consecutive runs is flagged, not silently retried forever.
+3. Surface in the admin operations dashboard, which already exists.
+
+---
+
+## Stage 7 — Dedup and relevance under HTML load
+
+Identity matching is already cross-source (`repository.py::_find_existing_job`). HTML
+sources will stress it differently — same job, different formatting, no stable ID.
+
+1. Test dedup with HTML and API results for the same posting.
+2. Re-check the relevance filter against HTML-sourced text, which is noisier.
+
+---
+
+## Stage 8 — Final review — **USER GATE**
+
+Against the Stage 0 baseline: coverage gained, cost added, sources active, health green.
+Decide what ships.
+
+---
+
+## Success criteria
+
+- A run produces listings attributable to the HTML path, from a source we are allowed to
+  crawl and can prove we checked.
+- "N fetched, 0 matched" is honest.
+- A silently-broken source is visible within one run.
+- Per-run cost is known, not assumed.
+
+## Explicitly out of scope
+
+LinkedIn, Indeed, Glassdoor. Auto-apply. Any site whose ToS prohibits automated collection,
+regardless of what its robots.txt permits.
