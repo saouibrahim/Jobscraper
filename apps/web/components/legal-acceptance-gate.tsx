@@ -1,17 +1,37 @@
 "use client";
 
 import { useClerk } from "@clerk/nextjs";
-import { FileCheck2, LogOut, ShieldCheck } from "lucide-react";
+import { FileCheck2, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { acceptLegalTerms, getLegalAcceptance } from "@/lib/client-api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
 import { WorkspaceLoading } from "@/components/workspace-loading";
 
 type GateState = "loading" | "required" | "accepted" | "error";
 
+/**
+ * The first screen a new account ever sees, and the one a returning account
+ * sees again whenever the terms are revised.
+ *
+ * It is deliberately non-dismissible: there is nothing behind it to return to,
+ * so the only exits are accepting or signing out. That is why `DialogContent`
+ * runs with `hideClose` and both Escape and outside-clicks are blocked — an
+ * affordance that cannot work is worse than no affordance. Radix still supplies
+ * the focus trap and scroll lock, which the previous hand-rolled `<div
+ * role="dialog">` did not, so focus could tab out into the workspace behind it.
+ */
 export function LegalAcceptanceGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations("LegalGate");
   const [state, setState] = useState<GateState>("loading");
@@ -76,137 +96,170 @@ export function LegalAcceptanceGate({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-navy/80 p-4 backdrop-blur-sm">
-      <section
-        className="my-4 w-full max-w-2xl rounded-lg border border-border bg-card p-5 text-card-foreground shadow-soft sm:p-7"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="legal-acceptance-title"
+    <Dialog open>
+      <DialogContent
+        hideClose
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+        className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto"
       >
         {state === "error" ? (
-          <div className="flex min-h-64 flex-col items-center justify-center text-center">
-            <ShieldCheck className="h-9 w-9 text-danger" aria-hidden="true" />
-            <h1 className="mt-4 text-xl font-semibold">{t("verifyErrorTitle")}</h1>
-            <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{message}</p>
-            <button
-              type="button"
-              onClick={() => void loadAcceptance()}
-              className="mt-5 h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground"
-            >
-              {t("tryAgain")}
-            </button>
-          </div>
+          <ErrorState message={message} onRetry={() => void loadAcceptance()} />
         ) : (
           <>
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <FileCheck2 className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h1 id="legal-acceptance-title" className="mt-5 text-2xl font-semibold tracking-normal">
-              {t("title")}
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              {t("intro")}
-            </p>
+            <span
+              className="grid size-11 place-items-center rounded-2xl bg-accent text-accent-foreground"
+              aria-hidden="true"
+            >
+              <FileCheck2 className="size-5" />
+            </span>
 
-            <div className="mt-5 grid gap-3 rounded-lg border border-border bg-background/70 p-4 text-sm leading-6 text-muted-foreground">
-              <p>
-                {t("processingOne")}
-              </p>
-              <p>
-                {t("processingTwo")}
-              </p>
-              <div className="flex flex-wrap gap-3 font-semibold">
-                <Link href="/terms" target="_blank" className="text-primary hover:underline">
-                  {t("terms")}
-                </Link>
-                <Link href="/privacy" target="_blank" className="text-primary hover:underline">
-                  {t("privacy")}
-                </Link>
-                <Link href="/cookies" target="_blank" className="text-primary hover:underline">
-                  {t("cookies")}
-                </Link>
+            <DialogTitle className="mt-5 text-2xl">{t("title")}</DialogTitle>
+            <DialogDescription>{t("intro")}</DialogDescription>
+
+            <div className="mt-5 grid gap-3 rounded-2xl border border-border bg-background/70 p-4 text-sm leading-relaxed text-muted-foreground">
+              <p>{t("processingOne")}</p>
+              <p>{t("processingTwo")}</p>
+              <div className="flex flex-wrap gap-4 font-medium">
+                <LegalLink href="/terms">{t("terms")}</LegalLink>
+                <LegalLink href="/privacy">{t("privacy")}</LegalLink>
+                <LegalLink href="/cookies">{t("cookies")}</LegalLink>
               </div>
             </div>
 
             <div className="mt-5 grid gap-3">
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-                <input
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(event) => setTermsAccepted(event.target.checked)}
-                  className="mt-1 h-4 w-4 accent-primary"
-                />
-                <span className="text-sm leading-6">
-                  {t("agreeTerms")} <span className="text-danger">*</span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-                <input
-                  type="checkbox"
-                  checked={processingAcknowledged}
-                  onChange={(event) => setProcessingAcknowledged(event.target.checked)}
-                  className="mt-1 h-4 w-4 accent-primary"
-                />
-                <span className="text-sm leading-6">
-                  {t("agreeProcessing")}{" "}
-                  <span className="text-danger">*</span>
-                </span>
-              </label>
+              <ConsentRow
+                id="legal-gate-terms"
+                checked={termsAccepted}
+                onCheckedChange={setTermsAccepted}
+              >
+                {t("agreeTerms")}
+              </ConsentRow>
+              <ConsentRow
+                id="legal-gate-processing"
+                checked={processingAcknowledged}
+                onCheckedChange={setProcessingAcknowledged}
+              >
+                {t("agreeProcessing")}
+              </ConsentRow>
             </div>
 
-            {message ? <p className="mt-4 text-sm font-medium text-danger">{message}</p> : null}
+            {message ? (
+              <Alert variant="danger" className="mt-4">
+                {message}
+              </Alert>
+            ) : null}
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
               <LegalExitButton />
-              <button
+              <Button
                 type="button"
                 onClick={() => void accept()}
                 disabled={!termsAccepted || !processingAcknowledged || isSubmitting}
-                className="h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? t("saving") : t("accept")}
-              </button>
+              </Button>
             </div>
           </>
         )}
-      </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ErrorState({ message, onRetry }: { message: string | null; onRetry: () => void }) {
+  const t = useTranslations("LegalGate");
+
+  return (
+    <div className="flex min-h-64 flex-col items-center justify-center py-4 text-center">
+      {/* The title stays mounted in both branches so Radix always has its
+          accessible name, even when the status request is what failed. */}
+      <DialogTitle className="text-xl">{t("verifyErrorTitle")}</DialogTitle>
+      <DialogDescription className="max-w-md">{message}</DialogDescription>
+      <Button type="button" variant="outline" className="mt-5" onClick={onRetry}>
+        {t("tryAgain")}
+      </Button>
     </div>
   );
 }
 
-function LegalExitButton() {
-  const t = useTranslations("LegalGate");
-  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          window.localStorage.removeItem("jobscraper.session");
-          window.sessionStorage.removeItem("jobscraper.session");
-          window.location.assign("/");
-        }}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted"
-      >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        {t("signOut")}
-      </button>
-    );
-  }
+function LegalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+    >
+      {children}
+    </Link>
+  );
+}
 
+/**
+ * Both consents are mandatory. The asterisk is decoration — `required` on the
+ * control is what actually reaches assistive tech, since the old version
+ * carried the obligation in a red glyph and nothing else.
+ */
+function ConsentRow({
+  id,
+  checked,
+  onCheckedChange,
+  children
+}: {
+  id: string;
+  checked: boolean;
+  onCheckedChange: (next: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3.5 text-sm leading-relaxed transition-colors hover:bg-muted/60 has-[:focus-visible]:bg-muted/60"
+    >
+      <Checkbox
+        id={id}
+        required
+        checked={checked}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+        className="mt-0.5"
+      />
+      <span className="min-w-0">
+        {children} <span className="text-danger" aria-hidden="true">*</span>
+      </span>
+    </label>
+  );
+}
+
+function LegalExitButton() {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <LocalLegalExitButton />;
+  }
   return <ClerkLegalExitButton />;
 }
 
-function ClerkLegalExitButton() {
+function ExitControl({ onClick }: { onClick: () => void }) {
   const t = useTranslations("LegalGate");
-  const { signOut } = useClerk();
   return (
-    <button
-      type="button"
-      onClick={() => void signOut({ redirectUrl: "/" })}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition hover:bg-muted"
-    >
-      <LogOut className="h-4 w-4" aria-hidden="true" />
+    <Button type="button" variant="outline" onClick={onClick}>
+      <LogOut aria-hidden="true" />
       {t("signOut")}
-    </button>
+    </Button>
   );
+}
+
+function LocalLegalExitButton() {
+  return (
+    <ExitControl
+      onClick={() => {
+        window.localStorage.removeItem("jobscraper.session");
+        window.sessionStorage.removeItem("jobscraper.session");
+        window.location.assign("/");
+      }}
+    />
+  );
+}
+
+function ClerkLegalExitButton() {
+  const { signOut } = useClerk();
+  return <ExitControl onClick={() => void signOut({ redirectUrl: "/" })} />;
 }

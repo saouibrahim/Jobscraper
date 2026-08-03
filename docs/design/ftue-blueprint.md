@@ -148,9 +148,15 @@ account ever sees**: hand-rolled `rounded-lg border border-border bg-card` panel
 `<button className="h-11 rounded-lg bg-primary …">`, bare `<input type="checkbox">`.
 
 More seriously, it declares `role="dialog" aria-modal="true"` on a plain `<div>` with no
-focus trap and no Escape handling — the same defect class fixed in four Phase 4 dialogs.
-Rebuild it on `Dialog`, `Checkbox`, and `Button`. This is a live accessibility defect, not a
-restyle, which is why it is also logged in `docs/BACKLOG.md` §1.3.
+focus trap and no scroll lock — the same defect class fixed in four Phase 4 dialogs. Focus
+could tab straight out of it into the workspace behind. Rebuild it on `Dialog`, `Checkbox`,
+and `Button`. This is a live accessibility defect, not a restyle, which is why it is also
+logged in `docs/BACKLOG.md`.
+
+Note that this gate must **not** close on Escape. It is non-dismissible by design — there is
+nothing behind it to return to, and the only legitimate exits are accepting or signing out.
+`DialogContent` therefore grew a `hideClose` prop, and the gate blocks Escape and
+outside-clicks explicitly. An affordance that cannot work is worse than none.
 
 ---
 
@@ -177,5 +183,6 @@ Unchanged from Phase 4, restated because a wizard is where they get broken:
 3. Skipping the CV step produces a working run without match scores.
 4. A returning user with completed setup never sees the wizard again, on any device.
 5. A lapsed-terms user still gets the acceptance gate.
-6. The legal gate traps focus and closes on Escape.
+6. ~~The legal gate traps focus and locks scroll, and cannot be escaped except by accepting
+   or signing out.~~ **Done** — rebuilt on the primitives.
 7. `/onboarding` and `/onboarding-guide` no longer exist, and neither does the redirect.

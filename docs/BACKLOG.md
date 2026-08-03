@@ -50,16 +50,6 @@ exactly why it needs writing down — the cost is now invisible.
 *Done when:* first paint carries real data, or the stub is deliberately kept and this entry
 is closed with the reasoning recorded.
 
-### 1.3 Legal acceptance gate is unmigrated and not a real dialog
-`apps/web/components/legal-acceptance-gate.tsx` is the **first screen a new account ever
-sees** and it is pre-Phase-2 markup: hand-rolled `rounded-lg border border-border bg-card`
-panels, raw `<button className="h-11 rounded-lg bg-primary …">`, bare checkboxes. It
-declares `role="dialog" aria-modal="true"` on a plain `<div>` with no focus trap and no
-Escape handling — the same defect class fixed in four Phase 4 dialogs.
-
-Owned by Phase 3, listed here because it is a live accessibility defect, not just unstyled.
-*Done when:* rebuilt on `Dialog` + `Checkbox` + `Button`, focus trapped, FR/EN intact.
-
 ---
 
 ## 2. Dead code
@@ -167,3 +157,9 @@ Kept so a regression is recognisable as a regression.
   A regression test now walks every active API adapter.
 - **Railway named as a live subprocessor after the DigitalOcean migration** — `d16e20f`.
   FR and EN legal copy both corrected.
+- **Legal acceptance gate was not a real dialog.** The first screen every new account sees
+  declared `role="dialog" aria-modal="true"` on a plain `<div>` — no focus trap, no scroll
+  lock, so focus tabbed straight out into the workspace behind it. Its two mandatory
+  consents carried that obligation in a red asterisk and nothing a screen reader could
+  reach. Rebuilt on `Dialog` + `Checkbox` + `Button`; `DialogContent` grew `hideClose` for
+  dialogs that genuinely may not be dismissed.
