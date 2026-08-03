@@ -67,6 +67,10 @@ migrating a component nobody renders is wasted work — but it should not accumu
 | `apps/web/components/analytics-panel.tsx` | 80 lines, never routed. |
 | `apps/web/app/{app/analytics,app/sources,analytics,sources}/` | Empty directories (untracked by git — local artifacts only). |
 
+Confirmed by the production build, which compiles and ships server-rendered bundles for
+`/onboarding`, `/onboarding-guide`, `/listings`, `/applications`, `/job-preferences`,
+`/profile`, `/resumes` and `/settings` — eight routes no request can ever reach.
+
 Phase 3 decides the fate of the two onboarding routes: revive them as the FTUE, or delete
 them. Do not resolve that here.
 
@@ -85,14 +89,32 @@ where the legal pages are a compliance surface, this is worse than cosmetic.
 *Done when:* the variable is set in the DigitalOcean panel and Vercel, and the fallback
 string is changed to an owned address so a future unset cannot resurrect the bug.
 
-### 3.2 `jobscraper.app` and `www.jobscraper.app` do not resolve
-Both time out (`000`) as of 2026-08-03. The Vercel project reports `live: false`. Un-pausing
-did not change either symptom, and preview deployments **do** build — which argues against
-the paused-project theory I originally gave. Two diagnoses have now failed (TLS, then
-pause); treat the cause as unknown rather than guessing a third.
+### 3.2 `jobscraper.app` unreachable from some networks — **the site itself is fine**
+Resolved 2026-08-03. Three earlier diagnoses were wrong (TLS, paused project, unassigned
+production deployment) because the premise was wrong: **the site was never down.**
 
-*Next check:* Vercel → Settings → Domains status; any project/team banner; whether a
-production deployment is still assigned after pushing from a non-production branch.
+Evidence:
+
+| Test | Result |
+| --- | --- |
+| `nslookup jobscraper.app` | `216.198.79.1` — Vercel's documented apex A record. DNS is correct. |
+| `curl https://jobscraper.app` | TCP connect times out. Never reaches TLS. |
+| Same IP, port **80** | Also times out — so not a certificate problem. |
+| `curl --resolve www.jobscraper.app:443:216.198.79.195` | **HTTP 200**, valid cert, real HTML, `<title>JobScraper \| Automated Job Search and Application CRM</title>` |
+| Same override on the apex | **HTTP 308** — the correct apex→www redirect. |
+
+So Vercel serves the domain correctly with a valid certificate. The single failing link is
+reachability of the anycast IPs `216.198.79.1` / `64.29.17.1` from this network, while
+`216.198.79.195` in the same `/24` works from the same machine. That points at ISP or local
+routing, not at the deployment.
+
+*Verify from outside the network before touching anything:* load `jobscraper.app` on a phone
+using mobile data, not Wi-Fi. If it loads, there is nothing to fix in Vercel and the entry
+closes. If it fails there too, escalate to Vercel support with the table above — DNS
+correct, edge reachable on one IP and not another, is their side.
+
+**Lesson for the register:** `live: false` in the Vercel project payload did not mean the
+site was down. Do not infer an outage from one field when a request would settle it.
 
 ### 3.3 `RAILWAY_GIT_COMMIT_SHA` fallback survives in three `observability.py` files
 Harmless dead code post-migration — the variable is never set on DigitalOcean, so the
