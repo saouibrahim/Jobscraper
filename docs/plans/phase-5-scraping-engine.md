@@ -50,6 +50,36 @@ Measure before touching anything, so later claims about improvement are checkabl
 
 **Exit:** a documented before-picture. Nothing user-visible.
 
+### Stage 0 findings — static trace (2026-08-03)
+
+**The pre-filter count is not "unreported", it is structurally unavailable.**
+`scrapling_runner.py:849` has the signature:
+
+```python
+def _filter_jobs(self, jobs: list[RawJobListing], source: SourceConfig) -> list[RawJobListing]:
+```
+
+It takes N listings and returns only the survivors. All three call sites (lines 30, 35, 42)
+are bare `return self._filter_jobs(...)`, so `len(jobs)` is discarded at the boundary and no
+caller can ever recover it. Stage 1 is therefore not "surface an existing number" — the
+number is thrown away before anything could surface it, and fixing it means changing the
+return type and threading the count through three call sites up to the run record.
+
+**`jobs_found` is misnamed.** It does not count jobs found. It is set from the length of the
+*filtered* list, so a run that fetches 400 listings and keeps 3 reports `jobs_found: 3`.
+Every "0 added" the user has ever seen was this. The honest pair is fetched *and* matched;
+one of them has been quietly overwritten by the other.
+
+**Relevance is computed twice per listing.** `_job_relevance` runs once inside
+`sorted(key=...)` and again in the filtering comprehension — 2N evaluations where N would
+do. Irrelevant at today's volumes with 26 API sources; it is on the hot path the moment HTML
+scraping multiplies listing counts, so it gets fixed in Stage 1 while the function is
+already open.
+
+**Still outstanding for Stage 0:** the runtime half — a live instrumented run for
+per-source timing and memory. That needs a real scrape against production and has not been
+done.
+
 ---
 
 ## Stage 1 — Honest counts
