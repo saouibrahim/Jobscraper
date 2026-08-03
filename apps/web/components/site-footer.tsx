@@ -6,7 +6,7 @@ import { CookieSettingsButton } from "@/components/cookie-settings-button";
 
 export async function SiteFooter() {
   const t = await getTranslations("Footer");
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.ai";
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.app";
   const productLinks = [
     { href: "/pricing", label: t("pricing") },
     { href: "/about", label: t("about") },

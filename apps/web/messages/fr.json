@@ -652,5 +652,30 @@
     "unsafeFile": "Ce document contient des macros ou du contenu exécutable. Exportez une copie PDF ou DOCX propre puis importez-la à nouveau.",
     "encryptedFile": "Ce document est chiffré ou protégé par mot de passe. Importez une copie PDF ou DOCX déverrouillée.",
     "unreadableFile": "Le document ne contient pas assez de texte lisible. Exportez-le à nouveau en PDF avec texte sélectionnable ou en DOCX puis réessayez."
+  },
+  "Setup": {
+    "preparing": "Préparation de votre espace…",
+    "title": "Trouvons vos offres",
+    "intro": "Dites-nous ce que vous cherchez. Nous interrogeons directement les sites d'emploi français et internationaux — plus vous êtes précis, meilleurs sont les résultats.",
+    "stepLabel": "Étape {current} sur {total}",
+    "stepEssentials": "L'essentiel",
+    "titlesLabel": "Postes recherchés",
+    "titlesHint": "Séparez par des virgules. Par exemple : Développeur backend, Data analyst",
+    "locationsLabel": "Où",
+    "locationsHint": "Villes, régions ou Télétravail. Par exemple : Paris, Lyon, Télétravail",
+    "skillsLabel": "Vos compétences clés",
+    "skillsHint": "Séparez par des virgules. Par exemple : Python, SQL, React",
+    "contractLabel": "Types de contrat",
+    "contractHint": "Sélectionnez tous les types qui vous conviennent.",
+    "contractAny": "Tous",
+    "contractPermanent": "CDI",
+    "contractFixedTerm": "CDD",
+    "contractApprenticeship": "Alternance",
+    "contractInternship": "Stage",
+    "submit": "Lancer la recherche",
+    "saving": "Enregistrement…",
+    "missingTitles": "Ajoutez au moins un poste pour que nous sachions quoi chercher.",
+    "genericError": "Impossible d'enregistrer vos préférences. Veuillez réessayer.",
+    "refine": "Vous pourrez tout affiner plus tard dans Préférences."
   }
 }

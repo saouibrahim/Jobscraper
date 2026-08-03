@@ -652,5 +652,30 @@
     "unsafeFile": "This document contains executable or macro content. Export a clean PDF or DOCX copy and upload it again.",
     "encryptedFile": "This document is password-protected or encrypted. Upload an unlocked PDF or DOCX copy.",
     "unreadableFile": "We could not read enough text from this document. Export it again as a text-based PDF or DOCX and retry."
+  },
+  "Setup": {
+    "preparing": "Setting up your workspace…",
+    "title": "Let's find your jobs",
+    "intro": "Tell us what you're looking for. We search French and international job boards directly — the more precise you are, the better the matches.",
+    "stepLabel": "Step {current} of {total}",
+    "stepEssentials": "The essentials",
+    "titlesLabel": "Job titles you want",
+    "titlesHint": "Separate with commas. For example: Développeur backend, Data analyst",
+    "locationsLabel": "Where",
+    "locationsHint": "Cities, regions, or Remote. For example: Paris, Lyon, Remote",
+    "skillsLabel": "Your key skills",
+    "skillsHint": "Separate with commas. For example: Python, SQL, React",
+    "contractLabel": "Contract types",
+    "contractHint": "Pick every type you would accept.",
+    "contractAny": "Any",
+    "contractPermanent": "CDI · Permanent",
+    "contractFixedTerm": "CDD · Fixed term",
+    "contractApprenticeship": "Alternance · Apprenticeship",
+    "contractInternship": "Stage · Internship",
+    "submit": "Start searching",
+    "saving": "Saving…",
+    "missingTitles": "Add at least one job title so we know what to look for.",
+    "genericError": "We could not save your preferences. Please try again.",
+    "refine": "You can refine all of this later in Preferences."
   }
 }

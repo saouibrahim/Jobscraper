@@ -16,7 +16,7 @@ export default async function CookiesPage() {
 
 function legalVariables() {
   return {
-    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.ai",
+    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.app",
     legalEntity: process.env.NEXT_PUBLIC_LEGAL_ENTITY_NAME ?? "JobScraper",
     jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION ?? "the applicable jurisdiction",
     legalAddress: process.env.NEXT_PUBLIC_LEGAL_ADDRESS ?? "Business address available on invoices",

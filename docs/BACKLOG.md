@@ -54,22 +54,33 @@ is closed with the reasoning recorded.
 
 ## 2. Dead code
 
-None of this is imported or reachable. It was left in place deliberately during Phase 4 —
-migrating a component nobody renders is wasted work — but it should not accumulate.
-
 | Path | Why dead |
 | --- | --- |
-| `apps/web/app/{listings,applications,resumes,settings,profile,job-preferences}/page.tsx` | Fully-implemented pages shadowed by `next.config.mjs` redirects to their `/app/*` twin. The redirect wins; these files never render. |
-| `apps/web/app/onboarding/page.tsx` | Shadowed by a redirect to `/app/job-preferences`. Duplicates the preferences page verbatim. |
-| `apps/web/app/onboarding-guide/page.tsx` | Self-redirects to `/app` on its first line. |
+| `apps/web/app/onboarding/page.tsx` | Shadowed by a redirect to `/app/job-preferences`, and nothing re-exports it. Duplicates the preferences page verbatim. |
+| `apps/web/app/onboarding-guide/page.tsx` | Self-redirects to `/app` on its first line. Nothing re-exports it. |
 | `apps/web/components/ai-provider-settings.tsx` | Not imported anywhere. |
 | `apps/web/components/deployment-readiness.tsx` | Not imported anywhere. |
 | `apps/web/components/analytics-panel.tsx` | 80 lines, never routed. |
 | `apps/web/app/{app/analytics,app/sources,analytics,sources}/` | Empty directories (untracked by git — local artifacts only). |
 
-Confirmed by the production build, which compiles and ships server-rendered bundles for
-`/onboarding`, `/onboarding-guide`, `/listings`, `/applications`, `/job-preferences`,
-`/profile`, `/resumes` and `/settings` — eight routes no request can ever reach.
+Only the two onboarding pages are deletable, and Phase 3 owns that call.
+
+### Not dead — corrected 2026-08-03
+An earlier revision of this file listed
+`app/{listings,applications,resumes,settings,profile,job-preferences}/page.tsx` as dead on
+the grounds that redirects shadow those routes. **That was wrong, and acting on it would
+have broken the workspace.** Those six files are the actual page implementations;
+`app/app/<name>/page.tsx` is a one-line `export { default } from "@/app/<name>/page"` for
+each. The redirect makes the top-level *route* unreachable — it does not make the *file*
+unused.
+
+What is true is narrower: Next builds route entries for six paths no request can reach. That
+is a small build-output wart, not dead code, and the fix is to invert the indirection —
+move each implementation under `app/app/` and let the top-level path be only a redirect —
+not to delete anything.
+
+*Recorded rather than quietly edited, because a register that hides its own errors is worth
+less than one that shows them.*
 
 Phase 3 decides the fate of the two onboarding routes: revive them as the FTUE, or delete
 them. Do not resolve that here.

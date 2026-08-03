@@ -2,7 +2,13 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { getProfile, getTenant, type TenantPlan, type UserProfile } from "@/lib/client-api";
+import {
+  getPreferences,
+  getProfile,
+  getTenant,
+  type TenantPlan,
+  type UserProfile
+} from "@/lib/client-api";
 
 /**
  * One resolution of "who is this and what may they see" for the whole
@@ -14,6 +20,8 @@ export type WorkspaceSession = {
   profile: UserProfile | null;
   plan: TenantPlan;
   isPlatformAdmin: boolean;
+  /** See `resolveSetupCompletion` — derived, not a persisted flag. */
+  hasCompletedSetup: boolean;
 };
 
 export type WorkspaceSessionState = WorkspaceSession & { status: "loading" | "ready" };
@@ -22,7 +30,8 @@ const loadingState: WorkspaceSessionState = {
   status: "loading",
   profile: null,
   plan: "starter",
-  isPlatformAdmin: false
+  isPlatformAdmin: false,
+  hasCompletedSetup: true
 };
 
 // Module scope, not React state: the workspace routes each mount their own
@@ -31,6 +40,33 @@ const loadingState: WorkspaceSessionState = {
 let sessionPromise: Promise<WorkspaceSession> | null = null;
 let resolvedSession: WorkspaceSession | null = null;
 
+/**
+ * Whether this account has finished first-run setup.
+ *
+ * There is no `setup_completed` column anywhere in the API, so this is derived:
+ * an account has finished when it has named at least one target title, which is
+ * the first required field of the preferences form and the one value the search
+ * cannot run without. `ensure_identity_user` provisions every new Clerk account
+ * with `target_titles: []`, so a genuinely new account reads as incomplete
+ * without any migration.
+ *
+ * Deriving costs one thing, stated plainly: clearing every target title sends
+ * you back through the wizard. That is rare, and its likeliest cause is
+ * confusion, so re-running setup is arguably the right answer rather than a bug.
+ *
+ * It **fails open**. A preferences request that errors reports "complete",
+ * because bouncing an established user into onboarding over a transient network
+ * failure is far worse than letting a new account reach an empty dashboard once.
+ */
+async function resolveSetupCompletion(): Promise<boolean> {
+  try {
+    const preferences = await getPreferences();
+    return preferences.target_titles.length > 0;
+  } catch {
+    return true;
+  }
+}
+
 async function resolveSession(): Promise<WorkspaceSession> {
   try {
     const profile = await getProfile();
@@ -38,14 +74,18 @@ async function resolveSession(): Promise<WorkspaceSession> {
     // A platform admin sees every Pro surface even if their own tenant record
     // is unreachable, so the tenant call is allowed to fail without taking the
     // whole session down with it.
-    const tenant = await getTenant(profile.tenant_id).catch(() => null);
+    const [tenant, hasCompletedSetup] = await Promise.all([
+      getTenant(profile.tenant_id).catch(() => null),
+      resolveSetupCompletion()
+    ]);
     return {
       profile,
       plan: tenant?.plan ?? (isPlatformAdmin ? "scale" : "starter"),
-      isPlatformAdmin
+      isPlatformAdmin,
+      hasCompletedSetup
     };
   } catch {
-    return { profile: null, plan: "starter", isPlatformAdmin: false };
+    return { profile: null, plan: "starter", isPlatformAdmin: false, hasCompletedSetup: true };
   }
 }
 

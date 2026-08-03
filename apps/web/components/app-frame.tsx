@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { MotionPage } from "@/components/motion-primitives";
-import { WorkspaceSessionProvider } from "@/components/workspace-session";
 
 /**
  * Every workspace page names itself with a key, not with an English string. The
@@ -34,17 +33,17 @@ export function AppFrame({
 }) {
   const t = useTranslations("WorkspacePages");
 
+  // The session provider lives in `app/app/layout.tsx`, above the gates, so the
+  // setup wizard can read it without rendering this frame.
   return (
-    <WorkspaceSessionProvider>
-      <div className="min-h-screen bg-background text-foreground">
-        <AppSidebar />
-        <div className="md:pl-[4.5rem] xl:pl-64">
-          <AppTopbar title={t(page)} actions={actions} />
-          <main className="px-4 py-6 sm:px-6 lg:px-8">
-            <MotionPage>{children}</MotionPage>
-          </main>
-        </div>
+    <div className="min-h-screen bg-background text-foreground">
+      <AppSidebar />
+      <div className="md:pl-[4.5rem] xl:pl-64">
+        <AppTopbar title={t(page)} actions={actions} />
+        <main className="px-4 py-6 sm:px-6 lg:px-8">
+          <MotionPage>{children}</MotionPage>
+        </main>
       </div>
-    </WorkspaceSessionProvider>
+    </div>
   );
 }
