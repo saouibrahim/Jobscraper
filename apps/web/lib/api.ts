@@ -75,6 +75,13 @@ export type DashboardResult = {
   mode: "loading" | "api" | "partial" | "error";
   apiUrl?: string;
   error?: string;
+  /**
+   * Which of the six dashboard resources failed, when mode is "partial".
+   * Previously computed and discarded, so the banner could only say "some
+   * figures may be incomplete" — true, unactionable, and impossible to
+   * diagnose without opening the network tab.
+   */
+  failedResources?: string[];
 };
 
 export type ApiSource = {

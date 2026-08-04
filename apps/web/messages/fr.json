@@ -346,7 +346,8 @@
     "securingWorkspace": "Sécurisation de votre espace...",
     "workspaceUnavailableBody": "Impossible de récupérer les données de votre espace. Vos offres et candidatures enregistrées sont intactes.",
     "workspacePartial": "Une partie de votre espace n'a pas pu être chargée, certains chiffres peuvent être incomplets.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "workspacePartialNamed": "Une partie de votre espace n'a pas pu être chargée ({resources}), certains chiffres peuvent donc être incomplets."
   },
   "Dashboard": {
     "automaticSearchTitle": "Lancez votre première recherche",

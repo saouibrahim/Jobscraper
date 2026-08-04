@@ -346,7 +346,8 @@
     "securingWorkspace": "Securing your workspace...",
     "workspaceUnavailableBody": "We could not reach your workspace data. Your saved listings and applications are safe.",
     "workspacePartial": "Part of your workspace could not be loaded, so some figures may be incomplete.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "workspacePartialNamed": "Part of your workspace could not be loaded ({resources}), so some figures may be incomplete."
   },
   "Dashboard": {
     "automaticSearchTitle": "Run your first job search",

@@ -231,9 +231,15 @@ function DataNotice({
   }
 
   if (dashboard.mode === "partial") {
+    // Name what failed. "Some figures may be incomplete" is true and useless:
+    // it cannot be acted on, reported, or diagnosed without opening the network
+    // tab. The failing resource names were already computed and thrown away.
+    const failed = dashboard.failedResources;
     return (
       <Alert variant="warning" className="mb-5">
-        {t("workspacePartial")}
+        {failed?.length
+          ? t("workspacePartialNamed", { resources: failed.join(", ") })
+          : t("workspacePartial")}
       </Alert>
     );
   }

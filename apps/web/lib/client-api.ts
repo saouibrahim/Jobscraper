@@ -648,6 +648,7 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
     ),
     mode: failedResources.length ? "partial" : "api",
     apiUrl: browserApiUrl,
+    failedResources: failedResources.length ? failedResources : undefined,
     error: failedResources.length
       ? `Unavailable workspace data: ${failedResources.join(", ")}.`
       : undefined
