@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from app.ai_client import (
@@ -1193,9 +1194,9 @@ async def _execute_job_search_run(
         for source_id in run.source_ids:
             source = repo.get_source(source_id)
             repo.mark_job_search_source_running(run_id, source.name)
-            persist_repository_state()
+            await run_in_threadpool(persist_repository_state)
             source_run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=25))
-            persist_repository_state()
+            await run_in_threadpool(persist_repository_state)
 
             scrape_result: dict[str, str | list] | None = None
             try:
@@ -1221,11 +1222,20 @@ async def _execute_job_search_run(
                     source_name=source.name,
                     job_search_run_id=run_id,
                 )
-                persist_repository_state()
+                await run_in_threadpool(persist_repository_state)
                 continue
 
-            jobs = repo.ingest_scraped_jobs_detailed(source.id, scrape_result.get("normalized", []))
-            jobs = repo.score_jobs_for_current_profile(jobs, payload.cv_profile_id)
+            # Off the event loop: ingest writes every listing and scoring runs CV
+            # comparison per job. Both are synchronous CPU, and this coroutine is
+            # a BackgroundTask on the loop that also serves /v1/sources, /v1/jobs
+            # and the four other dashboard endpoints. Blocking here is what made
+            # all six fail together and raise the workspace-unavailable banner.
+            jobs = await run_in_threadpool(
+                repo.ingest_scraped_jobs_detailed, source.id, scrape_result.get("normalized", [])
+            )
+            jobs = await run_in_threadpool(
+                repo.score_jobs_for_current_profile, jobs, payload.cv_profile_id
+            )
             repo.record_job_search_jobs(run_id, jobs)
             # Falls back to the post-filter length for older scraper builds that
             # do not send fetched_count, so the number is never wrong-low.
@@ -1236,7 +1246,7 @@ async def _execute_job_search_run(
                     or len(scrape_result.get("normalized", []))
                 ),
             )
-            persist_repository_state()
+            await run_in_threadpool(persist_repository_state)
             _complete_scrape_run_safe(
                 repo,
                 source_run.id,
@@ -1244,7 +1254,7 @@ async def _execute_job_search_run(
                 source_name=source.name,
                 job_search_run_id=run_id,
             )
-            persist_repository_state()
+            await run_in_threadpool(persist_repository_state)
     except Exception as exc:
         unexpected_exception = exc
         capture_exception(exc, operation="job_search_run")
@@ -1252,7 +1262,7 @@ async def _execute_job_search_run(
     finally:
         try:
             repo.complete_job_search_run(run_id, errors)
-            persist_repository_state()
+            await run_in_threadpool(persist_repository_state)
             completed = repo.get_job_search_run(run_id)
             operations_store.record_event(
                 "scrape_completed",
