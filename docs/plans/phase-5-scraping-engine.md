@@ -76,9 +76,39 @@ do. Irrelevant at today's volumes with 26 API sources; it is on the hot path the
 scraping multiplies listing counts, so it gets fixed in Stage 1 while the function is
 already open.
 
-**Still outstanding for Stage 0:** the runtime half — a live instrumented run for
-per-source timing and memory. That needs a real scrape against production and has not been
-done.
+### Stage 0 findings — runtime baseline (2026-08-04)
+
+`scripts/measure-scrape-baseline.py`, real fetches against the three no-credential public
+sources, profile `keyword:developer` + `country:France` + `remote-allowed`:
+
+| source | secs | peak MB | fetched | kept | dropped |
+| --- | --- | --- | --- | --- | --- |
+| remotive | 0.99 | 1.5 | 31 | 1 | 30 |
+| remoteok | 1.67 | 1.0 | 100 | 0 | 100 |
+| jobicy | 1.39 | 1.4 | 50 | 0 | 50 |
+| **total** | **4.05** | | **181** | **1** | **180** |
+
+**The filter discards 99% of what is fetched.** One listing survived out of 181.
+
+This reframes the phase. The working assumption behind Phase 5 was that coverage is the
+constraint — that the product needs more sources. The baseline says the constraint is
+downstream: listings are arriving and being thrown away. Tripling the sources against a 99%
+discard rate produces three times the work and roughly three listings.
+
+**Fetching is cheap.** ~1.4 s and ~1.5 MB peak per source, so the current 26 sources cost
+seconds, not minutes. There is no performance argument against fetching more. The argument
+is that it would not help until the filter is understood.
+
+**Read this honestly — one profile is not a survey.** These are remote-job boards that skew
+heavily US, queried with a France location filter, so a high discard rate is *expected* and
+partly correct behaviour. What is not obviously correct is 100% from two of the three
+sources. Before drawing conclusions, this needs re-running across several profiles,
+including a deliberately broad one (no location, generic keyword) to separate "the filter
+is strict" from "the filter is broken".
+
+**Consequence for sequencing:** a filter-diagnosis stage should probably precede activating
+new sources. Proposed as new **Stage 1.5**, before Stage 2, to be confirmed after the
+multi-profile re-run.
 
 ---
 

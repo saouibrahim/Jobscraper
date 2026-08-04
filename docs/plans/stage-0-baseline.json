@@ -1,0 +1,29 @@
+[
+  {
+    "source": "remotive",
+    "seconds": 0.99,
+    "peak_mb": 1.5,
+    "fetched": 31,
+    "kept": 1,
+    "discarded": 30,
+    "error": null
+  },
+  {
+    "source": "remoteok",
+    "seconds": 1.67,
+    "peak_mb": 1.0,
+    "fetched": 100,
+    "kept": 0,
+    "discarded": 100,
+    "error": null
+  },
+  {
+    "source": "jobicy",
+    "seconds": 1.39,
+    "peak_mb": 1.4,
+    "fetched": 50,
+    "kept": 0,
+    "discarded": 50,
+    "error": null
+  }
+]
