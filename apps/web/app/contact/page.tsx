@@ -6,6 +6,7 @@ import { ContactForm } from "@/components/contact-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Card } from "@/components/ui/card";
+import { contactEmail } from "@/lib/contact-addresses";
 import { publicPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,7 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
   const t = await getTranslations("ContactPage");
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@jobscraper.app";
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -30,7 +30,7 @@ export default async function ContactPage() {
 
           <div className="mt-10 grid gap-3">
             {[
-              { icon: Mail, label: t("email"), value: supportEmail },
+              { icon: Mail, label: t("email"), value: contactEmail },
               { icon: MapPin, label: t("coverage"), value: t("coverageValue") },
               { icon: ShieldCheck, label: t("responsible"), value: t("responsibleValue") },
               { icon: MessageSquareText, label: t("response"), value: t("responseValue") }
