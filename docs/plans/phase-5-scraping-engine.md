@@ -178,8 +178,9 @@ Accepted cost, stated: "Sales Engineer" can now surface for a `developer` search
 scored low. That is a far better failure than a 99% discard rate, and the score
 ordering keeps it beneath genuine matches.
 
-**Still open in Stage 1.5:** raising the per-source `limit=25` (`router.py:1197`,
-`:1202`), and the plan-based listing caps + pagination spec below.
+**Stage 1.5 is now closed.** The per-source `limit=25` and the plan-based listing caps
+landed in `748b0ec`; pagination and the listing lifecycle landed after it — see
+"Stage 1.5 closed" below for the decisions and what shipped.
 
 ### Third finding: production asks each source for 25 listings
 
@@ -228,6 +229,46 @@ Not a config change, for four reasons:
 **Ask before building:** is 200 per run or in total? Does the free 10 refresh per search or
 per day? Can a free user mark "applied" without a tracker? Is dismissal from the main list
 permanent?
+
+### Stage 1.5 closed — decisions and what shipped (2026-08-05)
+
+The four open questions above, answered by the user:
+
+1. **200 is the total browsable**, not per run. `/v1/jobs` ranks and caps the tenant's whole
+   stored set, so a new run re-ranks rather than adding a fresh allowance.
+2. **The free ten re-rank on every read**, for the same reason. Not a per-day allowance.
+3. **A free user cannot mark "applied", and gets no lifecycle at all.** The Application
+   Tracker is Pro-gated, so half the lifecycle is unreachable for them, and a list that
+   drained on save alone would read as listings going missing rather than as a queue being
+   worked through. `LISTING_LIFECYCLE_PLANS = {"growth", "scale"}`.
+4. **Dismissal is not permanent in principle** — but there is no un-save path in the UI
+   today, so in practice nothing returns to the inbox yet. Noted as open, below.
+
+**The cap counts the inbox, not the pool** (`_inbox_first` in `router.py`). This was the
+non-obvious part. Capping the pool is self-defeating: a saved listing keeps its CV score, so
+it holds its place in the top N forever and the inbox shrinks towards empty with no way to
+refill — a Pro user who saved their best 200 would see an empty list and no remedy. Acting
+on a listing has to free the slot it occupied. Actioned listings are still returned, uncapped
+and outside the cap, because Saved and Applied render from the same collection: they are
+moved, not hidden.
+
+**Pagination is client-side**, over the already-fetched set. No offset/cursor contract was
+added, because the API caps the payload at 200 rows anyway — a page-at-a-time contract would
+buy nothing and cost a round trip per page. If the Pro cap ever rises much above 200 this
+should become a server contract.
+
+Two defects found and fixed while building:
+
+- **Bookmarks never reached the UI's `stage`.** `composeDashboardData` derived every
+  listing's stage purely from the Pro-gated kanban, so for a free tenant every listing was
+  permanently `"new"` — saving showed only in local state and vanished on refresh. The
+  server now reads bookmarks *and* applications when deciding what has been acted on.
+- **`POST /v1/bookmarks` does not dedupe**, and the save control stayed live on an
+  already-saved listing, so a second click wrote a second bookmark. Harmless until bookmarks
+  became the record of what has been acted on.
+
+**Still open, deliberately:** there is no un-save / un-apply path, so a listing cannot be
+returned to the inbox once acted on. The lifecycle only runs one way today.
 
 ---
 

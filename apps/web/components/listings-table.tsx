@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal } from "lucide-react";
 import { m } from "motion/react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { RewardedScrapeButton } from "@/components/rewarded-scrape-button";
 import { createApplication, createBookmark, getJobSearchRunListings, startJobSearch, type JobSearchRunStatus } from "@/lib/client-api";
 import { useAppFeedback } from "@/components/app-feedback";
+import { hasProAccess, useWorkspaceSession } from "@/components/workspace-session";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -54,6 +55,16 @@ const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 /** Floor between full workspace refetches while a scrape is running. */
 const runSyncIntervalMs = 10_000;
 
+/** Spec: Pro browses ~200 listings ten at a time, not as one long scroll. */
+const listingsPerPage = 10;
+
+/**
+ * Stages that mean "already dealt with". On a plan with the listing lifecycle
+ * these leave the main list for Saved or Applied, so the inbox holds only what
+ * has not been acted on yet and drains as the user works through it.
+ */
+const actionedStages: JobListingStage[] = ["saved", "applied", "interview", "offer"];
+
 export function ListingsTable({
   listings,
   hiddenByPreferences = 0,
@@ -63,9 +74,14 @@ export function ListingsTable({
   const t = useTranslations("Listings");
   const format = useFormatter();
   const { notify } = useAppFeedback();
+  // Lifecycle removal is Pro-only. While the session is still loading this
+  // reads false, which is the safe direction: listings stay put rather than
+  // appearing and then vanishing a beat later.
+  const hasLifecycle = hasProAccess(useWorkspaceSession());
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [listingSort, setListingSort] = useState<ListingSort>("compatibility_desc");
+  const [page, setPage] = useState(1);
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
   const [detailsListing, setDetailsListing] = useState<JobListing | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -154,7 +170,9 @@ export function ListingsTable({
 
   const filteredListings = useMemo(
     () => {
-      const filtered = rows.filter((listing) => activeFilter === "all" || listing.stage === activeFilter);
+      const filtered = rows.filter((listing) =>
+        activeFilter === "all" ? matchesMainList(listing, hasLifecycle) : listing.stage === activeFilter
+      );
       if (listingSort === "original") {
         return filtered;
       }
@@ -167,18 +185,35 @@ export function ListingsTable({
         })
         .map(({ listing }) => listing);
     },
-    [activeFilter, listingSort, rows]
+    [activeFilter, hasLifecycle, listingSort, rows]
   );
 
   const counts = useMemo(
     () => ({
-      all: rows.length,
+      all: rows.filter((listing) => matchesMainList(listing, hasLifecycle)).length,
       saved: rows.filter((listing) => listing.stage === "saved").length,
       applied: rows.filter((listing) => listing.stage === "applied").length,
       interview: rows.filter((listing) => listing.stage === "interview").length
     }),
-    [rows]
+    [hasLifecycle, rows]
   );
+
+  const pageCount = Math.max(1, Math.ceil(filteredListings.length / listingsPerPage));
+  // Clamped rather than reset in an effect: saving the last listing on page 20
+  // shortens the list under the reader, and a render that returns an empty page
+  // before an effect corrects it is a visible flash of the empty state.
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * listingsPerPage;
+  const visibleListings = useMemo(
+    () => filteredListings.slice(pageStart, pageStart + listingsPerPage),
+    [filteredListings, pageStart]
+  );
+
+  // Changing what the list contains should put the reader back at the top of
+  // it. Page 7 of the applied filter is not a meaningful place to land.
+  useEffect(() => {
+    setPage(1);
+  }, [activeFilter, listingSort]);
   async function startScraper(rewardedAdCredit: string | null) {
     setIsScraping(true);
     setStatus(null);
@@ -221,6 +256,13 @@ export function ListingsTable({
   }
 
   async function saveListing(listing: JobListing) {
+    if (listing.stage === "saved") {
+      // POST /v1/bookmarks does not dedupe, and the save control stays
+      // reachable from the Saved tab and the details dialog, so a second click
+      // wrote a second bookmark for the same job. Harmless-looking until
+      // bookmarks became the cross-tier record of what has been acted on.
+      return;
+    }
     setBusyJobId(listing.id);
     setStatus(null);
     try {
@@ -358,7 +400,7 @@ export function ListingsTable({
               onClick={() => setActiveFilter(filter)}
               aria-pressed={activeFilter === filter}
             >
-              {filterLabel(filter, t)}
+              {filterLabel(filter, t, hasLifecycle)}
               <span className="font-mono text-[11.5px] tabular-nums opacity-80">
                 {format.number(counts[filter])}
               </span>
@@ -497,7 +539,7 @@ export function ListingsTable({
       ) : null}
 
       <div className="divide-y divide-border lg:hidden">
-        {filteredListings.map((listing) => (
+        {visibleListings.map((listing) => (
           <m.article key={listing.id} layout className="p-4">
             <div className="flex items-start gap-3">
               <SaveButton
@@ -576,6 +618,11 @@ export function ListingsTable({
             hiddenByPreferences={hiddenByPreferences}
             total={rows.length}
             isFiltered={activeFilter !== "all"}
+            // With the lifecycle on, the main list empties as it is worked
+            // through. That is the feature succeeding, and it must not share a
+            // message with "the scraper found nothing".
+            isInboxCleared={activeFilter === "all" && hasLifecycle && rows.length > 0}
+            onShowSaved={() => setActiveFilter("saved")}
             onShowAll={() => setActiveFilter("all")}
           />
         ) : null}
@@ -617,7 +664,7 @@ export function ListingsTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredListings.map((listing) => (
+              {visibleListings.map((listing) => (
                 <TableRow key={listing.id}>
                   <TableCell>
                     <div className="flex items-start gap-3">
@@ -716,12 +763,108 @@ export function ListingsTable({
             hiddenByPreferences={hiddenByPreferences}
             total={rows.length}
             isFiltered={activeFilter !== "all"}
+            // With the lifecycle on, the main list empties as it is worked
+            // through. That is the feature succeeding, and it must not share a
+            // message with "the scraper found nothing".
+            isInboxCleared={activeFilter === "all" && hasLifecycle && rows.length > 0}
+            onShowSaved={() => setActiveFilter("saved")}
             onShowAll={() => setActiveFilter("all")}
           />
         ) : null}
       </div>
+
+      <ListingsPager
+        page={currentPage}
+        pageCount={pageCount}
+        rangeStart={pageStart + 1}
+        rangeEnd={pageStart + visibleListings.length}
+        total={filteredListings.length}
+        onChange={setPage}
+      />
     </Card>
   );
+}
+
+/**
+ * Two hundred listings as one continuous table is a wall, not a queue. Ten at a
+ * time gives the reader a position they can hold onto.
+ *
+ * Renders nothing on a single page rather than showing a disabled "1 of 1",
+ * which is chrome that never does anything — and every free tenant would see
+ * it on every load, since ten listings is exactly one page.
+ */
+function ListingsPager({
+  page,
+  pageCount,
+  rangeStart,
+  rangeEnd,
+  total,
+  onChange
+}: {
+  page: number;
+  pageCount: number;
+  rangeStart: number;
+  rangeEnd: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const t = useTranslations("Listings");
+  const format = useFormatter();
+
+  if (pageCount <= 1) {
+    return null;
+  }
+
+  return (
+    <nav
+      aria-label={t("pagination")}
+      className="flex flex-col gap-3 border-t border-border p-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-[13px] text-muted-foreground" aria-live="polite">
+        {t("pageRange", {
+          from: format.number(rangeStart),
+          to: format.number(rangeEnd),
+          total: format.number(total)
+        })}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onChange(page - 1)}
+          disabled={page <= 1}
+          aria-label={t("previousPage")}
+        >
+          <ArrowLeft aria-hidden="true" />
+          {t("previous")}
+        </Button>
+        <span className="px-1 font-mono text-[13px] tabular-nums text-muted-foreground">
+          {t("pageOf", { page: format.number(page), pageCount: format.number(pageCount) })}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onChange(page + 1)}
+          disabled={page >= pageCount}
+          aria-label={t("nextPage")}
+        >
+          {t("next")}
+          <ArrowRight aria-hidden="true" />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
+/**
+ * The main list holds only what has not been acted on yet — but only where the
+ * lifecycle applies. Without this gate a free tenant would watch listings
+ * disappear with no Application Tracker to find them in.
+ */
+function matchesMainList(listing: JobListing, hasLifecycle: boolean) {
+  return !hasLifecycle || !actionedStages.includes(listing.stage);
 }
 
 /** The save control repeats in the mobile card and the table row. */
@@ -744,6 +887,7 @@ function SaveButton({
       className="mt-0.5 size-8 shrink-0 rounded-xl"
       onClick={onSave}
       disabled={busy}
+      aria-pressed={listing.stage === "saved"}
       aria-label={label}
     >
       <Bookmark aria-hidden="true" />
@@ -788,15 +932,38 @@ function runCompletionMessage(
 function ListingsEmptyState({
   total,
   isFiltered,
+  isInboxCleared,
   hiddenByPreferences,
-  onShowAll
+  onShowAll,
+  onShowSaved
 }: {
   total: number;
   isFiltered: boolean;
+  isInboxCleared: boolean;
   hiddenByPreferences: number;
   onShowAll: () => void;
+  onShowSaved: () => void;
 }) {
   const t = useTranslations("Listings");
+
+  // Checked before the causes below because it is not a failure at all. The
+  // listings are not missing — they are in Saved and Applied, which is what a
+  // draining inbox is meant to do.
+  if (isInboxCleared) {
+    return (
+      <EmptyState
+        className="border-0 shadow-none"
+        icon={CheckCircle2}
+        title={t("inboxClearedTitle")}
+        description={t("inboxClearedBody", { count: total })}
+        action={
+          <Button size="sm" variant="outline" onClick={onShowSaved}>
+            {t("viewSaved")}
+          </Button>
+        }
+      />
+    );
+  }
 
   // The third cause, and the one that has been mistaken for a broken scraper:
   // the API returned listings and `isRelevantToPreferences` removed all of
@@ -895,10 +1062,13 @@ function isActiveRunStatus(status: JobSearchRunStatus) {
 
 function filterLabel(
   filter: FilterStage,
-  t: ReturnType<typeof useTranslations<"Listings">>
+  t: ReturnType<typeof useTranslations<"Listings">>,
+  hasLifecycle: boolean
 ) {
   const labels: Record<FilterStage, string> = {
-    all: t("all"),
+    // "All" stops being true once acting on a listing removes it: the tab holds
+    // what is left to do, so it is named for that.
+    all: hasLifecycle ? t("inbox") : t("all"),
     saved: t("saved"),
     applied: t("applied"),
     interview: t("interview")

@@ -1074,6 +1074,71 @@ class JobSearchWorkflowTests(unittest.TestCase):
             ["best", "good", "weak", "unscored"],
         )
 
+    def test_acting_on_a_listing_frees_an_inbox_slot(self) -> None:
+        """The visibility cap counts the inbox, not the pool.
+
+        Capping the pool is the trap: a saved listing keeps its CV score, so it
+        would hold its place in the top N forever and the inbox would shrink
+        towards empty with no way to refill. Working through the queue has to
+        make room in it.
+        """
+        _inbox_first = self._router()._inbox_first
+
+        class _Job:
+            def __init__(self, job_id: str, score: float | None) -> None:
+                self.id = job_id
+                self.ai_score = score
+
+        jobs = [
+            _Job("best", 0.95),
+            _Job("good", 0.60),
+            _Job("fair", 0.40),
+            _Job("weak", 0.10),
+        ]
+
+        # Nothing acted on: a cap of two shows the two best.
+        self.assertEqual([job.id for job in _inbox_first(jobs, set(), 2)][:2], ["best", "good"])
+
+        # Save the best one and the next-best moves up into the freed slot,
+        # rather than the inbox simply becoming shorter.
+        with_one_saved = _inbox_first(jobs, {"best"}, 2)
+        self.assertEqual([job.id for job in with_one_saved][:2], ["good", "fair"])
+
+        # The saved listing is moved, not hidden: Saved and Applied render from
+        # this same collection, so dropping it would empty those views.
+        self.assertIn("best", [job.id for job in with_one_saved])
+
+    def test_actioned_listings_are_not_charged_against_the_cap(self) -> None:
+        _inbox_first = self._router()._inbox_first
+
+        class _Job:
+            def __init__(self, job_id: str, score: float) -> None:
+                self.id = job_id
+                self.ai_score = score
+
+        jobs = [_Job(f"job-{index}", 1.0 - index / 100) for index in range(20)]
+        actioned = {"job-0", "job-1", "job-2"}
+
+        result = _inbox_first(jobs, actioned, 10)
+        inbox = [job.id for job in result if job.id not in actioned]
+
+        # Ten unactioned listings, not seven.
+        self.assertEqual(len(inbox), 10)
+        self.assertNotIn("job-0", inbox)
+        self.assertEqual(len(result), 13)
+
+    def test_listing_lifecycle_is_pro_only(self) -> None:
+        """Free tenants keep a static list.
+
+        The Application Tracker is Pro-gated, so a free tenant cannot mark
+        anything applied. A list that drained on save alone would read as
+        listings going missing rather than as a queue being worked through.
+        """
+        lifecycle_plans = self._router().LISTING_LIFECYCLE_PLANS
+
+        self.assertNotIn("starter", lifecycle_plans)
+        self.assertEqual(lifecycle_plans, {"growth", "scale"})
+
     def test_fetch_budget_is_larger_for_paid_plans(self) -> None:
         from app.api.v1.router import DEFAULT_SOURCE_FETCH_LIMIT, SOURCE_FETCH_LIMITS
 
@@ -1194,6 +1259,24 @@ class JobSearchWorkflowTests(unittest.TestCase):
                 and "catalog-managed" not in source.tags
             )
         )
+
+    def _router(self):
+        """Import the router without reaching for production Postgres.
+
+        `dependencies.py` builds a `PostgresStateStore` at module load, so
+        importing the router from a test opens a real connection to whatever
+        `state_database_url` points at. `_test_client` below has always cleared
+        the setting first; tests that only want a pure helper out of the module
+        need the same guard rather than relying on running alphabetically after
+        some test that happens to have called it.
+        """
+        from app.config import settings
+
+        settings.state_database_url = None
+        settings.state_file_path = None
+        import app.api.v1.router as router
+
+        return router
 
     def _test_client(self):
         try:
