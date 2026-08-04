@@ -972,6 +972,21 @@ class ScraplingJobRunner:
                 return 14
             if len(phrase_tokens) >= 2 and overlap / len(phrase_tokens) >= 0.66:
                 return 10
+
+            # Family match, scored below every literal tier so a real match
+            # always outranks a near one. This turns the filter from excluding
+            # to ranking: "Sales Engineer" surfacing low for a "developer"
+            # search is a far better failure than the 99% discard rate that
+            # literal-only matching produced.
+            family_overlap = sum(
+                1
+                for token in phrase_tokens
+                if _family_equivalents(token) & title_tokens
+            )
+            if family_overlap == len(phrase_tokens):
+                return 8
+            if len(phrase_tokens) >= 2 and family_overlap / len(phrase_tokens) >= 0.66:
+                return 6
         return 0
 
     def _location_score(
@@ -1112,6 +1127,35 @@ ROLE_TOKEN_ALIASES = {
     "analyste": "analyst",
     "analista": "analyst",
 }
+ROLE_FAMILIES: tuple[frozenset[str], ...] = (
+    # Words a job seeker uses interchangeably but boards do not. Applied AFTER
+    # ROLE_TOKEN_ALIASES, so these are canonical tokens.
+    #
+    # This exists because of a measured failure: across the same 181 listings,
+    # the keyword "developer" kept 1 and "engineer" kept 31. Remote boards title
+    # roles "Software Engineer"; somebody searching "developer" wants precisely
+    # those and saw almost nothing. See scripts/diagnose-relevance-filter.py.
+    frozenset({"developer", "engineer", "programmer", "coder"}),
+    frozenset({"analyst", "scientist"}),
+    frozenset({"devops", "sre", "platform", "infrastructure"}),
+    frozenset({"designer", "ux", "ui"}),
+    frozenset({"marketing", "growth"}),
+    frozenset({"support", "helpdesk"}),
+    frozenset({"accountant", "accounting", "comptable"}),
+    frozenset({"nurse", "infirmier"}),
+    frozenset({"teacher", "professeur", "enseignant"}),
+)
+
+ROLE_FAMILY_BY_TOKEN: dict[str, frozenset[str]] = {
+    token: family for family in ROLE_FAMILIES for token in family
+}
+
+
+def _family_equivalents(token: str) -> frozenset[str]:
+    """Tokens a seeker would accept in place of this one."""
+    return ROLE_FAMILY_BY_TOKEN.get(token, frozenset({token}))
+
+
 LOCATION_ALIASES = {
     "munich": ("munich", "munchen", "muenchen"),
     "bangalore": ("bangalore", "bengaluru"),

@@ -146,6 +146,41 @@ likely the right shape.
 **Sequencing consequence — confirmed, not proposed.** Fixing keyword matching precedes
 activating new sources. It is now **Stage 1.5** and it comes before Stage 2.
 
+### Stage 1.5 — DONE: role families (2026-08-04)
+
+`ROLE_FAMILIES` in `scrapling_runner.py` groups words a seeker uses
+interchangeably, applied after `ROLE_TOKEN_ALIASES` so it operates on canonical
+tokens. The existing alias map only normalised *translations*
+(`developpeur`→`developer`, `ingenieur`→`engineer`) and never related `developer`
+to `engineer`, so they shared no token and scored zero.
+
+Family matches score **below every literal tier** (8 and 6, against 20/14/10), so a
+real match always outranks a near one. That is the "rank, don't exclude" shape the
+Stage 0 diagnosis called for.
+
+Re-run of `scripts/diagnose-relevance-filter.py`, same three sources, same 181 listings:
+
+| probe | before | after |
+| --- | --- | --- |
+| keyword `developer` | 1 | **31** |
+| keyword `engineer` | 31 | 32 |
+| keyword + `remote-allowed` | 1 | **31** |
+| keyword + `country:France` + remote | 1 | **21** |
+| `country:France` only | 3 | 3 |
+| `country:France` + `remote-allowed` | 54 | 54 |
+
+The headline is not the 31× on `developer` — it is that `developer` (31) and
+`engineer` (32) now agree. A seeker's vocabulary no longer decides whether they see
+one result or thirty. Location rows are unchanged, so nothing was loosened that
+should not have been.
+
+Accepted cost, stated: "Sales Engineer" can now surface for a `developer` search,
+scored low. That is a far better failure than a 99% discard rate, and the score
+ordering keeps it beneath genuine matches.
+
+**Still open in Stage 1.5:** raising the per-source `limit=25` (`router.py:1197`,
+`:1202`), and the plan-based listing caps + pagination spec below.
+
 ### Third finding: production asks each source for 25 listings
 
 The 181 above is an artefact of the harness, which used `limit=100` against the three

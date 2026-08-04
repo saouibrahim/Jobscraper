@@ -223,6 +223,57 @@ class ScrapingUtilityTests(unittest.TestCase):
 
         self.assertEqual([job.title for job in filtered], ["Cybersecurity Intern"])
 
+    def test_developer_search_matches_engineer_titles(self):
+        """A seeker's vocabulary must not decide whether they see results.
+
+        Measured before this: across the same 181 live listings, "developer"
+        kept 1 and "engineer" kept 31 — boards title roles "Software Engineer",
+        so a developer search saw almost nothing. Family matching scores below
+        every literal tier, so a real match still outranks a near one.
+        """
+        source = SourceConfig(
+            source_type=SourceType.LEVER,
+            url="https://api.lever.co/v0/postings/example?mode=json",
+            metadata={"tags": ["keyword:developer"]},
+        )
+        runner = ScraplingJobRunner()
+        engineer = runner._raw_api_job(
+            source,
+            title="Senior Software Engineer",
+            company="Example",
+            location="Remote",
+            description="",
+            apply_url="https://example.com/eng",
+            raw={},
+        )
+        unrelated = runner._raw_api_job(
+            source,
+            title="Pastry Chef",
+            company="Example",
+            location="Remote",
+            description="",
+            apply_url="https://example.com/chef",
+            raw={},
+        )
+
+        _fetched, kept = runner._filter_jobs([engineer, unrelated], source)
+
+        self.assertEqual([job.title for job in kept], ["Senior Software Engineer"])
+
+    def test_literal_title_match_outranks_a_family_match(self):
+        """Family matching widens the net without reordering it."""
+        source = SourceConfig(
+            source_type=SourceType.LEVER,
+            url="https://api.lever.co/v0/postings/example?mode=json",
+            metadata={"tags": ["keyword:developer"]},
+        )
+        runner = ScraplingJobRunner()
+        literal = runner._role_match_score("developer", "backend developer", "")
+        family = runner._role_match_score("developer", "backend engineer", "")
+
+        self.assertGreater(literal, family)
+        self.assertGreater(family, 0)
+
     def test_filter_reports_what_was_fetched_not_just_what_survived(self):
         """A discarded listing must still be counted as fetched.
 
