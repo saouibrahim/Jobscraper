@@ -132,3 +132,6 @@ desktop.ini
 graphify-out/
 # Impeccable ephemeral decision-page state
 apps/web/.impeccable/questions/
+
+# Playwright MCP session artefacts (screenshots, snapshots, console logs)
+.playwright-mcp/

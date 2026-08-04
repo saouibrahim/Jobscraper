@@ -126,7 +126,7 @@ export default async function Home() {
               <span className="size-2.5 rounded-full bg-border" />
               <span className="size-2.5 rounded-full bg-border" />
               <span className="ml-3 rounded-lg bg-muted px-3 py-1 font-mono text-[11.5px] text-muted-foreground">
-                app.jobscraper.app/listings
+                dashboard.jobscraper.app/listings
               </span>
             </div>
 
