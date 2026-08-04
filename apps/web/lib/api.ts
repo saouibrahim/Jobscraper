@@ -468,8 +468,24 @@ function keywordSet(text: string): Set<string> {
   );
 }
 
+/**
+ * Mirrors `_normalized_text` in `scrapling_runner.py`, which decomposes to NFKD
+ * and drops combining marks.
+ *
+ * Without the decomposition step the `[^a-z0-9+#.]` class treats every accented
+ * character as a *separator* rather than folding it, so an accented word is not
+ * merely unmatched — it is split into fragments. "Cybersécurité" became
+ * "cybers curit", and a saved target of "cybersecurité" became "cybersecurit",
+ * which no longer matches even itself. That is why a French-language search
+ * reported thirteen listings found and rendered an empty table: the scraper
+ * matched them on properly folded text and this filter then rejected all
+ * thirteen. Role families could not help, because the tokens being compared
+ * were fragments rather than words.
+ */
 function normalizeText(value: string): string {
   return value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9+#.]+/g, " ")
     .replace(/\s+/g, " ")
