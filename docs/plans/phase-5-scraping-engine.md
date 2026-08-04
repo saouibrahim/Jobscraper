@@ -106,9 +106,63 @@ sources. Before drawing conclusions, this needs re-running across several profil
 including a deliberately broad one (no location, generic keyword) to separate "the filter
 is strict" from "the filter is broken".
 
-**Consequence for sequencing:** a filter-diagnosis stage should probably precede activating
-new sources. Proposed as new **Stage 1.5**, before Stage 2, to be confirmed after the
-multi-profile re-run.
+### Filter diagnosis — the 99% is mostly the filter (2026-08-04)
+
+`scripts/diagnose-relevance-filter.py` fetches once per source, then replays the **same**
+listings through `_filter_jobs` under different tag sets, so any collapse is attributable to
+the dimension added rather than to a different sample.
+
+| probe | remotive | remoteok | jobicy | total |
+| --- | --- | --- | --- | --- |
+| no filters at all | 31/31 | 100/100 | 50/50 | **181** |
+| keyword only: `developer` | 1/31 | 0/100 | 0/50 | **1** |
+| keyword only: `engineer` | 16/31 | 3/100 | 12/50 | **31** |
+| keyword + `remote-allowed` | 1/31 | 0/100 | 0/50 | 1 |
+| keyword + `country:France` | 0/31 | 0/100 | 0/50 | 0 |
+| keyword + `country:France` + remote | 1/31 | 0/100 | 0/50 | 1 |
+| `country:France` only | 2/31 | 1/100 | 0/50 | 3 |
+| `country:France` + `remote-allowed` | 22/31 | 15/100 | 17/50 | **54** |
+| `city:Paris` only | 0/31 | 0/100 | 0/50 | 0 |
+
+**The filter is not structurally broken.** It responds coherently to every dimension, and
+location behaves correctly — `country:France` alone yields 3, adding `remote-allowed`
+yields 54, which is exactly right for remote boards whose roles are not tied to France.
+
+**Keyword matching is the defect, and it is a big one.** On the *same 181 listings*,
+`developer` keeps **1** and `engineer` keeps **31**. A thirty-one-fold difference between
+two words a job seeker uses interchangeably. Remote boards title roles "Software Engineer",
+"Backend Engineer"; someone searching "developer" wants exactly those and sees almost
+nothing. The match is literal substring — no stemming, no synonyms, no role families.
+
+**Answering the question directly:** not the sources. A user's own words decide whether
+they see 1 result or 31, and the difference is vocabulary, not availability. Adding sources
+multiplies a number that keyword literalism is holding near zero.
+
+**Second finding:** keyword AND location together collapse to ~0 in every combination. The
+dimensions appear to intersect rather than rank, so precision in two dimensions at once is
+near-fatal. Worth confirming — a scoring model that *ranks* rather than *excludes* is
+likely the right shape.
+
+**Sequencing consequence — confirmed, not proposed.** Fixing keyword matching precedes
+activating new sources. It is now **Stage 1.5** and it comes before Stage 2.
+
+---
+
+## Crawl policy decisions (user, 2026-08-04)
+
+Settled for Stage 2:
+
+1. **Honest identification.** A real User-Agent naming the bot with a contact URL.
+2. **Crawl-delay honoured, capped at 5 seconds.** Longer requested delays are clamped.
+3. **robots.txt is the sole gate.** A site whose robots.txt permits crawling is in scope,
+   without a separate check of its Terms of Service.
+
+On (3): I recommended requiring both, on the grounds that scraping against an explicit ToS
+prohibition is the fact pattern behind most scraping litigation, and that a pre-launch
+French company carries that risk badly. The user considered it and chose robots.txt alone.
+Recorded so the decision is visible and revisitable, not to relitigate it — it is a business
+risk call and it is theirs. Sites that block the honest User-Agent from (1) drop out
+naturally.
 
 ---
 
