@@ -59,6 +59,30 @@ filters" with a link that widens them.
 
 </details>
 
+### 1.1b Relevance is implemented twice, and the strict copy wins
+**Partly fixed; the architecture is still wrong.**
+
+`isRelevantToPreferences` in `apps/web/lib/api.ts` re-filters listings in the browser
+after the scraper has already filtered them. Two independent implementations of "is this
+listing relevant", and the user only ever sees the stricter of the two.
+
+That produced the reported bug: a run said **"8 listings found" above an empty table**.
+The scraper, with role families, correctly kept eight "Software Engineer" listings for a
+`developer` search; the browser filter had no alias or family layer at all — not even the
+translation aliases the scraper has had for months — so it discarded all eight. Nothing was
+broken server-side, and every server-side fix left the symptom untouched.
+
+The client filter now mirrors `ROLE_TOKEN_ALIASES` and `ROLE_FAMILIES`, which fixes the
+symptom. **It does not fix the cause.** Two hand-synced copies of the same rules will
+diverge again the moment either side changes.
+
+*The real fix:* `/v1/jobs` filters by the caller's preferences server-side, and this
+function is deleted. It exists because `/v1/jobs` returns every job for the tenant,
+including ones from earlier searches under different preferences — so deleting it today
+would flood the table with stale results. Move the filter, then remove it.
+
+*Done when:* there is exactly one implementation of relevance in the codebase.
+
 ### 1.2 `getDashboardData()` is a stub, so SSR contributes nothing
 `apps/web/lib/api.ts` always returns `mode: "loading"` with empty data. Every workspace
 page server-renders an empty shell and then refetches everything on the client. The

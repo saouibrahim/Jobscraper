@@ -294,7 +294,10 @@ function isRelevantToPreferences(job: ApiJob, preferences: ApiPreferences): bool
     }
     const targetTokens = roleTokens(normalizedTarget);
     const titleTokens = new Set(roleTokens(title));
-    return targetTokens.length > 0 && targetTokens.every((token) => titleTokens.has(token));
+    return (
+      targetTokens.length > 0 &&
+      targetTokens.every((token) => tokenSatisfiedBy(token, titleTokens))
+    );
   });
   const skillHits = preferences.skills.filter((skill) => containsPhrase(searchable, keywordSet(searchable), skill));
   const skillInTitle = preferences.skills.some((skill) => containsPhrase(title, keywordSet(title), skill));
@@ -319,9 +322,84 @@ function isRelevantToPreferences(job: ApiJob, preferences: ApiPreferences): bool
   });
 }
 
+/**
+ * Mirrors `ROLE_TOKEN_ALIASES` and `ROLE_FAMILIES` in
+ * `services/scraper/app/jobscraper_scraper/scrapling_runner.py`.
+ *
+ * The duplication is the real defect and is tracked in docs/BACKLOG.md. Two
+ * independent implementations of "is this listing relevant" — one in the
+ * scraper, one here — are guaranteed to disagree, and the user only ever sees
+ * the stricter of the two. That is precisely what happened: the scraper kept
+ * eight "Software Engineer" listings for a "developer" search and this filter
+ * discarded all eight, so a run reported "8 listings found" above an empty
+ * table.
+ *
+ * Kept in sync by hand until `/v1/jobs` filters by preferences server-side and
+ * this filter can be deleted outright.
+ */
+const roleTokenAliases: Record<string, string> = {
+  cybersecurity: "security",
+  cyber: "security",
+  infosec: "security",
+  securite: "security",
+  pentester: "penetration",
+  pentesting: "penetration",
+  offensive: "penetration",
+  backend: "backend",
+  back: "backend",
+  server: "backend",
+  ml: "machine",
+  ai: "machine",
+  ingenieur: "engineer",
+  ingeniero: "engineer",
+  entwickler: "developer",
+  developpeur: "developer",
+  analyste: "analyst",
+  analista: "analyst"
+};
+
+const roleFamilies: readonly (readonly string[])[] = [
+  ["developer", "engineer", "programmer", "coder"],
+  ["analyst", "scientist"],
+  ["devops", "sre", "platform", "infrastructure"],
+  ["designer", "ux", "ui"],
+  ["marketing", "growth"],
+  ["support", "helpdesk"],
+  ["accountant", "accounting", "comptable"],
+  ["nurse", "infirmier"],
+  ["teacher", "professeur", "enseignant"]
+];
+
+const roleFamilyByToken = new Map<string, ReadonlySet<string>>(
+  roleFamilies.flatMap((family) => {
+    const set = new Set(family);
+    return family.map((token) => [token, set] as const);
+  })
+);
+
 function roleTokens(value: string): string[] {
   const generic = new Set(["and", "associate", "intern", "internship", "junior", "lead", "mid", "senior"]);
-  return value.split(" ").filter((token) => token.length >= 3 && !generic.has(token));
+  return value
+    .split(" ")
+    .filter((token) => (token.length >= 3 || token in roleTokenAliases) && !generic.has(token))
+    .map((token) => roleTokenAliases[token] ?? token);
+}
+
+/** Whether any token in the title would satisfy this target token. */
+function tokenSatisfiedBy(token: string, titleTokens: ReadonlySet<string>): boolean {
+  if (titleTokens.has(token)) {
+    return true;
+  }
+  const family = roleFamilyByToken.get(token);
+  if (!family) {
+    return false;
+  }
+  for (const equivalent of family) {
+    if (titleTokens.has(equivalent)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function selectResumeForMatching(resumes: ApiResume[]): ApiResume | null {
