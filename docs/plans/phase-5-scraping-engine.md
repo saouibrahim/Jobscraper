@@ -146,6 +146,26 @@ likely the right shape.
 **Sequencing consequence — confirmed, not proposed.** Fixing keyword matching precedes
 activating new sources. It is now **Stage 1.5** and it comes before Stage 2.
 
+### Third finding: production asks each source for 25 listings
+
+The 181 above is an artefact of the harness, which used `limit=100` against the three
+no-credential sources. Two numbers matter more:
+
+- **`remoteok` returned exactly 100** — it hit the harness cap, so it had more to give.
+  `remotive` (31) and `jobicy` (50) returned less than asked and were not capped.
+- **The job-search path hardcodes `limit=25`** — `router.py:1197` and `:1202`. That is the
+  path a user actually triggers.
+
+So the real production ceiling is 25 × active sources, not what the sources hold. Against
+~19 catalog entries that is a few hundred listings fetched, then the keyword filter removes
+most of what survives. Two independent ceilings compound: a low per-source ask, and a
+literal keyword match.
+
+Raising the limit is a one-line change and is *not* obviously correct on its own — more
+listings through a 99% filter is mostly wasted fetch and storage. It belongs with Stage 1.5,
+where the filter stops discarding good matches, and it wants the cost measured, since fetch
+volume drives the DigitalOcean bill that Stage 5's gate turns on.
+
 ---
 
 ## Crawl policy decisions (user, 2026-08-04)
