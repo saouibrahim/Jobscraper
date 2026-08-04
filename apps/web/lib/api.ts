@@ -61,6 +61,15 @@ export type DashboardAnalytics = {
 export type DashboardData = {
   sources: JobSource[];
   listings: JobListing[];
+  /**
+   * Listings the API returned that `isRelevantToPreferences` then removed.
+   *
+   * Without this, "the API returned nothing" and "the browser filtered
+   * everything away" are indistinguishable on screen — both render an empty
+   * table under a run that reports listings found. That ambiguity has now cost
+   * three wrong diagnoses, so the number is carried rather than discarded.
+   */
+  listingsHiddenByPreferences: number;
   applications: ApplicationCard[];
   analytics: DashboardAnalytics;
   setup: {
@@ -162,6 +171,7 @@ export type ApiPreferences = {
 export const emptyDashboardData: DashboardData = {
   sources: [],
   listings: [],
+  listingsHiddenByPreferences: 0,
   applications: [],
   setup: {
     hasAnalyzedCv: false,
@@ -242,6 +252,7 @@ export function composeDashboardData(
       listingCount: source.total_jobs_discovered,
       successRate: source.is_active ? 96 : 0
     })),
+    listingsHiddenByPreferences: Math.max(0, jobs.length - relevantJobs.length),
     listings: relevantJobs.map((job) => ({
       id: job.id,
       title: job.title,

@@ -490,7 +490,9 @@
     "showAll": "Show all listings",
     "scrapeFinishedNoMatches": "Search finished. {sources} job site(s) were checked and nothing matched your current roles and locations — widen them in Preferences to see more.",
     "scrapeFinishedAllFiltered": "We checked {sources} site(s) and fetched {fetched} listing(s), but none matched your filters. Widen them to see more.",
-    "widenFilters": "Widen my filters"
+    "widenFilters": "Widen my filters",
+    "hiddenByPreferencesTitle": "Your preferences hid every result",
+    "hiddenByPreferencesBody": "This search found {count} listing(s), but none matched your saved job titles, skills or locations closely enough to show. Widen your preferences to see them."
   },
   "Applications": {
     "eyebrow": "Applications",

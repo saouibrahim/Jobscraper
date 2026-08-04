@@ -32,6 +32,8 @@ import Link from "next/link";
 
 type ListingsTableProps = {
   listings: JobListing[];
+  /** Listings the API returned that the client-side preference filter removed. */
+  hiddenByPreferences?: number;
   activeRunId?: string | null;
   onChanged?: () => void | Promise<void>;
 };
@@ -52,7 +54,12 @@ const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 /** Floor between full workspace refetches while a scrape is running. */
 const runSyncIntervalMs = 10_000;
 
-export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTableProps) {
+export function ListingsTable({
+  listings,
+  hiddenByPreferences = 0,
+  activeRunId,
+  onChanged
+}: ListingsTableProps) {
   const t = useTranslations("Listings");
   const format = useFormatter();
   const { notify } = useAppFeedback();
@@ -566,6 +573,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         ))}
         {filteredListings.length === 0 ? (
           <ListingsEmptyState
+            hiddenByPreferences={hiddenByPreferences}
             total={rows.length}
             isFiltered={activeFilter !== "all"}
             onShowAll={() => setActiveFilter("all")}
@@ -705,6 +713,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         </TableWrapper>
         {filteredListings.length === 0 ? (
           <ListingsEmptyState
+            hiddenByPreferences={hiddenByPreferences}
             total={rows.length}
             isFiltered={activeFilter !== "all"}
             onShowAll={() => setActiveFilter("all")}
@@ -779,13 +788,35 @@ function runCompletionMessage(
 function ListingsEmptyState({
   total,
   isFiltered,
+  hiddenByPreferences,
   onShowAll
 }: {
   total: number;
   isFiltered: boolean;
+  hiddenByPreferences: number;
   onShowAll: () => void;
 }) {
   const t = useTranslations("Listings");
+
+  // The third cause, and the one that has been mistaken for a broken scraper:
+  // the API returned listings and `isRelevantToPreferences` removed all of
+  // them. On screen that was indistinguishable from "nothing was found", under
+  // a run banner reporting a count. Name it.
+  if (total === 0 && hiddenByPreferences > 0) {
+    return (
+      <EmptyState
+        className="border-0 shadow-none"
+        icon={Filter}
+        title={t("hiddenByPreferencesTitle")}
+        description={t("hiddenByPreferencesBody", { count: hiddenByPreferences })}
+        action={
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/app/job-preferences">{t("widenFilters")}</Link>
+          </Button>
+        }
+      />
+    );
+  }
 
   // An empty result has two very different causes, and showing one message for
   // both is why a working filter read as a broken product.

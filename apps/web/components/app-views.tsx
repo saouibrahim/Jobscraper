@@ -55,6 +55,7 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
         <ListingsTable
           key={activeRunId ?? "idle"}
           listings={dashboard.data.listings}
+          hiddenByPreferences={dashboard.data.listingsHiddenByPreferences}
           activeRunId={activeRunId}
           onChanged={refresh}
         />
