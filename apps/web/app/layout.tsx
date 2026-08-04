@@ -58,8 +58,11 @@ export async function generateMetadata(): Promise<Metadata> {
       description: t("description")
     },
     icons: {
-      icon: "/brand/jobscraper-mark.png",
-      apple: "/brand/jobscraper-mark.png"
+      // The light variant for both: the mark is transparent and sits on
+      // primary blue, which holds up against light and dark browser chrome
+      // alike. A favicon cannot follow the app's theme class.
+      icon: "/brand/jobscraper-mark-light.png",
+      apple: "/brand/jobscraper-mark-light.png"
     }
   };
 }
