@@ -713,7 +713,19 @@ function sanitizedApiError(error: unknown) {
   const message = redactSentryMessage(
     error instanceof Error ? error.message : "Unable to reach API"
   );
-  const safeError = new Error(message || "Unable to reach API");
+  const text = message || "Unable to reach API";
+
+  // Redact the message, keep the type. This previously returned a plain Error
+  // that merely copied `name`, which silently destroyed `status` and broke
+  // `instanceof ApiRequestError` for every caller. `isForbiddenResult` could
+  // therefore never recognise a 403, so the expected Pro-only 403 on
+  // /v1/applications/kanban read as a genuine failure and every free tenant
+  // was shown "part of your workspace could not be loaded (applications)".
+  if (error instanceof ApiRequestError) {
+    return new ApiRequestError(text, error.status);
+  }
+
+  const safeError = new Error(text);
   safeError.name = error instanceof Error ? error.name : "ApiError";
   return safeError;
 }

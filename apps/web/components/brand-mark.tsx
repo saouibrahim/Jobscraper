@@ -16,27 +16,28 @@ import { cn } from "@/lib/utils";
  * them, which works because `darkMode` is class-based.
  */
 export function BrandMark({ compact = false }: { compact?: boolean }) {
-  const size = compact ? "h-9 w-9" : "h-10 w-10";
+  // Sized by height, width follows the glyph. A square box would pad a narrow
+  // comma with canvas on both sides, so the visual gap to the wordmark would be
+  // the real gap plus that padding — which read as the mark floating away from
+  // the title rather than sitting against it.
+  const size = compact ? "h-6" : "h-7";
 
   return (
-    <span
-      className={cn("relative inline-flex shrink-0 items-center justify-center", size)}
-      aria-hidden="true"
-    >
+    <span className={cn("relative inline-flex shrink-0 items-center", size)} aria-hidden="true">
       <Image
-        src="/brand/jobscraper-mark-light.png"
+        src="/brand/jobscraper-glyph-light.png"
         alt=""
-        width={512}
+        width={337}
         height={512}
-        className="h-full w-full object-contain dark:hidden"
+        className="h-full w-auto dark:hidden"
         priority
       />
       <Image
-        src="/brand/jobscraper-mark-dark.png"
+        src="/brand/jobscraper-glyph-dark.png"
         alt=""
-        width={512}
+        width={337}
         height={512}
-        className="hidden h-full w-full object-contain dark:block"
+        className="hidden h-full w-auto dark:block"
         priority
       />
     </span>

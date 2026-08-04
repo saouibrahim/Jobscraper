@@ -94,7 +94,7 @@ function SidebarBody({ inSheet = false }: { inSheet?: boolean }) {
         <Link
           href="/app"
           aria-label={t("home")}
-          className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-card"
+          className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-card"
         >
           <BrandMark compact />
           <span className={cn("min-w-0", inSheet ? "block" : "hidden xl:block")}>
