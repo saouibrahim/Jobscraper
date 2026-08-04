@@ -492,7 +492,18 @@
     "scrapeFinishedAllFiltered": "Nous avons consulté {sources} site(s) et récupéré {fetched} offre(s), mais aucune ne correspond à vos critères. Élargissez-les pour voir plus de résultats.",
     "widenFilters": "Élargir mes critères",
     "hiddenByPreferencesTitle": "Vos préférences ont masqué tous les résultats",
-    "hiddenByPreferencesBody": "Cette recherche a trouvé {count} offre(s), mais aucune ne correspondait d'assez près à vos intitulés, compétences ou lieux enregistrés. Élargissez vos préférences pour les voir."
+    "hiddenByPreferencesBody": "Cette recherche a trouvé {count} offre(s), mais aucune ne correspondait d'assez près à vos intitulés, compétences ou lieux enregistrés. Élargissez vos préférences pour les voir.",
+    "inbox": "À traiter",
+    "inboxClearedTitle": "Boîte de réception vide",
+    "inboxClearedBody": "Vous avez traité toutes les offres. {count, plural, one {# offre vous attend} other {# offres vous attendent}} dans Enregistrées et Candidatures envoyées. Lancez une nouvelle recherche quand vous en voulez d'autres.",
+    "viewSaved": "Voir les offres enregistrées",
+    "pagination": "Pages d'offres",
+    "pageRange": "Affichage de {from} à {to} sur {total}",
+    "pageOf": "Page {page} sur {pageCount}",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "previousPage": "Aller à la page précédente des offres",
+    "nextPage": "Aller à la page suivante des offres"
   },
   "Applications": {
     "eyebrow": "Candidatures",

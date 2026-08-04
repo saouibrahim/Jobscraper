@@ -1176,18 +1176,83 @@ async def _execute_scrape_run(
 LISTING_VISIBILITY_LIMITS = {"starter": 10, "growth": 200, "scale": 200}
 DEFAULT_LISTING_VISIBILITY_LIMIT = 10
 
+# Which plans get the draining inbox, where a saved or applied listing leaves
+# the main list and lives in Saved or Applied instead.
+#
+# Pro-only by the user's decision. The Application Tracker is Pro-gated, so a
+# free tenant cannot mark anything applied — half the lifecycle is unreachable
+# for them, and a list that drained on save alone would read as listings going
+# missing rather than as a queue being worked through.
+LISTING_LIFECYCLE_PLANS = {"growth", "scale"}
+
+
+def _current_plan(repo: InMemoryRepository) -> str | None:
+    """The caller's plan. None means platform admin: uncapped, every surface on."""
+    user = repo.get_me()
+    if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+        return None
+    tenant = repo.get_tenant(user.tenant_id)
+    return getattr(tenant.plan, "value", str(tenant.plan))
+
 
 def _visible_listing_limit(repo: InMemoryRepository) -> int | None:
     """None means uncapped (platform admins, so support can see everything)."""
     try:
-        user = repo.get_me()
-        if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
-            return None
-        tenant = repo.get_tenant(user.tenant_id)
+        plan = _current_plan(repo)
     except Exception:  # noqa: BLE001 - a lookup failure must not hide every listing
         return DEFAULT_LISTING_VISIBILITY_LIMIT
-    plan = getattr(tenant.plan, "value", str(tenant.plan))
+    if plan is None:
+        return None
     return LISTING_VISIBILITY_LIMITS.get(plan, DEFAULT_LISTING_VISIBILITY_LIMIT)
+
+
+def _has_listing_lifecycle(repo: InMemoryRepository) -> bool:
+    try:
+        plan = _current_plan(repo)
+    except Exception:  # noqa: BLE001 - fail safe towards nothing disappearing
+        return False
+    return plan is None or plan in LISTING_LIFECYCLE_PLANS
+
+
+def _actioned_job_ids(repo: InMemoryRepository, tenant_id: str | None) -> set[str]:
+    """Jobs the caller has already acted on: bookmarked, or tracked as an application.
+
+    Read from both because they are written at different tiers. Saving posts a
+    bookmark and *also* attempts a wishlist application, but the application
+    half 403s for a free tenant, so bookmarks are the only cross-tier record of
+    "saved". Each lookup fails independently: losing one must not silently
+    promote every actioned listing back into the inbox.
+    """
+    actioned: set[str] = set()
+    try:
+        actioned.update(bookmark.job_id for bookmark in repo.list_bookmarks(tenant_id=tenant_id))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        actioned.update(
+            application.job_id for application in repo.list_applications(tenant_id=tenant_id)
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return actioned
+
+
+def _inbox_first(
+    jobs: list[JobRead], actioned: set[str], limit: int | None
+) -> list[JobRead]:
+    """Cap the *inbox*, not the pool, then return the actioned listings uncapped.
+
+    Applying the cap to the pool would be self-defeating: a saved listing keeps
+    its CV score, so it would hold its place in the top N forever and the inbox
+    would shrink towards empty with no way to refill. Acting on a listing has
+    to free the slot it occupied.
+
+    Actioned listings are still returned, because the Saved and Applied views
+    render from this same collection — they are moved, not hidden.
+    """
+    inbox = [job for job in jobs if job.id not in actioned]
+    kept = [job for job in jobs if job.id in actioned]
+    return _best_matches_first(inbox, limit) + _best_matches_first(kept, None)
 
 
 def _best_matches_first(jobs: list[JobRead], limit: int | None) -> list[JobRead]:
@@ -1389,13 +1454,17 @@ def list_jobs(
     remote: bool | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[JobRead]:
+    scope = _tenant_scope(repo, tenant_id)
     jobs = repo.list_jobs(
-        tenant_id=_tenant_scope(repo, tenant_id),
+        tenant_id=scope,
         query=query,
         source_id=source_id,
         remote=remote,
     )
-    return _best_matches_first(jobs, _visible_listing_limit(repo))
+    limit = _visible_listing_limit(repo)
+    if not _has_listing_lifecycle(repo):
+        return _best_matches_first(jobs, limit)
+    return _inbox_first(jobs, _actioned_job_ids(repo, scope), limit)
 
 
 @router.post(
