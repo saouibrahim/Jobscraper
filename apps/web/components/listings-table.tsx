@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { ApplicationStage, JobListing, JobListingStage } from "@/lib/api";
 import { errorDetail, reportSupportEvent } from "@/lib/support";
+import Link from "next/link";
 
 type ListingsTableProps = {
   listings: JobListing[];
@@ -38,6 +39,8 @@ type ListingsTableProps = {
 type JobSearchProgress = {
   status: JobSearchRunStatus;
   jobsFound: number;
+  /** Pre-filter count. jobsFetched > jobsFound means the filter did the discarding. */
+  jobsFetched: number;
   coverageCount: number;
 };
 
@@ -84,6 +87,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
         setJobSearchProgress({
           status: run.status,
           jobsFound: run.jobs_found,
+          jobsFetched: run.jobs_fetched ?? 0,
           coverageCount: run.coverage_count
         });
 
@@ -180,6 +184,7 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
       setJobSearchProgress({
         status: run.status,
         jobsFound: 0,
+        jobsFetched: 0,
         coverageCount: run.coverage_count
       });
       setCurrentRunId(run.scrape_run_id);
@@ -464,7 +469,22 @@ export function ListingsTable({ listings, activeRunId, onChanged }: ListingsTabl
       </Dialog>
 
       {status ? (
-        <Alert variant="info" className="m-5 mb-0">
+        <Alert
+          variant="info"
+          className="m-5 mb-0"
+          // Telling someone to widen their filters without a way to do it is
+          // advice, not a fix. Derived from run state rather than held in its
+          // own state, so it cannot drift out of sync with the message.
+          action={
+            jobSearchProgress?.status === "completed" &&
+            jobSearchProgress.jobsFound === 0 &&
+            jobSearchProgress.jobsFetched > 0 ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/app/job-preferences">{t("widenFilters")}</Link>
+              </Button>
+            ) : undefined
+          }
+        >
           {status}
         </Alert>
       ) : null}

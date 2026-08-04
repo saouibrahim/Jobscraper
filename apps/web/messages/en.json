@@ -488,7 +488,8 @@
     "noFilterMatchesBody": "You have {count, plural, one {# listing} other {# listings}} saved. Switch back to All to see them.",
     "showAll": "Show all listings",
     "scrapeFinishedNoMatches": "Search finished. {sources} job site(s) were checked and nothing matched your current roles and locations — widen them in Preferences to see more.",
-    "scrapeFinishedAllFiltered": "We checked {sources} site(s) and fetched {fetched} listing(s), but none matched your filters. Widen them to see more."
+    "scrapeFinishedAllFiltered": "We checked {sources} site(s) and fetched {fetched} listing(s), but none matched your filters. Widen them to see more.",
+    "widenFilters": "Widen my filters"
   },
   "Applications": {
     "eyebrow": "Applications",
