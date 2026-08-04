@@ -83,3 +83,34 @@ user is already gathering: per-run infrastructure cost, ad revenue per free user
 expected retention. `apps/web/lib/pricing.ts` records that 14,98 EUR is provisional pending
 exactly that study. Do the cost model first; it answers this question and the Stage 5 gate
 together.
+
+---
+
+## 4. The Pro value proposition reads as weak — user, 2026-08-04
+
+The user, looking at their own pricing page: *"I am starting to see as if its not worth it
+to get the pro version."*
+
+Take that seriously. If the person who built it cannot see the case, a visitor with fifteen
+seconds certainly cannot.
+
+**The diagnosis is probably not the copy.** Pro today advertises monitoring, broader
+coverage, no ads, CV scoring, priority support and the Application Tracker. Rewriting those
+bullets harder will not help, because the differences a job seeker would actually pay for
+are the ones not built yet:
+
+- ~200 listings versus 10 (§ the listing-limits spec in
+  `docs/plans/phase-5-scraping-engine.md` Stage 1.5)
+- free tier limited to the *best* matches by CV score, so the cap feels like curation rather
+  than a wall
+- pagination, so 200 is browsable rather than a dump
+
+Until those ship, the honest Pro pitch is "the same product with fewer restrictions", which
+is a weak thing to charge for. Once they ship, the pitch is "we search everything and rank
+it against your CV" — a different claim entirely.
+
+**So the sequencing is: build the differentiator, then write the copy.** Doing it the other
+way round produces marketing the product cannot honour, which is worse than plain copy.
+
+Revisit alongside the cost study, since the same work decides both what Pro *is* and what it
+should cost.
