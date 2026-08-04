@@ -166,6 +166,34 @@ listings through a 99% filter is mostly wasted fetch and storage. It belongs wit
 where the filter stops discarding good matches, and it wants the cost measured, since fetch
 volume drives the DigitalOcean bill that Stage 5's gate turns on.
 
+### Stage 1.5 also carries a product spec (user, 2026-08-04)
+
+Plan-based listing limits, specified alongside the filter fix because the two share the
+same code path. **Intent: the free tier should feel good but finite, so Pro is the obvious
+upgrade — not broken.**
+
+**Pro:** no 25-cap; target ~**200 listings** per search, **paginated 10 per page**.
+**Free:** capped at **10 total**, and those 10 must be the **highest CV-correlation
+scores** — the best matches, not the first ten found.
+**Both:** a listing that is **saved or applied to leaves the main list** and lives in Saved
+or Applied. The main list is only what the user has not acted on, and it drains as they work.
+
+Not a config change, for four reasons:
+
+1. The existing `limit=25` is *per source, at fetch time*. This spec caps *listings shown to
+   a user*, post-aggregation and post-scoring — a different axis entirely.
+2. "Best 10 by CV score" requires ranking across the whole run.
+   `repo.score_jobs_for_current_profile` currently runs per source inside the loop, so a
+   global top-10 does not exist yet.
+3. Lifecycle removal touches the Application Tracker, which is **Pro-only** — so what
+   "applied" means for a free user needs deciding.
+4. Pagination needs an API contract (offset/limit or cursor); the listings view renders a
+   single unpaginated table today.
+
+**Ask before building:** is 200 per run or in total? Does the free 10 refresh per search or
+per day? Can a free user mark "applied" without a tracker? Is dismissal from the main list
+permanent?
+
 ---
 
 ## Crawl policy decisions (user, 2026-08-04)
