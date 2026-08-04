@@ -38,6 +38,14 @@ before work starts on it.**
 
 ## 1. Open defects
 
+### ~~1.1 Zero-match scrapes report no pre-filter count~~ — CLOSED 2026-08-04
+Fixed across Phase 5 Stage 1 (`1915c6c`, `06a944c`, `e141d18`, `d007c53`). The count was
+not merely unreported — `_filter_jobs` returned only survivors, so it was destroyed at the
+boundary. It now travels scraper → API → browser, and a completed run that saved nothing
+distinguishes "the sources returned nothing" from "the filter discarded everything".
+
+<details><summary>Original entry</summary>
+
 ### 1.1 Zero-match scrapes report no pre-filter count
 **Half fixed.** The UI now distinguishes "no listings yet" from "your filters excluded
 everything", and a completed run with nothing saved names the sites it checked rather than
@@ -48,6 +56,8 @@ user cannot tell a broken source from a narrow filter.
 *Needs:* a pre-filter count on the run record, surfaced as "N fetched, 0 matched your
 filters" with a link that widens them.
 *Done when:* a run that fetches and discards shows both numbers.
+
+</details>
 
 ### 1.2 `getDashboardData()` is a stub, so SSR contributes nothing
 `apps/web/lib/api.ts` always returns `mode: "loading"` with empty data. Every workspace
