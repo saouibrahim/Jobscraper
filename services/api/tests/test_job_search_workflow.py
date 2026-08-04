@@ -1037,6 +1037,51 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_free_plan_sees_only_the_best_cv_matches(self) -> None:
+        """The free cap must be a curated slice, not the first N found.
+
+        This is the Pro differentiator. A free tier that shows ten arbitrary
+        listings reads as a broken product; ten best-fit listings read as a
+        preview of one that works.
+        """
+        from app.api.v1.router import (
+            LISTING_VISIBILITY_LIMITS,
+            _best_matches_first,
+        )
+
+        class _Job:
+            def __init__(self, title: str, score: float | None) -> None:
+                self.title = title
+                self.ai_score = score
+
+        jobs = [
+            _Job("weak", 0.10),
+            _Job("unscored", None),
+            _Job("best", 0.95),
+            _Job("good", 0.60),
+        ]
+
+        free_cap = LISTING_VISIBILITY_LIMITS["starter"]
+        pro_cap = LISTING_VISIBILITY_LIMITS["growth"]
+        self.assertLess(free_cap, pro_cap)
+
+        top_two = _best_matches_first(jobs, 2)
+        self.assertEqual([job.title for job in top_two], ["best", "good"])
+
+        # Unscored listings rank last but are not discarded.
+        self.assertEqual(
+            [job.title for job in _best_matches_first(jobs, None)],
+            ["best", "good", "weak", "unscored"],
+        )
+
+    def test_fetch_budget_is_larger_for_paid_plans(self) -> None:
+        from app.api.v1.router import DEFAULT_SOURCE_FETCH_LIMIT, SOURCE_FETCH_LIMITS
+
+        self.assertGreater(SOURCE_FETCH_LIMITS["growth"], SOURCE_FETCH_LIMITS["starter"])
+        # The old hardcoded ceiling was 25 for everyone.
+        self.assertGreater(SOURCE_FETCH_LIMITS["starter"], 25)
+        self.assertEqual(DEFAULT_SOURCE_FETCH_LIMIT, SOURCE_FETCH_LIMITS["starter"])
+
     def test_customer_cannot_self_upgrade_through_tenant_update(self) -> None:
         from app.config import settings
 

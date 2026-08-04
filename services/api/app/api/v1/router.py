@@ -1166,6 +1166,63 @@ async def _execute_scrape_run(
     return repo.complete_scrape_run(run.id, jobs_discovered=len(jobs))
 
 
+# How many listings a plan may see. The free tier is capped at the BEST matches
+# by CV score rather than the first found: a free user should see the product
+# working well, just not much of it — a wall reads as broken, a curated ten
+# reads as a preview.
+#
+# This is the Pro differentiator. Until it existed, Pro was "the same product
+# with fewer restrictions", which is a weak thing to charge for.
+LISTING_VISIBILITY_LIMITS = {"starter": 10, "growth": 200, "scale": 200}
+DEFAULT_LISTING_VISIBILITY_LIMIT = 10
+
+
+def _visible_listing_limit(repo: InMemoryRepository) -> int | None:
+    """None means uncapped (platform admins, so support can see everything)."""
+    try:
+        user = repo.get_me()
+        if "platform:admin" in user.permissions or user.email.lower() in _platform_admin_emails():
+            return None
+        tenant = repo.get_tenant(user.tenant_id)
+    except Exception:  # noqa: BLE001 - a lookup failure must not hide every listing
+        return DEFAULT_LISTING_VISIBILITY_LIMIT
+    plan = getattr(tenant.plan, "value", str(tenant.plan))
+    return LISTING_VISIBILITY_LIMITS.get(plan, DEFAULT_LISTING_VISIBILITY_LIMIT)
+
+
+def _best_matches_first(jobs: list[JobRead], limit: int | None) -> list[JobRead]:
+    """Rank by CV fit, then truncate. Unscored listings sort last but stay eligible.
+
+    Ranking has to happen across the whole result, not per source: scoring runs
+    inside the per-source loop during a run, so a global "best ten" does not
+    otherwise exist.
+    """
+    ranked = sorted(jobs, key=lambda job: (job.ai_score is None, -(job.ai_score or 0.0)))
+    return ranked if limit is None else ranked[:limit]
+
+
+# Per-source fetch budget. Was a hardcoded 25 for everyone, which capped a run
+# at 25 x sources regardless of what the sources held — a ceiling unrelated to
+# coverage. Raising it only became worthwhile once role-family matching stopped
+# the relevance filter discarding ~99% of what was fetched (Stage 1.5); before
+# that, a bigger fetch bought more discards and a bigger bill.
+#
+# Plan-aware because fetch volume is the cost driver: a free tenant is shown a
+# small ranked slice, so fetching Pro-sized volumes for them would be spending
+# DigitalOcean CPU on listings nobody will see.
+SOURCE_FETCH_LIMITS = {"starter": 40, "growth": 120, "scale": 120}
+DEFAULT_SOURCE_FETCH_LIMIT = 40
+
+
+def _source_fetch_limit(repo: InMemoryRepository, tenant_id: str) -> int:
+    try:
+        tenant = repo.get_tenant(tenant_id)
+    except Exception:  # noqa: BLE001 - budget must never fail a run
+        return DEFAULT_SOURCE_FETCH_LIMIT
+    plan = getattr(tenant.plan, "value", str(tenant.plan))
+    return SOURCE_FETCH_LIMITS.get(plan, DEFAULT_SOURCE_FETCH_LIMIT)
+
+
 async def _execute_job_search_run(
     repo: InMemoryRepository,
     run_id: str,
@@ -1189,18 +1246,21 @@ async def _execute_job_search_run(
         return
 
     unexpected_exception: Exception | None = None
+    fetch_limit = _source_fetch_limit(repo, tenant_id)
 
     try:
         for source_id in run.source_ids:
             source = repo.get_source(source_id)
             repo.mark_job_search_source_running(run_id, source.name)
             await run_in_threadpool(persist_repository_state)
-            source_run = repo.create_scrape_run(ScrapeRunCreate(source_id=source.id, limit=25))
+            source_run = repo.create_scrape_run(
+                ScrapeRunCreate(source_id=source.id, limit=fetch_limit)
+            )
             await run_in_threadpool(persist_repository_state)
 
             scrape_result: dict[str, str | list] | None = None
             try:
-                scrape_result = await run_scrape_source(source, limit=25)
+                scrape_result = await run_scrape_source(source, limit=fetch_limit)
             except Exception as exc:
                 capture_exception(
                     exc,
@@ -1329,12 +1389,13 @@ def list_jobs(
     remote: bool | None = None,
     repo: InMemoryRepository = Depends(get_repository),
 ) -> list[JobRead]:
-    return repo.list_jobs(
+    jobs = repo.list_jobs(
         tenant_id=_tenant_scope(repo, tenant_id),
         query=query,
         source_id=source_id,
         remote=remote,
     )
+    return _best_matches_first(jobs, _visible_listing_limit(repo))
 
 
 @router.post(
