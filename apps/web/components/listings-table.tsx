@@ -730,12 +730,27 @@ function SaveButton({
  */
 function runCompletionMessage(
   t: ReturnType<typeof useTranslations<"Listings">>,
-  run: { status: JobSearchRunStatus; jobs_found: number; coverage_count: number }
+  run: {
+    status: JobSearchRunStatus;
+    jobs_found: number;
+    jobs_fetched?: number;
+    coverage_count: number;
+  }
 ) {
   if (run.status !== "completed") {
     return t("scrapeFinishedWithIssues", { discovered: run.jobs_found });
   }
   if (run.jobs_found === 0) {
+    // The distinction the user could never see: sources that returned nothing
+    // versus sources that returned plenty and had it all filtered away. Both
+    // used to read as "0 added", which looks like a broken scraper.
+    const fetched = run.jobs_fetched ?? 0;
+    if (fetched > 0) {
+      return t("scrapeFinishedAllFiltered", {
+        sources: run.coverage_count,
+        fetched
+      });
+    }
     return t("scrapeFinishedNoMatches", { sources: run.coverage_count });
   }
   return t("scrapeFinished", { discovered: run.jobs_found });
