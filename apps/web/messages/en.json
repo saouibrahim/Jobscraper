@@ -494,6 +494,7 @@
     "widenFilters": "Widen my filters",
     "hiddenByPreferencesTitle": "Your preferences hid every result",
     "hiddenByPreferencesBody": "This search found {count} listing(s), but none matched your saved job titles, skills or locations closely enough to show. Widen your preferences to see them.",
+    "hiddenByPreferencesNote": "{count} more listing(s) are hidden by your saved job titles, skills or locations.",
     "inbox": "Inbox",
     "inboxClearedTitle": "Inbox clear",
     "inboxClearedBody": "You have worked through every listing. {count, plural, one {# listing is} other {# listings are}} waiting in Saved and Applied. Start a new search when you want more.",

@@ -427,6 +427,24 @@ export function ListingsTable({
               total: format.number(rows.length)
             })}
           </p>
+          {/* The preference filter removing *some* listings was silent. Only
+              the all-or-nothing case was named, in the empty state, so a run
+              reporting "8 new listing(s) were added" could sit above "Showing
+              3 of 3" — the count above the table agreeing with itself while
+              five listings the tenant was told about had quietly gone. Both
+              numbers come from the already-filtered list, so nothing on screen
+              could ever reveal the gap. Say it whenever it happens. */}
+          {hiddenByPreferences > 0 ? (
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {t("hiddenByPreferencesNote", { count: hiddenByPreferences })}{" "}
+              <Link
+                href="/app/job-preferences"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t("widenFilters")}
+              </Link>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RewardedScrapeButton

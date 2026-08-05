@@ -117,7 +117,12 @@ function SidebarBody({ inSheet = false }: { inSheet?: boolean }) {
         </ul>
       </nav>
 
-      <div className={cn("mt-auto border-t border-border px-3 py-3", inSheet && "px-4")}>
+      {/* shrink-0 matters: the nav above is `flex-1 overflow-y-auto`, so it is
+          the part meant to give way when the viewport is short. Without this
+          the account block shrank instead and its content spilled upward over
+          the last nav row — at 1440x500 the "Pro plan" badge sat on top of
+          "Application Tracker". */}
+      <div className={cn("mt-auto shrink-0 border-t border-border px-3 py-3", inSheet && "px-4")}>
         <PlanRow inSheet={inSheet} />
         <ul className="flex flex-col gap-1">
           {accountNav.map((item) => (
