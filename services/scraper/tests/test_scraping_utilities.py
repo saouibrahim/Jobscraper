@@ -9,7 +9,12 @@ from jobscraper_scraper.adapters import FakeDemoAdapter, JobSearchQuery, JobSour
 from jobscraper_scraper.compatibility import score_compatibility
 from jobscraper_scraper.deduplication import job_fingerprint, normalize_url
 from jobscraper_scraper.models import NormalizedJobListing, SourceType
-from jobscraper_scraper.models import FetchMode, ScrapeRequest, SourceConfig
+from jobscraper_scraper.models import (
+    SCRAPE_REQUEST_LIMIT_CEILING,
+    FetchMode,
+    ScrapeRequest,
+    SourceConfig,
+)
 from jobscraper_scraper.normalization import normalize_employment_type, normalize_job
 from jobscraper_scraper.provider_coordination import ProviderCoordinator
 from jobscraper_scraper.scrapling_runner import ScraplingJobRunner, _request_json
@@ -1012,6 +1017,29 @@ class ScrapingUtilityTests(unittest.TestCase):
         _fetched, filtered = runner._filter_jobs(jobs, source)
 
         self.assertEqual([job.apply_url for job in filtered], ["https://example.com/europe-remote"])
+
+    def test_scrape_request_accepts_the_largest_api_fetch_budget(self) -> None:
+        """/scrape/runs must accept the budget the API is willing to ask for.
+
+        The API's per-plan budgets (SOURCE_FETCH_LIMITS in
+        services/api/app/models.py's sibling router) top out at 120 for growth
+        and scale. This model capped at 100, so every source of every paid run
+        came back 422 and the whole run failed with nothing fetched. Duplicated
+        as a literal rather than imported because the two services do not share
+        a package; keep it in step with SOURCE_FETCH_LIMIT_CEILING.
+        """
+        largest_api_plan_budget = 120
+
+        request = ScrapeRequest(
+            source=SourceConfig(
+                source_type=SourceType.FRANCE_TRAVAIL,
+                url="https://example.com/jobs",
+            ),
+            limit=largest_api_plan_budget,
+        )
+
+        self.assertEqual(request.limit, largest_api_plan_budget)
+        self.assertGreaterEqual(SCRAPE_REQUEST_LIMIT_CEILING, largest_api_plan_budget)
 
 
 class LiveJobSourceSmokeTests(unittest.TestCase):

@@ -68,9 +68,18 @@ class SourcePolicy(BaseModel):
     notes: str | None = None
 
 
+# The API asks for its largest per-plan fetch budget here, so this ceiling has
+# to clear it. It is the second half of the same mismatch: the API's own
+# ScrapeRunCreate capped at 100 while Pro's budget is 120, and fixing only that
+# moved the rejection one hop downstream, to a 422 from this endpoint on every
+# source of every paid run. Kept in step with SOURCE_FETCH_LIMIT_CEILING in
+# services/api/app/models.py.
+SCRAPE_REQUEST_LIMIT_CEILING = 200
+
+
 class ScrapeRequest(BaseModel):
     source: SourceConfig
-    limit: int = Field(default=25, ge=1, le=100)
+    limit: int = Field(default=25, ge=1, le=SCRAPE_REQUEST_LIMIT_CEILING)
     policy: SourcePolicy = Field(default_factory=SourcePolicy)
     requested_by: str | None = None
     tenant_id: str | None = None

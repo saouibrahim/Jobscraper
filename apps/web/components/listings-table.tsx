@@ -149,6 +149,10 @@ export function ListingsTable({
           window.localStorage.removeItem("jobscraper.activeJobSearchRunId");
           setCurrentRunId(null);
           setIsScraping(false);
+          // Clear the progress panel too, or the page reads as a contradiction:
+          // "this search stopped responding and has been cancelled" sitting
+          // directly under a spinner still claiming to be searching.
+          setJobSearchProgress(null);
           setStatus(t("scrapeStalled"));
           void reportSupportEvent({
             type: "error",
