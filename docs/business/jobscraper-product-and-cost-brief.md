@@ -6,9 +6,11 @@ code disagree, both are shown and the discrepancy is flagged — those flags mat
 a plan page that promises what the API refuses is a consumer-law problem, not a typo.
 
 Cost figures are split into two clearly-marked classes: **provisioned** (the resource
-sizes are read from `.do/app.yaml` and the live DigitalOcean API) and **list price**
-(the vendor's published rate, which needs confirming against the actual invoice). Do not
-put a list-price figure into a financial model without checking it.
+sizes are read from `.do/app.yaml` and the live DigitalOcean API) and **list price** (read
+from each vendor's published pricing page on 2026-08-05, and still to be reconciled against
+the actual invoice). One figure — Clerk's per-MAU rate above the free tier — remains
+unverified and is marked as such. Do not put a list-price figure into a financial model
+without checking it against a bill.
 
 This document serves three downstream readers. Sections 1–5 are the shared factual base.
 Section 6 is the brief for the **business-intelligence / pricing agent**. Section 7 is the
@@ -298,7 +300,7 @@ Four deployable units plus managed services.
 | — scraper component | DO | `apps-s-1vcpu-2gb` × 1 (larger: it runs browsers) |
 | — ai component | DO | `apps-s-1vcpu-0.5gb` × 1 |
 | Cache / rate-limit / queue | **DO Managed Valkey 8** | `db-s-1vcpu-1gb`, 1 node, lon1, VPC-firewalled to the app only |
-| Database | **Supabase PostgreSQL** | Project `oqrzqsxlqsjsjcqflqww`, eu-west-1, **currently free tier (auto-pauses when idle)** |
+| Database | **Supabase PostgreSQL** | Project `oqrzqsxlqsjsjcqflqww`, eu-west-1, **currently free tier — which pauses a project after one week of inactivity** |
 | File storage | **Supabase Storage** (S3-compatible) | Bucket `jobscraper-cvs` |
 | Authentication | **Clerk** | JWKS-verified JWTs; dev instance `needed-viper-68.clerk.accounts.dev` |
 | Payments | **Stripe** | Checkout + Customer Portal + webhooks |
@@ -325,25 +327,43 @@ Python syntax check, Python test suite. Worth a line in any technical due-dilige
 
 ### 5.1 Fixed monthly infrastructure
 
-**Provisioned sizes are verified from `.do/app.yaml` and the DigitalOcean API. The prices are
-vendor list prices and must be confirmed against actual invoices before use in a model.**
+**Provisioned sizes are verified from `.do/app.yaml` and the DigitalOcean API. Prices below
+were read from the vendors' published pricing pages on 2026-08-05 — they are list prices,
+still to be reconciled against actual invoices, but they are not recalled from memory.**
 
-| Line item | Provisioned | List price (verify) |
-|---|---|---|
-| DO App Platform — api | `apps-s-1vcpu-1gb` × 1 | ~$12 /mo |
-| DO App Platform — scraper | `apps-s-1vcpu-2gb` × 1 | ~$25 /mo |
-| DO App Platform — ai | `apps-s-1vcpu-0.5gb` × 1 | ~$5 /mo |
-| DO Managed Valkey | `db-s-1vcpu-1gb`, 1 node | ~$15 /mo |
-| Supabase (DB + Storage) | **Free tier today** | $0 now; **$25 /mo on Pro — and Pro is required before launch**, because the free tier auto-pauses when idle and a paused database is an outage |
-| Vercel | Team project | $0 on Hobby / ~$20 per member /mo on Pro — **confirm which plan the team is on**; a commercial product on Hobby is a terms violation |
-| Clerk | — | Free to 10,000 MAU, then ~$25 /mo + ~$0.02 per MAU above |
-| Sentry | 4 projects, 10% sampling | Free developer tier / ~$26 /mo Team |
-| Resend | — | Free to 3,000 emails/mo; ~$20 /mo for 50,000 |
-| Domain `jobscraper.app` | — | ~$15–20 /year |
+| Line item | Provisioned | Published price | Included transfer |
+|---|---|---|---|
+| DO App Platform — api | `apps-s-1vcpu-1gb` × 1 | **$10 /mo** | 100 GiB |
+| DO App Platform — scraper | `apps-s-1vcpu-2gb` × 1 | **$25 /mo** | 200 GiB |
+| DO App Platform — ai | `apps-s-1vcpu-0.5gb` × 1 | **$5 /mo** | 50 GiB |
+| **DO App Platform subtotal** | 3 components | **$40 /mo (≈ €37)** | 350 GiB |
+| DO Managed Valkey | `db-s-1vcpu-1gb`, 1 node | **$15 /mo** | — |
+| **DigitalOcean total** | | **$55 /mo** | |
+| Supabase (DB + Storage) | **Free tier today** | $0 now; **Pro from $25 /mo** (8 GB DB, 100 GB storage, 250 GB egress included) | |
+| Vercel | Team project | Hobby $0 — **but Hobby is explicitly "personal, non-commercial use"**; Pro is **$20 per developer seat /mo** | |
+| Clerk | — | Free to 10,000 MAU, then ~$25 /mo + per-MAU *(the one figure here still unverified)* | |
+| Sentry | 4 projects, 10% sampling | Developer $0 (5,000 errors, 1 user) / Team **$26 /mo** annual (50,000 errors, unlimited users) | |
+| Resend | — | Free $0 (3,000/mo **and capped at 100/day**) / Pro **$20 /mo** (50,000) | |
+| Domain `jobscraper.app` | — | ~$15–20 /year | |
 
-**Realistic today (pre-launch, free tiers in use): roughly $57–75 / month.**
-**Realistic at launch (Supabase Pro + Vercel Pro + Sentry Team + Resend paid): roughly
-$150–190 / month.** Both figures are list-price estimates and both need invoice confirmation.
+**Today, pre-launch, with free tiers in use: ~$56 / month** — which is essentially the
+DigitalOcean bill alone.
+
+**At launch, with the free tiers that cannot survive production replaced** (Supabase Pro,
+Vercel Pro, Sentry Team, Resend Pro): **~$147 / month.**
+
+Three notes the model should carry:
+
+- **The DO App Platform line alone is $40/mo ≈ €37**, which is the figure most likely to be
+  remembered from the dashboard. The **Managed Valkey cluster is a separate $15/mo line**,
+  created 2026-07-31, so it may not appear on a full month's invoice yet. Total DO spend is
+  $55/mo, not $40.
+- **Supabase Free pauses a project after one week of inactivity.** For a product whose whole
+  premise is running unattended every three hours, a paused database is an outage. Supabase
+  Pro is a launch prerequisite, not an upgrade.
+- **Resend's free tier is capped at 100 emails/day**, not just 3,000/month. With seven
+  lifecycle templates firing per user, that ceiling arrives at a few hundred active users —
+  well before revenue would justify it.
 
 ### 5.2 Variable cost — the part that actually scales
 
