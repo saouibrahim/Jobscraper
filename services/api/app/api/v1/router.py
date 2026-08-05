@@ -434,7 +434,7 @@ def schedule_transactional_email(
             tenant_id=profile.tenant_id,
             payload={
                 "jobs_found": jobs_found,
-                "listings_url": f"{settings.app_url.rstrip('/')}/app/listings",
+                "listings_url": f"{settings.app_url.rstrip('/')}/workspace/listings",
             },
         )
         weekly += 1

@@ -35,12 +35,12 @@ type NavItem = {
 };
 
 const primaryNav: NavItem[] = [
-  { href: "/app", label: "dashboard", icon: LayoutDashboard, tour: "dashboard" },
-  { href: "/app/job-preferences", label: "preferences", icon: SlidersHorizontal, tour: "preferences" },
-  { href: "/app/resumes", label: "cvStudio", icon: FileText, tour: "cv-studio" },
-  { href: "/app/listings", label: "listings", icon: BriefcaseBusiness, tour: "listings" },
+  { href: "/workspace", label: "dashboard", icon: LayoutDashboard, tour: "dashboard" },
+  { href: "/workspace/job-preferences", label: "preferences", icon: SlidersHorizontal, tour: "preferences" },
+  { href: "/workspace/resumes", label: "cvStudio", icon: FileText, tour: "cv-studio" },
+  { href: "/workspace/listings", label: "listings", icon: BriefcaseBusiness, tour: "listings" },
   {
-    href: "/app/applications",
+    href: "/workspace/applications",
     label: "tracker",
     icon: ClipboardCheck,
     tour: "application-tracker",
@@ -49,8 +49,8 @@ const primaryNav: NavItem[] = [
 ];
 
 const accountNav: NavItem[] = [
-  { href: "/app/profile", label: "profile", icon: UserRound, tour: "profile" },
-  { href: "/app/settings", label: "settings", icon: Settings, tour: "settings" }
+  { href: "/workspace/profile", label: "profile", icon: UserRound, tour: "profile" },
+  { href: "/workspace/settings", label: "settings", icon: Settings, tour: "settings" }
 ];
 
 /**
@@ -81,7 +81,7 @@ function SidebarBody({ inSheet = false }: { inSheet?: boolean }) {
   const items = [
     ...primaryNav.filter((item) => !item.proOnly || showPro),
     ...(session.isPlatformAdmin
-      ? [{ href: "/app/admin", label: "admin", icon: ShieldCheck, tour: "admin" }]
+      ? [{ href: "/workspace/admin", label: "admin", icon: ShieldCheck, tour: "admin" }]
       : [])
   ];
 
@@ -92,7 +92,7 @@ function SidebarBody({ inSheet = false }: { inSheet?: boolean }) {
             landing page. Signed-in users clicking it were being thrown out of
             the product they were working in. */}
         <Link
-          href="/app"
+          href="/workspace"
           aria-label={t("home")}
           className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-4 focus-visible:ring-offset-card"
         >
@@ -215,8 +215,8 @@ function isActive(pathname: string | null, href: string) {
   if (!pathname) {
     return false;
   }
-  if (href === "/app") {
-    return pathname === "/app";
+  if (href === "/workspace") {
+    return pathname === "/workspace";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }

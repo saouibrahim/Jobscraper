@@ -24,7 +24,7 @@ export function LoginForm() {
       const session = await createDemoSession({ name, email });
       saveSession(session, rememberMe);
       setStatus(session.message);
-      router.push("/app/job-preferences");
+      router.push("/workspace/job-preferences");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : t("unableSession"));
     } finally {

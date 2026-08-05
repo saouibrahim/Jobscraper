@@ -122,14 +122,14 @@ Carried into Phase 4, not fixed in Phase 2:
 4. **Zero-match scrapes.** Sources return 200 and listings are discarded by the relevance
    filter, which reads as "broken" to the user. Surface "N fetched, 0 matched your filters"
    with a link to widen them.
-5. **Dead directories.** `app/app/analytics/`, `app/app/sources/`, `app/analytics/`,
+5. **Dead directories.** `app/workspace/analytics/`, `app/workspace/sources/`, `app/analytics/`,
    `app/sources/` are all empty. `components/analytics-panel.tsx` (80 lines) is not routed.
-6. **Route duplication.** `/listings` and `/app/listings` both resolve to the same component
-   (same for applications, resumes, settings, profile, job-preferences) because `app/app/*`
+6. **Route duplication.** `/listings` and `/workspace/listings` both resolve to the same component
+   (same for applications, resumes, settings, profile, job-preferences) because `app/workspace/*`
    files are one-line re-exports. Pick one canonical path and redirect the other.
 7. **Unreachable onboarding.** `app/onboarding/page.tsx` is shadowed by a redirect in
-   `next.config.mjs` to `/app/job-preferences`, and `app/onboarding-guide/` redirects to
-   `/app`. Phase 3 owns whether the FTUE flow revives these routes; Phase 2 deliberately did
+   `next.config.mjs` to `/workspace/job-preferences`, and `app/onboarding-guide/` redirects to
+   `/workspace`. Phase 3 owns whether the FTUE flow revives these routes; Phase 2 deliberately did
    not build a page nobody can reach.
 8. **Support email.** `NEXT_PUBLIC_SUPPORT_EMAIL` is unset, so the footer and contact page
    fall back to `support@jobscraper.ai` — a domain the project does not own. Set it to the

@@ -44,7 +44,7 @@ function toList(value: string) {
 }
 
 /**
- * First-run setup, rendered full-bleed at `/app/welcome` without the sidebar or
+ * First-run setup, rendered full-bleed at `/workspace/welcome` without the sidebar or
  * topbar: a brand-new account has nothing to navigate to, so a nav rail of
  * empty pages would only compete with the one thing worth doing here.
  *
@@ -350,7 +350,7 @@ function CvStep({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * The payoff step. It lands on `/app/listings` rather than `/app`, because the
+ * The payoff step. It lands on `/workspace/listings` rather than `/workspace`, because the
  * point of a first run is to see results, not a dashboard summarising results
  * you have not seen yet.
  */
@@ -364,7 +364,7 @@ function ScrapeStep({ router }: { router: ReturnType<typeof useRouter> }) {
     setMessage(null);
     try {
       await startJobSearch({});
-      router.replace("/app/listings");
+      router.replace("/workspace/listings");
     } catch (error) {
       void reportSupportEvent({
         type: "error",
@@ -406,7 +406,7 @@ function ScrapeStep({ router }: { router: ReturnType<typeof useRouter> }) {
           type="button"
           variant="ghost"
           className="mt-2 w-full"
-          onClick={() => router.replace("/app")}
+          onClick={() => router.replace("/workspace")}
         >
           {t("scrapeSkip")}
         </Button>

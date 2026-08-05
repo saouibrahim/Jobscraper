@@ -8,7 +8,7 @@ import { MotionProvider } from "@/components/motion-provider";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { palette } from "@/lib/design-tokens";
 
-const appHomeUrl = "/app";
+const appHomeUrl = "/workspace";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

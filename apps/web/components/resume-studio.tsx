@@ -355,7 +355,7 @@ export function ResumeStudio() {
             <Pills title={t("recommendedSearches")} values={analysis.recommended_searches} />
             <div className="grid gap-2 sm:grid-cols-2">
               <Button asChild>
-                <Link href="/app/job-preferences">
+                <Link href="/workspace/job-preferences">
                   {preferencesReady ? t("reviewPreferences") : t("completePreferences")}
                   <ArrowRight aria-hidden="true" />
                 </Link>
@@ -363,7 +363,7 @@ export function ResumeStudio() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => preferencesReady ? router.push("/app/listings") : router.push("/app/job-preferences")}
+                onClick={() => preferencesReady ? router.push("/workspace/listings") : router.push("/workspace/job-preferences")}
               >
                 {preferencesReady ? t("findJobs") : t("finishRequiredFields")}
               </Button>

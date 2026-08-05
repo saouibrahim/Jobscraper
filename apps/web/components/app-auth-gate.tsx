@@ -8,7 +8,7 @@ import { WorkspaceLoading } from "@/components/workspace-loading";
 
 const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 const LAST_ACTIVITY_KEY = "jobscraper.lastActivityAt";
-const APP_FALLBACK_URL = "/app";
+const APP_FALLBACK_URL = "/workspace";
 
 function clerkConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);

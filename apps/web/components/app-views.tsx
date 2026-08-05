@@ -138,14 +138,14 @@ function ApplicationTrackerUpgradeCard() {
         </div>
         <div className="flex flex-wrap gap-2 lg:justify-end">
           <Link
-            href="/app/settings"
+            href="/workspace/settings"
             className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
           >
             <Crown className="h-4 w-4" aria-hidden="true" />
             {t("upgradeCta")}
           </Link>
           <Link
-            href="/app/listings"
+            href="/workspace/listings"
             className="inline-flex h-11 items-center rounded-lg border border-border bg-background px-4 text-sm font-semibold transition-colors hover:bg-muted"
           >
             {t("backToListings")}

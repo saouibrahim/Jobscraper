@@ -75,7 +75,7 @@ def queue_preferences_incomplete(
         recipient_name=name,
         user_id=user_id,
         tenant_id=tenant_id,
-        payload={"preferences_url": f"{settings.app_url.rstrip('/')}/app/job-preferences"},
+        payload={"preferences_url": f"{settings.app_url.rstrip('/')}/workspace/job-preferences"},
     )
 
 
@@ -97,7 +97,7 @@ def queue_first_scrape_completed(
         tenant_id=tenant_id,
         payload={
             "jobs_found": jobs_found,
-            "listings_url": f"{settings.app_url.rstrip('/')}/app/listings",
+            "listings_url": f"{settings.app_url.rstrip('/')}/workspace/listings",
         },
     )
 
@@ -123,7 +123,7 @@ def queue_pro_scrape_result(
         tenant_id=tenant_id,
         payload={
             "jobs_found": jobs_found,
-            "listings_url": f"{settings.app_url.rstrip('/')}/app/listings",
+            "listings_url": f"{settings.app_url.rstrip('/')}/workspace/listings",
         },
     )
 
@@ -144,7 +144,7 @@ def queue_welcome_pro(
         recipient_name=name,
         user_id=user_id,
         tenant_id=tenant_id,
-        payload={"settings_url": f"{settings.app_url.rstrip('/')}/app/settings"},
+        payload={"settings_url": f"{settings.app_url.rstrip('/')}/workspace/settings"},
     )
 
 
@@ -199,9 +199,9 @@ def _render_html(
 ) -> str:
     name = escape(recipient_name or ("there" if locale == "en" else ""))
     app_url = escape(str(data.get("app_url") or settings.app_url))
-    listings_url = escape(str(data.get("listings_url") or f"{settings.app_url.rstrip('/')}/app/listings"))
-    preferences_url = escape(str(data.get("preferences_url") or f"{settings.app_url.rstrip('/')}/app/job-preferences"))
-    settings_url = escape(str(data.get("settings_url") or f"{settings.app_url.rstrip('/')}/app/settings"))
+    listings_url = escape(str(data.get("listings_url") or f"{settings.app_url.rstrip('/')}/workspace/listings"))
+    preferences_url = escape(str(data.get("preferences_url") or f"{settings.app_url.rstrip('/')}/workspace/job-preferences"))
+    settings_url = escape(str(data.get("settings_url") or f"{settings.app_url.rstrip('/')}/workspace/settings"))
     jobs_found = int(data.get("jobs_found") or 0)
 
     copy = _template_copy(

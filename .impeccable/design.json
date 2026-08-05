@@ -174,7 +174,7 @@
       "Don't invent commercial proof: no testimonials, no customer logos, no metrics the product cannot substantiate. The logo strip lists sources JobScraper genuinely reads.",
       "Don't convert app/page.tsx to a client component.",
       "Don't use shadow-soft or shadow-panel in new public surfaces; they are legacy and workspace-scoped respectively.",
-      "Don't copy patterns out of app/app/**. The workspace has not been redesigned yet."
+      "Don't copy patterns out of app/workspace/**. The workspace has not been redesigned yet."
     ]
   }
 }

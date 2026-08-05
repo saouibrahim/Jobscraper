@@ -130,8 +130,8 @@ export function BillingSettingsPanel() {
       const checkout = await createBillingCheckout({
         plan,
         seats: 1,
-        success_url: `${origin}/app/settings?checkout=success`,
-        cancel_url: `${origin}/app/settings?checkout=cancelled`
+        success_url: `${origin}/workspace/settings?checkout=success`,
+        cancel_url: `${origin}/workspace/settings?checkout=cancelled`
       });
       window.location.assign(checkout.checkout_url);
     } catch (error) {
@@ -156,7 +156,7 @@ export function BillingSettingsPanel() {
     setIsPortalLoading(true);
     try {
       const portal = await createBillingPortal({
-        return_url: `${window.location.origin}/app/settings`
+        return_url: `${window.location.origin}/workspace/settings`
       });
       window.location.assign(portal.portal_url);
     } catch (error) {

@@ -104,20 +104,20 @@ is closed with the reasoning recorded.
 | `apps/web/app/{app/analytics,app/sources,analytics,sources}/` | Empty directories (untracked by git — local artifacts only). |
 
 `app/onboarding/page.tsx` and `app/onboarding-guide/page.tsx` were deleted in Phase 3, along
-with the `/onboarding` redirect. First-run setup lives at `/app/welcome`.
+with the `/onboarding` redirect. First-run setup lives at `/workspace/welcome`.
 
 ### Not dead — corrected 2026-08-03
 An earlier revision of this file listed
 `app/{listings,applications,resumes,settings,profile,job-preferences}/page.tsx` as dead on
 the grounds that redirects shadow those routes. **That was wrong, and acting on it would
 have broken the workspace.** Those six files are the actual page implementations;
-`app/app/<name>/page.tsx` is a one-line `export { default } from "@/app/<name>/page"` for
+`app/workspace/<name>/page.tsx` is a one-line `export { default } from "@/workspace/<name>/page"` for
 each. The redirect makes the top-level *route* unreachable — it does not make the *file*
 unused.
 
 What is true is narrower: Next builds route entries for six paths no request can reach. That
 is a small build-output wart, not dead code, and the fix is to invert the indirection —
-move each implementation under `app/app/` and let the top-level path be only a redirect —
+move each implementation under `app/workspace/` and let the top-level path be only a redirect —
 not to delete anything.
 
 *Recorded rather than quietly edited, because a register that hides its own errors is worth
@@ -224,7 +224,7 @@ Kept so a regression is recognisable as a regression.
   plan separately, so the page and the nav item each popped in. `workspace-session.tsx` now
   resolves profile + plan once per visit from a module-scope snapshot.
 - **Workspace brand link threw signed-in users to the marketing page** — `b23d9b8`.
-  The sidebar brand pointed at `/`; now `/app`.
+  The sidebar brand pointed at `/`; now `/workspace`.
 - **New API adapters silently fetched nothing** — `e050d91`. `arbeitsagentur` and
   `careerjet` were missing from `PUBLIC_FEED_ADAPTERS`, so `_scraper_source_type()`
   returned `"custom"` and sent JSON endpoints down the HTML path — empty results, no error.

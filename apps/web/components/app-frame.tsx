@@ -33,7 +33,7 @@ export function AppFrame({
 }) {
   const t = useTranslations("WorkspacePages");
 
-  // The session provider lives in `app/app/layout.tsx`, above the gates, so the
+  // The session provider lives in `app/workspace/layout.tsx`, above the gates, so the
   // setup wizard can read it without rendering this frame.
   return (
     <div className="min-h-screen bg-background text-foreground">
