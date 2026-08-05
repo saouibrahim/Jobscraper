@@ -224,7 +224,7 @@ export function BillingSettingsPanel() {
             <div>
               <p className="text-2xl font-semibold">{currentPlan.name}</p>
               <p className="text-xs text-muted-foreground">
-                {tenant ? statusLabels[tenant.status] ?? tenant.status : t("loading")}
+                {tenant ? planStatusLabel(tenant, statusLabels, t("status.active")) : t("loading")}
               </p>
             </div>
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
@@ -369,4 +369,25 @@ export function BillingSettingsPanel() {
       </p>
     </Card>
   );
+}
+
+/**
+ * Every tenant is created with status `trialing` in `repository.py`, whatever
+ * plan they are on. A free tenant never converts away from it, so the billing
+ * card read "Free / Trial" permanently — implying the free plan is a
+ * time-limited sample that will expire, which it is not.
+ *
+ * Corrected at the display layer rather than in the tenant record, because the
+ * stored status is what Stripe reconciliation reads and is not ours to
+ * reinterpret. A paid plan still shows a genuine trial.
+ */
+function planStatusLabel(
+  tenant: { plan?: string; status: string },
+  labels: Record<string, string>,
+  activeLabel: string
+) {
+  if (tenant.plan === "starter" && tenant.status === "trialing") {
+    return activeLabel;
+  }
+  return labels[tenant.status] ?? tenant.status;
 }

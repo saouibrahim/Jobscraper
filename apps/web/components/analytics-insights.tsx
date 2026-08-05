@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
+import { hasProAccess, useWorkspaceSession } from "@/components/workspace-session";
 import type { ApplicationStage, DashboardData, JobListing } from "@/lib/api";
 
 type AnalyticsInsightsProps = {
@@ -167,11 +168,20 @@ function NextActionCard({ data }: { data: DashboardData }) {
 
 function ChecklistCard({ data }: { data: DashboardData }) {
   const t = useTranslations("Dashboard");
+  // The Application Tracker is Pro-gated, so a free tenant can never satisfy
+  // the last row: the card stayed on their dashboard permanently, with a
+  // progress bar that could not reach the end and a link to a page they cannot
+  // open. Setup they cannot complete is not a setup step. Without the row a
+  // free tenant finishes at three of three and the card retires itself, which
+  // is what the `completed === rows.length` branch below was always for.
+  const isPro = hasProAccess(useWorkspaceSession());
   const rows = [
     { label: t("cvAnalyzed"), done: data.setup.hasAnalyzedCv, href: "/app/resumes" },
     { label: t("preferencesAdded"), done: data.setup.hasPreferences, href: "/app/job-preferences" },
     { label: t("firstSearch"), done: data.setup.hasCompletedScrape, href: "/app/listings" },
-    { label: t("applicationsConnected"), done: data.applications.length > 0, href: "/app/applications" }
+    ...(isPro
+      ? [{ label: t("applicationsConnected"), done: data.applications.length > 0, href: "/app/applications" }]
+      : [])
   ];
   const completed = rows.filter((row) => row.done).length;
 
@@ -303,6 +313,24 @@ type ClientInsight = {
   stageCounts: Record<ApplicationStage, number>;
 };
 
+/**
+ * What counts as a "strong" CV fit on the dashboard tile.
+ *
+ * Was 80, which `scoreJobCompatibility` can essentially never reach. That score
+ * is `24 + skillCoverage*44 + titleCoverage*18 + keywordCoverage*14`, and
+ * skillCoverage is the fraction of *every* skill the CV analysis extracted that
+ * appears in one posting. With ~20 extracted skills, 80 demands a posting that
+ * repeats almost all of them, so the tile read 0 for every user forever — a
+ * headline metric that is structurally always zero, which reads as "this
+ * product found you nothing".
+ *
+ * 60 is roughly "real title overlap plus a meaningful share of the skills",
+ * which is what a genuinely good match scores. It wants calibrating against
+ * real distributions once there is enough data to look at; it is a better
+ * wrong number than 80, not a proven one.
+ */
+const strongFitThreshold = 60;
+
 function buildClientInsight(data: DashboardData): ClientInsight {
   const stageCounts = {
     saved: countStage(data, "saved"),
@@ -314,7 +342,7 @@ function buildClientInsight(data: DashboardData): ClientInsight {
     .sort((first, second) => second.matchScore - first.matchScore)
     .slice(0, 5);
   const totalListings = data.listings.length;
-  const highFitCount = data.listings.filter((listing) => listing.matchScore >= 80).length;
+  const highFitCount = data.listings.filter((listing) => listing.matchScore >= strongFitThreshold).length;
   const appliedCount = stageCounts.applied;
 
   return {
