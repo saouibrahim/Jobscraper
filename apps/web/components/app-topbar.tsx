@@ -16,8 +16,16 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 export function AppTopbar({ title, actions }: { title: string; actions?: React.ReactNode }) {
   const t = useTranslations("AppNavigation");
 
+  // 95% rather than 80%: at 80 the page scrolling underneath stayed fully
+  // legible through the bar, so the whole toolbar row — heading, "Start
+  // scraper", the sort control, the stage tabs — rendered on top of listing
+  // rows showing through it, and the header read as broken rather than as
+  // frosted glass. The blur is meant to do that softening, but it cannot be
+  // relied on: backdrop-filter is unsupported or disabled often enough that
+  // legibility must not depend on it. 95% keeps the tint while making what is
+  // behind an indistinct wash on its own.
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
       <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         {/* Every row inside is a SheetClose, so navigating dismisses the sheet. */}
         <Sheet>

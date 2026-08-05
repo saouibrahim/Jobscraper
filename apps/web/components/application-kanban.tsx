@@ -110,8 +110,13 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
     <section className="space-y-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-medium tracking-tight">{t("title")}</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("intro")}</p>
+          {/* Visually hidden, not deleted: the page already carries "Application
+              Tracker" in the topbar, so rendering it again here printed the same
+              words twice, one line apart. The heading still exists for assistive
+              technology and document outline — the duplication was the problem,
+              not the heading. The intro below does real work and stays visible. */}
+          <h2 className="sr-only">{t("title")}</h2>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("intro")}</p>
         </div>
         <p className="text-sm text-muted-foreground">{t("activeOpportunities", { count: cards.length })}</p>
       </div>

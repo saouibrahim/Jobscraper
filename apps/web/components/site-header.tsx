@@ -22,8 +22,11 @@ export function SiteHeader() {
   const t = useTranslations("SiteHeader");
   const [isOpen, setIsOpen] = useState(false);
 
+  // 95%, matching AppTopbar: at 80% the page stayed legible through the bar
+  // wherever backdrop-filter was unsupported or disabled, which reads as a
+  // broken header rather than frosted glass.
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
       <div className="mx-auto flex h-[4.5rem] w-full min-w-0 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-10">
           <Link
