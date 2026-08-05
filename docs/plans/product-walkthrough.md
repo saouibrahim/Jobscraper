@@ -35,6 +35,15 @@ once**: a signed-out visit to `/listings` versus `/app/listings` is a different 
 `AppearanceSettings`, `GuidanceSettings`, `PrivacySettings`, `AccountSettingsPanel`,
 `BillingSettingsPanel`. Each gets its own row in the results table.
 
+### A pending rename that will move every workspace URL
+
+`worktree-workspace-route-rename` (`fac7993`) moves `/app/*` to `/workspace/*`. It is **not in
+`main` and not deployed**, so this walkthrough runs against `/app`. Two things matter if it lands
+mid-walkthrough: `next.config.mjs` keeps `/app/:path*` redirecting to `/workspace`, so old URLs
+still resolve, but the six `NEXT_PUBLIC_CLERK_*_REDIRECT_URL` vars in Vercel still point at
+`/app` and would send sign-in to the legacy redirect until changed by hand. Re-check which prefix
+is live before Pass 3.
+
 ### Cross-cutting, applied to every screen
 Light + dark theme · English + French · 1440px + 390px width · signed-out redirect behaviour
 
