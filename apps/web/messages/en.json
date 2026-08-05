@@ -5,11 +5,11 @@
     "fr": "French"
   },
   "Metadata": {
-    "title": "JobScraper | Powerful job search automation",
-    "description": "Find relevant jobs, check real sources, organize listings, rank opportunities, and manage applications faster."
+    "title": "JobScraper | The job search that keeps running when you stop",
+    "description": "JobScraper checks real job sources every three hours, scores every listing against your CV, and keeps every application on track — so you review matches instead of hunting for them."
   },
   "SiteHeader": {
-    "tagline": "Powerful job search automation",
+    "tagline": "The job search that runs itself",
     "pricing": "Pricing",
     "about": "About",
     "contact": "Contact",
@@ -49,13 +49,13 @@
     "admin": "Operations"
   },
   "Home": {
-    "badge": "40+ job sources, checked around the clock",
-    "title": "Your job search, running without you.",
-    "description": "JobScraper watches every job source that matters, scores each listing against your CV, and keeps your applications moving — so you spend minutes a day, not hours.",
+    "badge": "30+ job sources, re-checked every 3 hours",
+    "title": "Stop hunting for jobs. Start choosing between them.",
+    "description": "JobScraper reads the job sources that actually matter for your market, scores every listing against your real CV, and puts the ones worth your time in a single inbox. You spend ten minutes deciding — not four hours searching.",
     "startFree": "Start free",
     "seeLive": "See live results",
     "tryDemo": "Try the demo",
-    "assurance": "Free plan, no card required · France, United Kingdom and United States",
+    "assurance": "Free to start · No card required · France, United Kingdom and United States",
     "panel": {
       "workspace": "Workspace",
       "listings": "Listings",
@@ -68,43 +68,43 @@
       "example": "Example"
     },
     "stats": {
-      "cadenceLabel": "Refresh cadence",
+      "cadenceLabel": "New check every",
       "cadenceValue": "3h",
       "sourcesLabel": "Job sources",
-      "sourcesValue": "40+"
+      "sourcesValue": "30+"
     },
-    "sourcesStrip": "Reading live listings from the sources you already trust",
-    "progressTitle": "Find, organize, and act on opportunities automatically.",
-    "progressBody": "JobScraper saves time, reduces manual work, and helps you reach better opportunities faster. Intelligent assistance fills your profile, ranks jobs, and helps prepare tailored applications.",
+    "sourcesStrip": "Live listings, pulled from the places employers actually publish",
+    "progressTitle": "Everything a serious job search needs. None of the busywork.",
+    "progressBody": "Most job searches fail on stamina, not talent. JobScraper takes the repetitive half — finding the openings, filtering the noise, ranking the fit, remembering who you already contacted — so the energy you have left goes into the applications that deserve it.",
     "capabilities": {
-      "discoveryTitle": "Smart source discovery",
-      "discoveryBody": "Find real job sources for your target role and location, including public ATS boards, official APIs, local job boards, and company career pages.",
-      "matchingTitle": "CV-to-job matching",
-      "matchingBody": "See which jobs fit you best, then put the strongest opportunities first based on your CV, preferences, skills, seniority, and location.",
-      "assistantTitle": "Application assistant",
-      "assistantBody": "Save roles, prepare tailored application messages, open the original job, and track replies without losing opportunities across tabs.",
-      "responsibleTitle": "Responsible public sourcing",
-      "responsibleBody": "JobScraper focuses on legally accessible public job pages and does not use private, blocked, login-only, or paywalled channels."
+      "discoveryTitle": "It checks the boards you would never think to open",
+      "discoveryBody": "France Travail, USAJOBS, Reed, Adzuna, Jooble, and the Greenhouse, Lever and Ashby feeds companies publish to directly. Official APIs and public career pages — where a role usually appears before the big aggregators index it.",
+      "matchingTitle": "Every listing scored against your CV",
+      "matchingBody": "Upload your CV once and every role gets a fit score built from your skills, seniority, location and preferences. The top of your inbox becomes the top of your list — not just the most recent post.",
+      "assistantTitle": "Nothing slips through the cracks",
+      "assistantBody": "Save a role, draft a message shaped around it, open the original posting, then move it through Applied, Interview and Offer. Every follow-up lives in one tracker instead of thirty browser tabs and your memory.",
+      "responsibleTitle": "Sourced the right way",
+      "responsibleBody": "JobScraper reads official APIs, public ATS feeds and career pages that permit automated access, and it honours every robots.txt it meets. No login walls, no paywalls, nothing that could put your account or your name at risk."
     },
     "workflow": {
       "title": "Set it once. Then just review.",
-      "body": "The search runs on its own schedule, including while you sleep.",
-      "step1": "Fill your CV or preferences with target roles, locations, and skills",
-      "step2": "Open Listings and start an automatic search",
-      "step3": "JobScraper checks every configured job site covering your locations",
-      "step4": "Review listings from multiple sources in one inbox",
-      "step5": "Open the original job, apply, and track every response"
+      "body": "Five minutes of setup buys you a search that never stops running.",
+      "step1": "Tell JobScraper the roles, places and skills you are targeting — or let it read them from your CV",
+      "step2": "Open Listings and start your first search",
+      "step3": "JobScraper checks every source covering your locations, all at once",
+      "step4": "Matches land in one inbox, ranked by how well they fit you",
+      "step5": "Open the original posting, apply, and track every reply through to the offer"
     },
-    "closingTitle": "Ready to stop refreshing job boards?",
-    "closingBody": "Set your roles once. JobScraper keeps looking, and tells you what is worth your time."
+    "closingTitle": "The right role is already posted. Somewhere.",
+    "closingBody": "Set your targets once and JobScraper will keep looking for it — long after you have closed the tab."
   },
   "LandingDemo": {
-    "eyebrow": "Live job discovery",
-    "title": "Open real opportunities, not placeholder links.",
-    "description": "Choose a role and country. This preview reads public ATS feeds and links directly to currently published job details.",
+    "eyebrow": "Running live, right now",
+    "title": "Not a screenshot. Real jobs, fetched as you watch.",
+    "description": "Pick a role and a country. This runs the same public feeds your account would, and every link goes straight to the employer's live posting — try it before you sign up for anything.",
     "jobType": "Type of job",
     "country": "Country",
-    "availability": "Availability changes when employers publish or close roles. JobScraper refreshes these public sources instead of keeping expired job URLs.",
+    "availability": "Roles appear and disappear as employers publish and close them. JobScraper re-reads these sources continuously rather than serving you links that died last week.",
     "listingsTitle": "Live public listings",
     "feedsResponded": "{count, plural, =1 {1 ATS feed responded} other {# ATS feeds responded}}",
     "checkingFeeds": "Checking public ATS feeds",
@@ -133,7 +133,7 @@
     }
   },
   "Footer": {
-    "description": "Find, organize, and act on job opportunities automatically, with intelligent matching helping you prioritize the best ones.",
+    "description": "Automated discovery, CV-based ranking and application tracking in one workspace — so your job search moves forward every day, not just the days you have the energy for it.",
     "product": "Product",
     "legal": "Legal",
     "pricing": "Pricing",
@@ -689,7 +689,7 @@
   "Setup": {
     "preparing": "Setting up your workspace…",
     "title": "Let's find your jobs",
-    "intro": "Tell us what you're looking for. We search French and international job boards directly — the more precise you are, the better the matches.",
+    "intro": "Tell us what you're after. We go straight to the source — official job APIs, public career pages and local boards. The more precise you are here, the sharper every match will be.",
     "stepLabel": "Step {current} of {total}",
     "stepEssentials": "The essentials",
     "titlesLabel": "Job titles you want",
@@ -716,7 +716,7 @@
     "next": "Continue",
     "skip": "Skip for now",
     "cvTitle": "Add your CV",
-    "cvBody": "We compare your CV against every listing we find and score how well each one fits. Without it you still get results — just no fit scores.",
+    "cvBody": "Your CV is what turns a list of jobs into a ranked shortlist — we score every listing against it. Skip this and you'll still get results, just nothing to sort them by.",
     "cvConsent": "I agree to JobScraper analysing my CV. A CV can reveal sensitive information such as health, nationality or union membership, and analysis covers whatever the document contains.",
     "cvChoose": "Choose a file",
     "cvFormats": "PDF or DOCX, up to 8 MB.",
@@ -725,7 +725,7 @@
     "cvNeedConsent": "Please agree to the analysis before uploading, or skip this step.",
     "cvError": "We could not read that file. Try another, or skip this step.",
     "scrapeTitle": "Ready to search",
-    "scrapeBody": "We'll search French and international job boards now. This usually takes under a minute.",
+    "scrapeBody": "We'll check every source covering your locations right now — all of them, in parallel. It usually takes under a minute.",
     "scrapeStart": "Run my first search",
     "scrapeRunning": "Searching…",
     "scrapeError": "The search could not be started. You can retry, or go to your workspace and start it there.",

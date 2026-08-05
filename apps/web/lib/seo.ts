@@ -16,28 +16,28 @@ type PublicPage =
 const copy: Record<"en" | "fr", Record<PublicPage, { title: string; description: string }>> = {
   en: {
     home: {
-      title: "JobScraper | Automated Job Search and Application CRM",
-      description: "Find relevant public job listings, rank opportunities against your CV, and track applications in one focused workspace."
+      title: "JobScraper | Automated Job Search and Application Tracking",
+      description: "JobScraper checks 30+ real job sources every three hours, scores every listing against your CV, and tracks each application to the offer. Free to start, no card required."
     },
     pricing: {
       title: "JobScraper Pricing | Free and Pro Job Search Plans",
-      description: "Compare JobScraper Free, Pro, and organization plans for automated job discovery, CV matching, and application tracking."
+      description: "Free stays genuinely useful: run searches, score your CV, work your ten best matches. Pro adds every match, automatic monitoring and no ads. Compare the plans."
     },
     about: {
-      title: "About JobScraper | Powerful Job Search Automation",
-      description: "Learn how JobScraper reduces manual job-board searching with responsible public sourcing, CV matching, and application organization."
+      title: "About JobScraper | Automated Job Search That Runs Itself",
+      description: "Most of job hunting is repetition. See how JobScraper automates the search, ranks every role against your CV, and sources only from official APIs and public career pages."
     },
     contact: {
       title: "Contact JobScraper Support",
-      description: "Contact JobScraper for account, billing, CV analysis, job listing, or organization support."
+      description: "Questions about your account, billing, CV analysis, a job source, or a plan for a school or placement team? Write to us and a person will answer."
     },
     login: {
       title: "Log In to JobScraper",
-      description: "Securely access your JobScraper job listings, CV analysis, preferences, and application pipeline."
+      description: "Pick your job search back up — your listings, CV analysis, preferences and Application Tracker are where you left them."
     },
     signup: {
       title: "Create a JobScraper Account",
-      description: "Start using JobScraper to find relevant jobs, compare CV compatibility, and organize your applications."
+      description: "Two minutes of setup, then JobScraper starts finding and ranking roles against your CV. Free to start, no card required."
     },
     privacy: {
       title: "JobScraper Privacy Policy",
@@ -63,27 +63,27 @@ const copy: Record<"en" | "fr", Record<PublicPage, { title: string; description:
   fr: {
     home: {
       title: "JobScraper | Recherche d'emploi automatisée et suivi des candidatures",
-      description: "Trouvez des offres publiques pertinentes, classez-les selon votre CV et suivez vos candidatures dans un espace clair."
+      description: "JobScraper interroge plus de 30 sources d'offres toutes les trois heures, évalue chaque annonce au regard de votre CV et suit chaque candidature jusqu'à l'offre. Gratuit, sans carte bancaire."
     },
     pricing: {
       title: "Tarifs JobScraper | Offres Gratuite et Pro",
-      description: "Comparez les offres JobScraper pour la recherche automatique, la compatibilité CV-offre et le suivi des candidatures."
+      description: "L'offre gratuite reste vraiment utile : lancez des recherches, analysez votre CV, travaillez vos dix meilleures correspondances. Pro ajoute toutes les offres, la surveillance automatique et zéro publicité."
     },
     about: {
-      title: "À propos de JobScraper | Automatisation de la recherche d'emploi",
-      description: "Découvrez comment JobScraper réduit la recherche manuelle grâce aux sources publiques, au classement par CV et au suivi."
+      title: "À propos de JobScraper | La recherche d'emploi qui tourne toute seule",
+      description: "Chercher un emploi, c'est surtout de la répétition. Découvrez comment JobScraper automatise la recherche, classe chaque poste selon votre CV et ne consulte que des API officielles et des pages carrières publiques."
     },
     contact: {
       title: "Contacter l'assistance JobScraper",
-      description: "Contactez JobScraper pour votre compte, la facturation, l'analyse de CV, les offres ou une solution pour votre organisation."
+      description: "Une question sur votre compte, la facturation, l'analyse de CV, une source d'offres ou une solution pour votre établissement ? Écrivez-nous, une personne vous répondra."
     },
     login: {
       title: "Se connecter à JobScraper",
-      description: "Accédez en toute sécurité à vos offres, analyses de CV, préférences et candidatures JobScraper."
+      description: "Reprenez votre recherche là où vous l'avez laissée : vos offres, vos analyses de CV, vos préférences et votre suivi de candidatures vous attendent."
     },
     signup: {
       title: "Créer un compte JobScraper",
-      description: "Commencez à trouver des offres pertinentes, comparer leur compatibilité avec votre CV et organiser vos candidatures."
+      description: "Deux minutes de configuration, puis JobScraper trouve et classe les postes selon votre CV. Gratuit, sans carte bancaire."
     },
     privacy: {
       title: "Politique de confidentialité JobScraper",

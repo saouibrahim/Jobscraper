@@ -5,11 +5,11 @@
     "fr": "Français"
   },
   "Metadata": {
-    "title": "JobScraper | Automatisation puissante de la recherche d'emploi",
-    "description": "Trouvez des offres pertinentes, vérifiez les sources, classez les opportunités et gérez vos candidatures plus rapidement."
+    "title": "JobScraper | La recherche d'emploi qui continue quand vous vous arrêtez",
+    "description": "JobScraper interroge de vraies sources d'offres toutes les trois heures, évalue chaque annonce au regard de votre CV et garde vos candidatures sur les rails. Vous ne cherchez plus : vous choisissez."
   },
   "SiteHeader": {
-    "tagline": "Automatisation puissante de la recherche d'emploi",
+    "tagline": "La recherche d'emploi qui tourne toute seule",
     "pricing": "Tarifs",
     "about": "À propos",
     "contact": "Contact",
@@ -49,13 +49,13 @@
     "admin": "Opérations"
   },
   "Home": {
-    "badge": "Plus de 40 sources d'offres, vérifiées en continu",
-    "title": "Votre recherche d'emploi tourne sans vous.",
-    "description": "JobScraper surveille toutes les sources d'offres qui comptent, évalue chaque annonce au regard de votre CV et fait avancer vos candidatures — quelques minutes par jour suffisent.",
+    "badge": "Plus de 30 sources d'offres, revérifiées toutes les 3 heures",
+    "title": "Arrêtez de chercher des offres. Commencez à choisir.",
+    "description": "JobScraper interroge les sources qui comptent vraiment sur votre marché, évalue chaque annonce au regard de votre CV et rassemble celles qui méritent votre temps dans une seule boîte de réception. Dix minutes pour décider, au lieu de quatre heures à chercher.",
     "startFree": "Commencer gratuitement",
     "seeLive": "Voir les résultats en direct",
     "tryDemo": "Essayer la démo",
-    "assurance": "Offre gratuite, sans carte bancaire · France, Royaume-Uni et États-Unis",
+    "assurance": "Gratuit pour commencer · Sans carte bancaire · France, Royaume-Uni et États-Unis",
     "panel": {
       "workspace": "Espace de travail",
       "listings": "Offres",
@@ -68,43 +68,43 @@
       "example": "Exemple"
     },
     "stats": {
-      "cadenceLabel": "Fréquence d'actualisation",
+      "cadenceLabel": "Nouvelle vérification toutes les",
       "cadenceValue": "3 h",
       "sourcesLabel": "Sources d'offres",
-      "sourcesValue": "40+"
+      "sourcesValue": "30+"
     },
-    "sourcesStrip": "Des offres en direct, depuis les sources que vous connaissez déjà",
-    "progressTitle": "Trouvez, organisez et traitez automatiquement les opportunités.",
-    "progressBody": "JobScraper réduit le travail manuel et vous aide à atteindre plus vite les meilleures opportunités. L'assistance intelligente complète votre profil, classe les offres et prépare vos candidatures.",
+    "sourcesStrip": "Des offres en direct, là où les employeurs publient vraiment",
+    "progressTitle": "Tout ce qu'exige une vraie recherche. Rien du travail ingrat.",
+    "progressBody": "Une recherche d'emploi échoue rarement par manque de talent : elle échoue par épuisement. JobScraper prend en charge la moitié répétitive — trouver les annonces, écarter le bruit, classer par pertinence, se souvenir de qui vous avez déjà contacté — pour que l'énergie qu'il vous reste aille aux candidatures qui le méritent.",
     "capabilities": {
-      "discoveryTitle": "Découverte intelligente des sources",
-      "discoveryBody": "Trouvez de vraies sources d'offres pour votre poste et votre région : portails ATS publics, API officielles, sites d'emploi locaux et pages carrières d'entreprise.",
-      "matchingTitle": "Correspondance CV / offre",
-      "matchingBody": "Voyez quelles offres vous correspondent le mieux : les plus pertinentes remontent selon votre CV, vos préférences, vos compétences, votre séniorité et votre localisation.",
-      "assistantTitle": "Assistant de candidature",
-      "assistantBody": "Enregistrez des postes, préparez des messages adaptés, ouvrez l'annonce originale et suivez les réponses sans perdre d'opportunités.",
-      "responsibleTitle": "Collecte publique responsable",
-      "responsibleBody": "JobScraper s'appuie sur des pages d'offres publiques et légalement accessibles, sans recourir à des canaux privés, bloqués, réservés aux membres ou payants."
+      "discoveryTitle": "Il consulte les sites auxquels vous n'auriez pas pensé",
+      "discoveryBody": "France Travail, l'APEC, Adzuna, Jooble, USAJOBS, Reed, et les flux Greenhouse, Lever et Ashby que les entreprises alimentent directement. API officielles et pages carrières publiques — là où un poste paraît souvent avant d'être repris par les grands agrégateurs.",
+      "matchingTitle": "Chaque offre notée face à votre CV",
+      "matchingBody": "Déposez votre CV une fois : chaque poste reçoit un score de compatibilité fondé sur vos compétences, votre séniorité, votre localisation et vos préférences. Le haut de votre boîte devient enfin le haut de votre liste, et non la dernière annonce publiée.",
+      "assistantTitle": "Plus rien ne passe à la trappe",
+      "assistantBody": "Enregistrez un poste, préparez un message taillé pour lui, ouvrez l'annonce d'origine, puis faites-le avancer de Candidature à Entretien puis à Offre. Chaque relance vit dans un seul suivi, plutôt que dans trente onglets et votre mémoire.",
+      "responsibleTitle": "Une collecte irréprochable",
+      "responsibleBody": "JobScraper consulte des API officielles, des flux ATS publics et des pages carrières qui autorisent l'accès automatisé, et respecte chaque fichier robots.txt rencontré. Aucun contenu réservé aux membres, aucun contournement de paywall, rien qui puisse exposer votre compte ou votre nom."
     },
     "workflow": {
       "title": "Configurez une fois. Ensuite, vous n'avez qu'à consulter.",
-      "body": "La recherche suit son propre rythme, même pendant votre sommeil.",
-      "step1": "Ajoutez votre CV ou vos préférences : postes, lieux et compétences",
-      "step2": "Ouvrez les offres et lancez une recherche automatique",
-      "step3": "JobScraper vérifie chaque site configuré couvrant vos lieux",
-      "step4": "Consultez toutes les offres dans une seule boîte de réception",
-      "step5": "Ouvrez l'annonce originale, postulez et suivez les réponses"
+      "body": "Cinq minutes de configuration vous offrent une recherche qui ne s'arrête jamais.",
+      "step1": "Indiquez les postes, les lieux et les compétences visés — ou laissez JobScraper les lire dans votre CV",
+      "step2": "Ouvrez Offres et lancez votre première recherche",
+      "step3": "JobScraper interroge toutes les sources couvrant vos lieux, en parallèle",
+      "step4": "Les correspondances arrivent dans une seule boîte, classées selon votre profil",
+      "step5": "Ouvrez l'annonce d'origine, postulez et suivez chaque réponse jusqu'à l'offre"
     },
-    "closingTitle": "Prêt à arrêter d'actualiser les sites d'emploi ?",
-    "closingBody": "Définissez vos postes une fois. JobScraper continue de chercher et vous signale ce qui mérite votre temps."
+    "closingTitle": "Le bon poste est déjà publié. Quelque part.",
+    "closingBody": "Définissez vos critères une fois : JobScraper continuera de le chercher, bien après que vous ayez fermé l'onglet."
   },
   "LandingDemo": {
-    "eyebrow": "Découverte d'offres en direct",
-    "title": "Ouvrez de vraies opportunités, pas des liens génériques.",
-    "description": "Choisissez un métier et un pays. Cet aperçu consulte des flux ATS publics et ouvre directement les offres actuellement publiées.",
+    "eyebrow": "En direct, maintenant",
+    "title": "Pas une capture d'écran. De vraies offres, récupérées sous vos yeux.",
+    "description": "Choisissez un métier et un pays. Cet aperçu interroge les mêmes flux publics que votre compte le ferait, et chaque lien mène à l'annonce en ligne de l'employeur — essayez avant même de créer un compte.",
     "jobType": "Type de poste",
     "country": "Pays",
-    "availability": "Les offres évoluent lorsque les employeurs publient ou clôturent des postes. JobScraper actualise ces sources publiques au lieu de conserver des liens expirés.",
+    "availability": "Les postes apparaissent et disparaissent au gré des publications et des clôtures. JobScraper relit ces sources en continu plutôt que de vous servir des liens morts depuis la semaine dernière.",
     "listingsTitle": "Offres publiques en direct",
     "feedsResponded": "{count, plural, =1 {1 flux ATS a répondu} other {# flux ATS ont répondu}}",
     "checkingFeeds": "Vérification des flux ATS publics",
@@ -133,7 +133,7 @@
     }
   },
   "Footer": {
-    "description": "Trouvez, organisez et traitez automatiquement les opportunités, avec un classement intelligent des meilleures offres.",
+    "description": "Recherche automatisée, classement selon votre CV et suivi des candidatures dans un seul espace — pour que votre recherche avance tous les jours, pas seulement ceux où vous en avez le courage.",
     "product": "Produit",
     "legal": "Informations légales",
     "pricing": "Tarifs",
@@ -689,7 +689,7 @@
   "Setup": {
     "preparing": "Préparation de votre espace…",
     "title": "Trouvons vos offres",
-    "intro": "Dites-nous ce que vous cherchez. Nous interrogeons directement les sites d'emploi français et internationaux — plus vous êtes précis, meilleurs sont les résultats.",
+    "intro": "Dites-nous ce que vous visez. Nous allons directement à la source : API d'emploi officielles, pages carrières publiques et sites locaux. Plus vous êtes précis ici, plus les correspondances seront justes.",
     "stepLabel": "Étape {current} sur {total}",
     "stepEssentials": "L'essentiel",
     "titlesLabel": "Postes recherchés",
@@ -716,7 +716,7 @@
     "next": "Continuer",
     "skip": "Passer pour l'instant",
     "cvTitle": "Ajoutez votre CV",
-    "cvBody": "Nous comparons votre CV à chaque offre trouvée et évaluons sa pertinence. Sans CV, vous obtenez quand même des résultats, mais sans score de correspondance.",
+    "cvBody": "C'est votre CV qui transforme une liste d'offres en sélection classée : nous notons chaque annonce face à lui. Sans CV, vous obtenez quand même des résultats — mais rien pour les trier.",
     "cvConsent": "J'accepte que JobScraper analyse mon CV. Un CV peut révéler des informations sensibles telles que la santé, la nationalité ou l'appartenance syndicale, et l'analyse porte sur l'ensemble du document.",
     "cvChoose": "Choisir un fichier",
     "cvFormats": "PDF ou DOCX, jusqu'à 8 Mo.",
@@ -725,7 +725,7 @@
     "cvNeedConsent": "Veuillez accepter l'analyse avant d'envoyer votre CV, ou passez cette étape.",
     "cvError": "Impossible de lire ce fichier. Essayez-en un autre ou passez cette étape.",
     "scrapeTitle": "Prêt à chercher",
-    "scrapeBody": "Nous allons interroger les sites d'emploi français et internationaux. Cela prend généralement moins d'une minute.",
+    "scrapeBody": "Nous allons interroger toutes les sources couvrant vos lieux, en parallèle. Cela prend généralement moins d'une minute.",
     "scrapeStart": "Lancer ma première recherche",
     "scrapeRunning": "Recherche en cours…",
     "scrapeError": "Impossible de lancer la recherche. Réessayez ou accédez à votre espace pour la lancer depuis là.",

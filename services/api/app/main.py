@@ -13,7 +13,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="Core API for the JobScraper SaaS platform.",
+        description="Core API for the JobScraper job search platform.",
     )
 
     app.add_middleware(
