@@ -398,9 +398,26 @@ export function ListingsTable({
         title: t("applicationUpdated"),
         message: t("appliedMessage", { title: listing.title })
       });
+      // Both, not just the one that happens to be open. markApplied is reached
+      // from two dialogs — the "did you apply?" prompt (openedListing) and the
+      // details dialog's own Mark applied button (detailsListing) — and it only
+      // ever cleared the first. Confirming from the details dialog therefore
+      // created the application and left the dialog sitting there, which reads
+      // as the click not having worked even though it had.
+      //
+      // Applying is terminal for the inbox: the listing drains out of it. A
+      // dialog left open on a listing that just left the list is incoherent
+      // regardless of which one it was.
       setOpenedListing(null);
+      setDetailsListing(null);
       onChanged?.();
     } catch (error) {
+      // Every failure path dismisses too. Both the toast and the status alert
+      // render outside the dialog, so keeping it open hides the very
+      // explanation being offered — a free tenant was told the tracker is Pro
+      // by a message they could not see, behind a dialog that never closed.
+      setOpenedListing(null);
+      setDetailsListing(null);
       if (isTrackerProError(error)) {
         notify({
           kind: "info",
