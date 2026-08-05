@@ -60,6 +60,10 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
           // listings array is already truncated by /v1/jobs, so without this
           // the page cannot tell a free user that the other matches exist.
           totalMatched={dashboard.data.analytics.activeListings}
+          // Decides whether the score column may call itself "CV fit". The API
+          // scores against preferences when there is no resume, so without this
+          // the page claims a CV was read for tenants who never uploaded one.
+          hasAnalyzedCv={dashboard.data.setup.hasAnalyzedCv}
           activeRunId={activeRunId}
           onChanged={refresh}
         />

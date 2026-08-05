@@ -37,6 +37,16 @@ type ListingsTableProps = {
   hiddenByPreferences?: number;
   /** Everything stored for the tenant, before the plan cap truncated `listings`. */
   totalMatched?: number;
+  /**
+   * Whether an analysed CV actually fed the score.
+   *
+   * `_compatibility_score` falls back to preferences when the tenant has no
+   * resume, and still returns a confident-looking percentage. Labelling that
+   * "CV fit" tells the user their CV was read and rated when it was never
+   * involved — and it is the tenants who have not uploaded a CV, the ones most
+   * in need of being told to, who see it.
+   */
+  hasAnalyzedCv?: boolean;
   activeRunId?: string | null;
   onChanged?: () => void | Promise<void>;
 };
@@ -87,6 +97,7 @@ export function ListingsTable({
   listings,
   hiddenByPreferences = 0,
   totalMatched = 0,
+  hasAnalyzedCv = false,
   activeRunId,
   onChanged
 }: ListingsTableProps) {
@@ -97,6 +108,11 @@ export function ListingsTable({
   // reads false, which is the safe direction: listings stay put rather than
   // appearing and then vanishing a beat later.
   const hasLifecycle = hasProAccess(useWorkspaceSession());
+  // Name the score after what actually produced it. Without an analysed CV the
+  // percentage is a preference match, and calling it CV fit is a claim the
+  // product has not earned.
+  const matchLabel = hasAnalyzedCv ? t("cvFit") : t("preferenceFit");
+  const matchLabelLong = hasAnalyzedCv ? t("cvCompatibility") : t("preferenceCompatibility");
   const [stageOverrides, setStageOverrides] = useState<Record<string, ApplicationStage>>({});
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [listingSort, setListingSort] = useState<ListingSort>("compatibility_desc");
@@ -445,6 +461,21 @@ export function ListingsTable({
               </Link>
             </p>
           ) : null}
+          {/* Renaming the column is necessary but not sufficient: a percentage
+              beside every listing still reads as "we assessed you". Say once,
+              plainly, what these numbers are — and offer the thing that would
+              make them mean what the user assumed. */}
+          {!hasAnalyzedCv && rows.length > 0 ? (
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {t("noCvScoreNote")}{" "}
+              <Link
+                href="/app/resumes"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t("addCvForRealFit")}
+              </Link>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RewardedScrapeButton
@@ -538,12 +569,12 @@ export function ListingsTable({
 
             <div className="mt-5 grid gap-3 md:grid-cols-[9rem_1fr]">
               <div className="rounded-xl border border-border p-4">
-                <p className="text-[13px] text-muted-foreground">{t("cvCompatibility")}</p>
+                <p className="text-[13px] text-muted-foreground">{matchLabelLong}</p>
                 <p className="mt-1 font-mono text-2xl tabular-nums">{detailsListing.matchScore}%</p>
                 <Progress
                   className="mt-3"
                   value={detailsListing.matchScore}
-                  label={t("cvCompatibility")}
+                  label={matchLabelLong}
                 />
               </div>
               <div className="rounded-xl border border-border p-4">
@@ -664,10 +695,10 @@ export function ListingsTable({
 
             <div className="mt-4">
               <div className="flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-muted-foreground">{t("cvCompatibility")}</span>
+                <span className="text-muted-foreground">{matchLabelLong}</span>
                 <span className="font-mono tabular-nums">{listing.matchScore}%</span>
               </div>
-              <Progress className="mt-2" value={listing.matchScore} label={t("cvCompatibility")} />
+              <Progress className="mt-2" value={listing.matchScore} label={matchLabelLong} />
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -724,7 +755,7 @@ export function ListingsTable({
                     className="inline-flex items-center gap-1.5 rounded-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                     aria-label={listingSort === "compatibility_desc" ? t("sortLowToHigh") : t("sortHighToLow")}
                   >
-                    {t("cvFit")}
+                    {matchLabel}
                     {listingSort === "compatibility_desc" ? (
                       <ArrowDown className="size-3.5 text-primary" aria-hidden="true" />
                     ) : listingSort === "compatibility_asc" ? (
@@ -788,7 +819,7 @@ export function ListingsTable({
                       <Progress
                         className="w-20"
                         value={listing.matchScore}
-                        label={t("cvCompatibility")}
+                        label={matchLabelLong}
                       />
                       <Badge
                         size="sm"
