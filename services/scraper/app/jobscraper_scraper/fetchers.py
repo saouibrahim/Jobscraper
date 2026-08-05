@@ -33,19 +33,46 @@ class LayeredScraplingFetcher:
     """Conservative Scrapling fetcher: static first, dynamic only when needed."""
 
     def fetch(self, source: SourceConfig) -> Any:
-        from scrapling.fetchers import DynamicFetcher, Fetcher, StealthyFetcher
+        """Import only the fetcher this mode needs.
+
+        Importing the browser fetchers is not free — it is what was breaking
+        every HTML source in production. Naming DynamicFetcher or StealthyFetcher
+        makes scrapling.fetchers resolve chrome.py, and three modules later
+        _config_tools.py runs `generate_headers(browser_mode=True)` at module
+        scope, which raised
+
+            ValueError: No headers based on this input can be generated
+
+        before a request was ever made. Static fetching never needed any of that
+        stack, so the plain Fetcher path no longer pays for it, and a broken
+        browser dependency can only affect the sources that actually want a
+        browser.
+        """
 
         if source.fetch_mode == FetchMode.STEALTH:
+            from scrapling.fetchers import StealthyFetcher
+
             return StealthyFetcher.fetch(str(source.url), headless=True, network_idle=True)
         if source.fetch_mode == FetchMode.DYNAMIC:
             return self._dynamic_after_static(source)
+
+        from scrapling.fetchers import Fetcher
+
         return self._static_fetch(Fetcher, str(source.url))
 
     def _dynamic_after_static(self, source: SourceConfig) -> Any:
-        from scrapling.fetchers import DynamicFetcher, Fetcher
+        from scrapling.fetchers import Fetcher
 
         page = self._static_fetch(Fetcher, str(source.url))
         if self._looks_complete(page):
+            return page
+
+        # Only now is the browser stack worth importing, and only for a page
+        # that genuinely came back incomplete. If it is broken, the static
+        # result we already have is a better answer than an exception.
+        try:
+            from scrapling.fetchers import DynamicFetcher
+        except Exception:  # noqa: BLE001 - a missing browser is not a lost page
             return page
         return DynamicFetcher.fetch(str(source.url), headless=True, network_idle=True)
 
