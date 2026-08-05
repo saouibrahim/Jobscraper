@@ -503,7 +503,18 @@
     "previous": "Précédent",
     "next": "Suivant",
     "previousPage": "Aller à la page précédente des offres",
-    "nextPage": "Aller à la page suivante des offres"
+    "nextPage": "Aller à la page suivante des offres",
+    "withheldTitle": "Vos {shown} meilleures correspondances sur {total} trouvées",
+    "withheldBody": "Votre plan gratuit classe toutes les offres selon votre CV et vous montre les plus pertinentes. Les autres sont conservées.",
+    "showWithheld": "Afficher les {count} autres",
+    "closeUpgrade": "Fermer les détails de l'offre Pro",
+    "upgradeTitle": "Voir les {count} offres restantes",
+    "upgradeBody": "Pro lève la limite d'offres et débloque les outils pour les traiter.",
+    "upgradePointListings": "Toutes les offres, classées selon votre CV, 10 par page",
+    "upgradePointTracker": "Suivi des candidatures : les offres traitées quittent votre boîte de réception",
+    "upgradePointMonitoring": "Surveillance automatique toutes les 3 heures, sans publicité",
+    "upgradeCta": "Voir les offres Pro",
+    "upgradeDismiss": "Plus tard"
   },
   "Applications": {
     "eyebrow": "Candidatures",
@@ -702,7 +713,7 @@
     "cvBody": "Nous comparons votre CV à chaque offre trouvée et évaluons sa pertinence. Sans CV, vous obtenez quand même des résultats, mais sans score de correspondance.",
     "cvConsent": "J'accepte que JobScraper analyse mon CV. Un CV peut révéler des informations sensibles telles que la santé, la nationalité ou l'appartenance syndicale, et l'analyse porte sur l'ensemble du document.",
     "cvChoose": "Choisir un fichier",
-    "cvFormats": "PDF ou DOCX, jusqu'à 10 Mo.",
+    "cvFormats": "PDF ou DOCX, jusqu'à 8 Mo.",
     "cvSelected": "Sélectionné : {name}",
     "cvUploading": "Lecture de votre CV…",
     "cvNeedConsent": "Veuillez accepter l'analyse avant d'envoyer votre CV, ou passez cette étape.",

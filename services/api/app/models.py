@@ -82,7 +82,12 @@ class JobSearchPreferences(BaseModel):
     seniority: str = "mid_senior"
     employment_types: list[str] = Field(default_factory=lambda: ["any"])
     salary_min: int | None = Field(default=None, ge=0)
-    salary_currency: str = Field(default="USD", min_length=3, max_length=3)
+    # EUR, not USD. This product is France-first — French job boards, French
+    # copy, EUR pricing — so a new tenant searching Paris was being shown "USD -
+    # US Dollar" as their salary currency, which reads as a product built for
+    # somewhere else. The web form already preferred EUR when preferences were
+    # absent; this default was what overrode it.
+    salary_currency: str = Field(default="EUR", min_length=3, max_length=3)
     industries: list[str] = Field(default_factory=list)
     skills: list[str] = Field(default_factory=list)
     excluded_keywords: list[str] = Field(default_factory=list)

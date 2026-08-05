@@ -127,7 +127,8 @@ export function JobPreferencesForm() {
           seniority: String(form.get("seniority") ?? "mid_senior"),
           employment_types: selectedValues(form, "employment_types"),
           salary_min: optionalNumber(form.get("salary_min")),
-          salary_currency: String(form.get("salary_currency") ?? "USD"),
+          // EUR to agree with the select's own default and the API model.
+          salary_currency: String(form.get("salary_currency") ?? "EUR"),
           industries: selectedValues(form, "industries"),
           skills: splitList(String(form.get("skills") ?? "")),
           excluded_keywords: splitList(String(form.get("excluded_keywords") ?? "")),

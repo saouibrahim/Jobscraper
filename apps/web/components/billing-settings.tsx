@@ -44,11 +44,13 @@ export function BillingSettingsPanel() {
       name: t("free"),
       price: formatPlanPrice(locale, "starter"),
       description: t("freeBody"),
+      // The Application Tracker used to be listed here. It is Pro-gated in the
+      // API (`_require_application_tracker`), so every free tenant who believed
+      // this card hit a 403 the moment they tried to use it.
       features: [
         t("features.manualSearch"),
         t("features.cvAnalysis"),
-        t("features.inbox"),
-        t("features.pipeline")
+        t("features.inbox")
       ]
     },
     {
@@ -57,7 +59,12 @@ export function BillingSettingsPanel() {
       price: formatPlanPrice(locale, "growth"),
       description: t("proBody"),
       highlighted: true,
+      // Led by what actually differs. "The same product with fewer
+      // restrictions" is a weak thing to charge for; the listing volume and the
+      // tracker are the two things a free tenant genuinely cannot have.
       features: [
+        t("features.fullListings"),
+        t("features.pipeline"),
         t("features.monitoring"),
         t("features.coverage"),
         t("features.noAds"),
@@ -320,7 +327,14 @@ export function BillingSettingsPanel() {
 
               <div className="mt-4 flex items-end gap-1">
                 <span className="text-3xl font-semibold">{plan.price}</span>
-                <span className="pb-1 text-sm text-muted-foreground">{t("perMonth")}</span>
+                {/*
+                  `perMonth` is "{price}/month" and needs its argument. Called
+                  bare it rendered the placeholder literally — "€14.98
+                  {price}/month" — on the billing card, which is the worst place
+                  to look unfinished. The price already has its own span here at
+                  a larger size, so only the suffix belongs in this one.
+                */}
+                <span className="pb-1 text-sm text-muted-foreground">{t("perMonthSuffix")}</span>
               </div>
 
               <button

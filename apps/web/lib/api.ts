@@ -128,6 +128,11 @@ export type ApiApplication = {
   updated_at: string;
 };
 
+export type ApiBookmark = {
+  id: string;
+  job_id: string;
+};
+
 export type ApiKanbanColumn = {
   stage: ApiApplication["stage"];
   applications: ApiApplication[];
@@ -212,7 +217,8 @@ export function composeDashboardData(
   analytics: ApiAnalytics,
   resumes: ApiResume[] = [],
   preferences?: ApiPreferences | null,
-  locale = "en"
+  locale = "en",
+  bookmarks: ApiBookmark[] = []
 ): DashboardData {
   const copy = localizedCopy(locale);
   const sourceNames = new Map(sources.map((source) => [source.id, source.name]));
@@ -221,6 +227,14 @@ export function composeDashboardData(
     ? jobs.filter((job) => isRelevantToPreferences(job, preferences))
     : jobs;
   const stageByJobId = new Map<string, ApplicationStage>();
+  // Seeded from bookmarks first so the kanban can overwrite it below. A saved
+  // job that later became an application should read "applied", not "saved" —
+  // but a bookmark with no application still has to survive a reload, which is
+  // the whole point: the kanban is Pro-gated, so for a free tenant it is empty
+  // and bookmarks are the only evidence that anything was ever saved.
+  for (const bookmark of bookmarks) {
+    stageByJobId.set(bookmark.job_id, "saved");
+  }
   const selectedResume = selectResumeForMatching(resumes);
   const applications = kanban.columns.flatMap((column) =>
     column.applications.map((application) => {

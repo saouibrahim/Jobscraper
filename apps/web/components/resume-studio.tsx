@@ -257,7 +257,16 @@ export function ResumeStudio() {
         onUseForScraping={setResumeForScraping}
         onDelete={setResumePendingDelete}
       />
-      <div className="grid gap-5 xl:grid-cols-[1fr_0.85fr]">
+      {/*
+        Stacked, not side by side. These two panels have wildly different
+        heights — the upload form is a handful of fields, the analysis runs to
+        a scorecard, priority fixes, skills, target titles, strengths and gaps.
+        As columns, the left one ended a third of the way down and the reader
+        was left scrolling past a tall empty gutter to keep reading the right.
+        A short block above a long one has no such gap, and it also gives the
+        analysis the full width its chip lists and score bars want.
+      */}
+      <div className="grid gap-5">
       <Card asChild>
         <form onSubmit={submit} className="p-6">
           <div className="flex items-start justify-between gap-4">

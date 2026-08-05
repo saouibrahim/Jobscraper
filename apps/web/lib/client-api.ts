@@ -4,6 +4,7 @@ import {
   composeDashboardData,
   emptyDashboardData,
   type ApiAnalytics,
+  type ApiBookmark,
   type ApiJob,
   type ApiKanban,
   type ApiPreferences,
@@ -608,15 +609,28 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
     apiGet<ApiKanban>("/v1/applications/kanban"),
     apiGet<ApiAnalytics>("/v1/analytics/overview"),
     apiGet<ApiResume[]>("/v1/resumes"),
-    apiGet<ApiPreferences>("/v1/profile/preferences")
+    apiGet<ApiPreferences>("/v1/profile/preferences"),
+    // Bookmarks are the only cross-tier record of "saved". The kanban is
+    // Pro-gated, so without this a free tenant's saved listing reverted to
+    // "New" on the next load and the Saved tab always read zero.
+    apiGet<ApiBookmark[]>("/v1/bookmarks")
   ] as const);
-  const [sourcesResult, jobsResult, kanbanResult, analyticsResult, resumesResult, preferencesResult] = results;
+  const [
+    sourcesResult,
+    jobsResult,
+    kanbanResult,
+    analyticsResult,
+    resumesResult,
+    preferencesResult,
+    bookmarksResult
+  ] = results;
   const sources = settledValue(sourcesResult, []);
   const jobs = settledValue(jobsResult, []);
   const kanban = settledValue(kanbanResult, { columns: [] });
   const analytics = settledValue(analyticsResult, deriveAnalytics(sources, jobs, kanban));
   const resumes = settledValue(resumesResult, []);
   const preferences = settledValue(preferencesResult, null);
+  const bookmarks = settledValue(bookmarksResult, []);
   const applicationsRestricted = isForbiddenResult(kanbanResult);
   const failedResources = [
     sourcesResult.status === "rejected" ? "sources" : null,
@@ -624,7 +638,8 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
     kanbanResult.status === "rejected" && !applicationsRestricted ? "applications" : null,
     analyticsResult.status === "rejected" ? "analytics" : null,
     resumesResult.status === "rejected" ? "resumes" : null,
-    preferencesResult.status === "rejected" ? "preferences" : null
+    preferencesResult.status === "rejected" ? "preferences" : null,
+    bookmarksResult.status === "rejected" ? "bookmarks" : null
   ].filter((name): name is string => name !== null);
 
   if (failedResources.length === results.length) {
@@ -644,7 +659,8 @@ async function loadDashboardClientData(): Promise<DashboardResult> {
       analytics,
       resumes,
       preferences,
-      document.documentElement.lang || "en"
+      document.documentElement.lang || "en",
+      bookmarks
     ),
     mode: failedResources.length ? "partial" : "api",
     apiUrl: browserApiUrl,

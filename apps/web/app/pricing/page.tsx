@@ -25,11 +25,16 @@ export default async function PricingPage() {
       description: t("freeBody"),
       cta: t("startFree"),
       href: "/signup",
+      // The Application Tracker was advertised here and is Pro-gated in the
+      // API, so this page promised free users a 403. It now states the free
+      // listing cap instead, which is the honest shape of the tier: a good
+      // preview, not a smaller version of everything.
       features: [
         t("features.locationCoverage"),
         t("features.freeStarts"),
         t("features.cvMatching"),
         t("features.inboxPipeline"),
+        t("features.freeListingCap"),
         t("features.manualSearch")
       ]
     },
@@ -41,6 +46,8 @@ export default async function PricingPage() {
       href: "/signup",
       highlighted: true,
       features: [
+        t("features.fullListings"),
+        t("features.pipeline"),
         t("features.monitoring"),
         t("features.broaderCoverage"),
         t("features.noAds"),

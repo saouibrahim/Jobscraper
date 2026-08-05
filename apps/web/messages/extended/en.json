@@ -267,12 +267,13 @@
     "features": {
       "manualSearch": "Manual location-based searches",
       "cvAnalysis": "CV analysis",
-      "inbox": "Listing inbox",
+      "inbox": "Listing inbox with your 10 best CV matches",
       "pipeline": "Application Tracker",
       "monitoring": "Automatic monitoring",
       "coverage": "Broader market coverage",
       "noAds": "No advertising",
-      "prioritySupport": "Priority support"
+      "prioritySupport": "Priority support",
+      "fullListings": "Every match, CV-ranked and paginated"
     },
     "status": {
       "active": "Active",
@@ -294,7 +295,8 @@
     "currentPlan": "Current plan",
     "choosePlan": "Choose plan",
     "stripeFootnote": "Stripe handles card details, invoices, cancellations, and receipts. Enterprise solutions for schools, academies, and placement teams are handled through Contact.",
-    "genericError": "Sorry, something went wrong on our side. Please try again."
+    "genericError": "Sorry, something went wrong on our side. Please try again.",
+    "perMonthSuffix": "/month"
   },
   "Pricing": {
     "eyebrow": "Pricing",
@@ -319,7 +321,7 @@
       "locationCoverage": "Automatic location-based job coverage",
       "freeStarts": "3 ad-supported scrape starts per 24 hours",
       "cvMatching": "CV analysis and matching",
-      "inboxPipeline": "Listing inbox and Application Tracker",
+      "inboxPipeline": "Listing inbox, ranked against your CV",
       "manualSearch": "Manual searches whenever you need them",
       "monitoring": "Automatic monitoring every 3 hours",
       "broaderCoverage": "Broader market coverage as connectors are added",
@@ -330,7 +332,10 @@
       "sharedWorkflows": "Shared workflows",
       "adminControls": "Admin controls",
       "priorityOnboarding": "Priority onboarding",
-      "customSupport": "Custom support"
+      "customSupport": "Custom support",
+      "freeListingCap": "Your 10 best-matching listings per search",
+      "fullListings": "Every match, CV-ranked and paginated 10 at a time",
+      "pipeline": "Application Tracker"
     }
   },
   "AboutPage": {

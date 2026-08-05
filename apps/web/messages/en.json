@@ -503,7 +503,18 @@
     "previous": "Previous",
     "next": "Next",
     "previousPage": "Go to the previous page of listings",
-    "nextPage": "Go to the next page of listings"
+    "nextPage": "Go to the next page of listings",
+    "withheldTitle": "Showing your {shown} best matches out of {total} found",
+    "withheldBody": "Your free plan ranks every listing against your CV and shows you the strongest ones. The rest are stored and waiting.",
+    "showWithheld": "Show the other {count}",
+    "closeUpgrade": "Close upgrade details",
+    "upgradeTitle": "See all {count} remaining listings",
+    "upgradeBody": "Pro lifts the listing cap and unlocks the tools for working through them.",
+    "upgradePointListings": "Every match, ranked against your CV and paginated 10 at a time",
+    "upgradePointTracker": "Application Tracker, so saved and applied roles leave your inbox",
+    "upgradePointMonitoring": "Automatic monitoring every 3 hours, with no advertising",
+    "upgradeCta": "See Pro plans",
+    "upgradeDismiss": "Not now"
   },
   "Applications": {
     "eyebrow": "Applications",
@@ -702,7 +713,7 @@
     "cvBody": "We compare your CV against every listing we find and score how well each one fits. Without it you still get results — just no fit scores.",
     "cvConsent": "I agree to JobScraper analysing my CV. A CV can reveal sensitive information such as health, nationality or union membership, and analysis covers whatever the document contains.",
     "cvChoose": "Choose a file",
-    "cvFormats": "PDF or DOCX, up to 10 MB.",
+    "cvFormats": "PDF or DOCX, up to 8 MB.",
     "cvSelected": "Selected: {name}",
     "cvUploading": "Reading your CV…",
     "cvNeedConsent": "Please agree to the analysis before uploading, or skip this step.",

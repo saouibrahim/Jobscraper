@@ -267,12 +267,13 @@
     "features": {
       "manualSearch": "Recherches manuelles par lieu",
       "cvAnalysis": "Analyse de CV",
-      "inbox": "Boîte de réception des offres",
+      "inbox": "Boîte de réception avec vos 10 meilleures correspondances",
       "pipeline": "Suivi des candidatures",
       "monitoring": "Surveillance automatique",
       "coverage": "Couverture élargie des marchés",
       "noAds": "Sans publicité",
-      "prioritySupport": "Assistance prioritaire"
+      "prioritySupport": "Assistance prioritaire",
+      "fullListings": "Toutes les offres, classées selon votre CV et paginées"
     },
     "status": {
       "active": "Actif",
@@ -294,7 +295,8 @@
     "currentPlan": "Forfait actuel",
     "choosePlan": "Choisir ce forfait",
     "stripeFootnote": "Stripe gère les cartes, factures, annulations et reçus. Les solutions pour écoles, centres de formation et équipes d'accompagnement sont traitées via la page Contact.",
-    "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez."
+    "genericError": "Désolé, une erreur s'est produite de notre côté. Réessayez.",
+    "perMonthSuffix": "/mois"
   },
   "Pricing": {
     "eyebrow": "Tarifs",
@@ -319,7 +321,7 @@
       "locationCoverage": "Couverture automatique selon le lieu",
       "freeStarts": "3 lancements financés par la publicité toutes les 24 heures",
       "cvMatching": "Analyse et correspondance du CV",
-      "inboxPipeline": "Boîte d'offres et suivi des candidatures",
+      "inboxPipeline": "Boîte de réception, classée selon votre CV",
       "manualSearch": "Recherches manuelles à tout moment",
       "monitoring": "Surveillance automatique toutes les 3 heures",
       "broaderCoverage": "Couverture élargie à mesure que les connecteurs sont ajoutés",
@@ -330,7 +332,10 @@
       "sharedWorkflows": "Flux de travail partagés",
       "adminControls": "Contrôles administrateur",
       "priorityOnboarding": "Accompagnement prioritaire",
-      "customSupport": "Assistance personnalisée"
+      "customSupport": "Assistance personnalisée",
+      "freeListingCap": "Vos 10 offres les plus pertinentes par recherche",
+      "fullListings": "Toutes les offres, classées selon votre CV, 10 par page",
+      "pipeline": "Suivi des candidatures"
     }
   },
   "AboutPage": {

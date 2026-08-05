@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, ArrowUpRight, Bookmark, CheckCircle2, Crown, ExternalLink, Filter, Inbox, LoaderCircle, MapPin, MoreHorizontal } from "lucide-react";
 import { m } from "motion/react";
 import { useFormatter, useTranslations } from "next-intl";
 
@@ -35,6 +35,8 @@ type ListingsTableProps = {
   listings: JobListing[];
   /** Listings the API returned that the client-side preference filter removed. */
   hiddenByPreferences?: number;
+  /** Everything stored for the tenant, before the plan cap truncated `listings`. */
+  totalMatched?: number;
   activeRunId?: string | null;
   onChanged?: () => void | Promise<void>;
 };
@@ -68,6 +70,7 @@ const actionedStages: JobListingStage[] = ["saved", "applied", "interview", "off
 export function ListingsTable({
   listings,
   hiddenByPreferences = 0,
+  totalMatched = 0,
   activeRunId,
   onChanged
 }: ListingsTableProps) {
@@ -82,6 +85,7 @@ export function ListingsTable({
   const [activeFilter, setActiveFilter] = useState<FilterStage>("all");
   const [listingSort, setListingSort] = useState<ListingSort>("compatibility_desc");
   const [page, setPage] = useState(1);
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [openedListing, setOpenedListing] = useState<JobListing | null>(null);
   const [detailsListing, setDetailsListing] = useState<JobListing | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -214,6 +218,14 @@ export function ListingsTable({
   useEffect(() => {
     setPage(1);
   }, [activeFilter, listingSort]);
+
+  // A free tenant is shown their ten best matches out of everything the run
+  // stored. Reporting "48 listings added" and then rendering ten, with nothing
+  // explaining the gap, reads as listings going missing — the same failure mode
+  // as the empty table. Name the number that is being held back, and make it
+  // the upgrade prompt rather than a dead end.
+  const withheldCount = Math.max(0, totalMatched - rows.length);
+  const hasWithheldListings = !hasLifecycle && withheldCount > 0;
   async function startScraper(rewardedAdCredit: string | null) {
     setIsScraping(true);
     setStatus(null);
@@ -772,6 +784,46 @@ export function ListingsTable({
           />
         ) : null}
       </div>
+
+      {hasWithheldListings ? (
+        <div className="flex flex-col gap-3 border-t border-border bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium tracking-tight">
+              {t("withheldTitle", { shown: format.number(rows.length), total: format.number(totalMatched) })}
+            </p>
+            <p className="mt-1 text-[13px] text-muted-foreground">{t("withheldBody")}</p>
+          </div>
+          <Button type="button" size="sm" onClick={() => setIsUpgradeOpen(true)} className="shrink-0">
+            <Crown aria-hidden="true" />
+            {t("showWithheld", { count: format.number(withheldCount) })}
+          </Button>
+        </div>
+      ) : null}
+
+      <Dialog open={isUpgradeOpen} onOpenChange={setIsUpgradeOpen}>
+        {isUpgradeOpen ? (
+          <DialogContent closeLabel={t("closeUpgrade")}>
+            <DialogTitle>{t("upgradeTitle", { count: format.number(withheldCount) })}</DialogTitle>
+            <DialogDescription>{t("upgradeBody")}</DialogDescription>
+            <ul className="mt-4 grid gap-2 text-sm">
+              {["upgradePointListings", "upgradePointTracker", "upgradePointMonitoring"].map((key) => (
+                <li key={key} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link href="/app/settings">{t("upgradeCta")}</Link>
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setIsUpgradeOpen(false)}>
+                {t("upgradeDismiss")}
+              </Button>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
 
       <ListingsPager
         page={currentPage}

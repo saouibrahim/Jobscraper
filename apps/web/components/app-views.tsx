@@ -56,6 +56,10 @@ export function ListingsView({ initialDashboard }: { initialDashboard: Dashboard
           key={activeRunId ?? "idle"}
           listings={dashboard.data.listings}
           hiddenByPreferences={dashboard.data.listingsHiddenByPreferences}
+          // What the tenant actually has stored, before the plan cap. The
+          // listings array is already truncated by /v1/jobs, so without this
+          // the page cannot tell a free user that the other matches exist.
+          totalMatched={dashboard.data.analytics.activeListings}
           activeRunId={activeRunId}
           onChanged={refresh}
         />
