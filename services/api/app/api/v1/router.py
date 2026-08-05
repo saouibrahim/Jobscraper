@@ -1315,13 +1315,25 @@ async def _execute_job_search_run(
 
     try:
         for source_id in run.source_ids:
-            source = repo.get_source(source_id)
-            repo.mark_job_search_source_running(run_id, source.name)
-            await run_in_threadpool(persist_repository_state)
-            source_run = repo.create_scrape_run(
-                ScrapeRunCreate(source_id=source.id, limit=fetch_limit)
-            )
-            await run_in_threadpool(persist_repository_state)
+            # Everything before the scrape call — the source lookup and the two
+            # repository writes — used to sit outside any per-source guard, so a
+            # failure there escaped the loop entirely and abandoned the run.
+            # That is not hypothetical: a ScrapeRunCreate ValidationError on the
+            # first source ended every paid run this way, leaving it "running"
+            # forever with the listings page spinning. A single bad source has
+            # to cost that source, not the other twenty.
+            try:
+                source = repo.get_source(source_id)
+                repo.mark_job_search_source_running(run_id, source.name)
+                await run_in_threadpool(persist_repository_state)
+                source_run = repo.create_scrape_run(
+                    ScrapeRunCreate(source_id=source.id, limit=fetch_limit)
+                )
+                await run_in_threadpool(persist_repository_state)
+            except Exception as exc:  # noqa: BLE001 - one source must not end the run
+                capture_exception(exc, operation="job_search_source_setup")
+                errors.append(f"{source_id}: {exc}")
+                continue
 
             scrape_result: dict[str, str | list] | None = None
             try:

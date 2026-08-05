@@ -1147,6 +1147,30 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertGreater(SOURCE_FETCH_LIMITS["starter"], 25)
         self.assertEqual(DEFAULT_SOURCE_FETCH_LIMIT, SOURCE_FETCH_LIMITS["starter"])
 
+    def test_every_plan_fetch_budget_is_a_valid_scrape_run_limit(self) -> None:
+        """The budget the API asks for must be one the request model accepts.
+
+        Stage 1.5 raised Pro to 120 while ScrapeRunCreate still capped at 100.
+        Every paid run then died on its first source with a ValidationError,
+        before any site was contacted, and was left "running" forever. Free
+        tenants fetch 40 and stayed under the ceiling, so the whole failure was
+        invisible to free-tier testing.
+        """
+        from app.api.v1.router import DEFAULT_SOURCE_FETCH_LIMIT, SOURCE_FETCH_LIMITS
+        from app.models import ScrapeRunBatchCreate, ScrapeRunCreate
+
+        for plan, budget in {
+            **SOURCE_FETCH_LIMITS,
+            "_default": DEFAULT_SOURCE_FETCH_LIMIT,
+        }.items():
+            with self.subTest(plan=plan):
+                self.assertEqual(
+                    ScrapeRunCreate(source_id="src", limit=budget).limit, budget
+                )
+                self.assertEqual(
+                    ScrapeRunBatchCreate(source_ids=["src"], limit=budget).limit, budget
+                )
+
     def test_customer_cannot_self_upgrade_through_tenant_update(self) -> None:
         from app.config import settings
 

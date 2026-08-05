@@ -57,6 +57,22 @@ const filters: FilterStage[] = ["all", "saved", "applied", "interview"];
 /** Floor between full workspace refetches while a scrape is running. */
 const runSyncIntervalMs = 10_000;
 
+/**
+ * How long a run may show no sign of life before the page stops believing it.
+ *
+ * A run that dies mid-flight — the process restarts, or the background task
+ * raises before it can mark the run finished — stays "running" in storage
+ * forever. The run id is kept in localStorage, so every later visit restored it
+ * and span on "Scraping…" against a run that would never report anything again.
+ * The only escape was clearing site data.
+ *
+ * Liveness is judged on the run actually advancing (status, the source being
+ * worked, or either job count), never on elapsed time: a healthy run legitimately
+ * sits on one slow source for a while and may find nothing for several sources
+ * in a row, so a plain overall deadline would cancel real work.
+ */
+const runStallTimeoutMs = 300_000;
+
 /** Spec: Pro browses ~200 listings ten at a time, not as one long scroll. */
 const listingsPerPage = 10;
 
@@ -104,6 +120,8 @@ export function ListingsTable({
     let timer: ReturnType<typeof setTimeout> | null = null;
     let lastSyncAt = 0;
     let lastSyncedJobsFound = -1;
+    let lastProgressAt = Date.now();
+    let lastProgressSignature = "";
 
     async function pollRun() {
       try {
@@ -117,6 +135,30 @@ export function ListingsTable({
           jobsFetched: run.jobs_fetched ?? 0,
           coverageCount: run.coverage_count
         });
+
+        const signature = [
+          run.status,
+          run.current_source ?? "",
+          run.jobs_found,
+          run.jobs_fetched ?? 0
+        ].join("|");
+        if (signature !== lastProgressSignature) {
+          lastProgressSignature = signature;
+          lastProgressAt = Date.now();
+        } else if (Date.now() - lastProgressAt > runStallTimeoutMs) {
+          window.localStorage.removeItem("jobscraper.activeJobSearchRunId");
+          setCurrentRunId(null);
+          setIsScraping(false);
+          setStatus(t("scrapeStalled"));
+          void reportSupportEvent({
+            type: "error",
+            title: "Job search run stalled",
+            message: `No progress for ${Math.round(runStallTimeoutMs / 1000)}s`,
+            severity: "medium",
+            context: { runId, lastSource: run.current_source ?? null }
+          });
+          return;
+        }
 
         // The poll itself is one request; `onChanged` forces a six-endpoint
         // dashboard refetch past its own cache. Running it every tick meant

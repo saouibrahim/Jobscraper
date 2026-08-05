@@ -258,15 +258,29 @@ class ScrapeRunStatus(str, Enum):
     cancelled = "cancelled"
 
 
+# The ceiling has to clear the largest per-plan fetch budget the API itself
+# asks for. Stage 1.5 raised Pro's budget to 120 while this stayed at 100, so
+# _execute_job_search_run raised ValidationError building the very first
+# ScrapeRunCreate of every paid run — before a single source was contacted. The
+# run was then abandoned mid-flight and left "running" forever, so the listings
+# page span on "Scraping…" with nothing to show. Free tenants fetch 40 and
+# stayed under the old ceiling, which is why only paying customers hit it.
+#
+# SOURCE_FETCH_LIMIT_CEILING is asserted against SOURCE_FETCH_LIMITS in the API
+# tests, so raising a plan budget past this line fails the suite instead of
+# breaking production silently.
+SOURCE_FETCH_LIMIT_CEILING = 200
+
+
 class ScrapeRunCreate(BaseModel):
     source_id: str
-    limit: int = Field(default=25, ge=1, le=100)
+    limit: int = Field(default=25, ge=1, le=SOURCE_FETCH_LIMIT_CEILING)
     rewarded_ad_credit: str | None = Field(default=None, max_length=160)
 
 
 class ScrapeRunBatchCreate(BaseModel):
     source_ids: list[str] = Field(min_length=1, max_length=24)
-    limit: int = Field(default=25, ge=1, le=100)
+    limit: int = Field(default=25, ge=1, le=SOURCE_FETCH_LIMIT_CEILING)
     rewarded_ad_credit: str | None = Field(default=None, max_length=160)
 
 
