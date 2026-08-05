@@ -37,7 +37,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
   const step = steps[stepIndex];
 
   // The tour must not run during first-run setup. It is mounted inside
-  // SetupGate, so on /app/welcome it would otherwise start over the wizard and
+  // SetupGate, so on /workspace/welcome it would otherwise start over the wizard and
   // point at sidebar targets that the full-bleed wizard does not render —
   // leaving it to fall back to its centered overlay on top of the form. The
   // tour explains a workspace the user has not reached yet; it waits.
@@ -80,7 +80,7 @@ export function ProductTour({ children }: { children: React.ReactNode }) {
     // onSetupRoute must be a dependency, not just an early-return guard. The
     // wizard finishes with a client-side navigation, so this layout never
     // remounts — with an empty array the effect would stay bailed out from its
-    // one run on /app/welcome and the tour would never start at all.
+    // one run on /workspace/welcome and the tour would never start at all.
   }, [onSetupRoute]);
 
   const refreshHighlight = useCallback(() => {

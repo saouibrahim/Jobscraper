@@ -12,7 +12,7 @@ export default async function ProfilePage() {
       page="profile"
       actions={
         <Button asChild size="sm" variant="outline" className="max-sm:hidden">
-          <Link href="/app/job-preferences">{t("editPreferences")}</Link>
+          <Link href="/workspace/job-preferences">{t("editPreferences")}</Link>
         </Button>
       }
     >

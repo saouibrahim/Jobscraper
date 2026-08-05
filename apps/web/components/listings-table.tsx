@@ -471,7 +471,7 @@ export function ListingsTable({
             <p className="mt-1 text-[13px] text-muted-foreground">
               {t("hiddenByPreferencesNote", { count: hiddenByPreferences })}{" "}
               <Link
-                href="/app/job-preferences"
+                href="/workspace/job-preferences"
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >
                 {t("widenFilters")}
@@ -486,7 +486,7 @@ export function ListingsTable({
             <p className="mt-1 text-[13px] text-muted-foreground">
               {t("noCvScoreNote")}{" "}
               <Link
-                href="/app/resumes"
+                href="/workspace/resumes"
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >
                 {t("addCvForRealFit")}
@@ -653,7 +653,7 @@ export function ListingsTable({
             jobSearchProgress.jobsFound === 0 &&
             jobSearchProgress.jobsFetched > 0 ? (
               <Button asChild size="sm" variant="outline">
-                <Link href="/app/job-preferences">{t("widenFilters")}</Link>
+                <Link href="/workspace/job-preferences">{t("widenFilters")}</Link>
               </Button>
             ) : undefined
           }
@@ -927,7 +927,7 @@ export function ListingsTable({
             </ul>
             <div className="mt-5 flex flex-wrap gap-2">
               <Button asChild size="sm">
-                <Link href="/app/settings">{t("upgradeCta")}</Link>
+                <Link href="/workspace/settings">{t("upgradeCta")}</Link>
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setIsUpgradeOpen(false)}>
                 {t("upgradeDismiss")}
@@ -1142,7 +1142,7 @@ function ListingsEmptyState({
         description={t("hiddenByPreferencesBody", { count: hiddenByPreferences })}
         action={
           <Button size="sm" variant="outline" asChild>
-            <Link href="/app/job-preferences">{t("widenFilters")}</Link>
+            <Link href="/workspace/job-preferences">{t("widenFilters")}</Link>
           </Button>
         }
       />

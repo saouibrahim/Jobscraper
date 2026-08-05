@@ -126,7 +126,7 @@ function NextActionCard({ data }: { data: DashboardData }) {
         title: t("startCvTitle"),
         body: t("startCvBody"),
         cta: t("openCv"),
-        href: "/app/resumes",
+        href: "/workspace/resumes",
         icon: FileText
       }
     : !data.setup.hasPreferences
@@ -134,14 +134,14 @@ function NextActionCard({ data }: { data: DashboardData }) {
           title: t("addPreferencesTitle"),
           body: t("addPreferencesBody"),
           cta: t("openPreferences"),
-          href: "/app/job-preferences",
+          href: "/workspace/job-preferences",
           icon: SlidersHorizontal
         }
       : {
           title: t("automaticSearchTitle"),
           body: t("automaticSearchBody"),
           cta: t("openListings"),
-          href: "/app/listings",
+          href: "/workspace/listings",
           icon: BriefcaseBusiness
         };
   const ActionIcon = action.icon;
@@ -176,11 +176,11 @@ function ChecklistCard({ data }: { data: DashboardData }) {
   // is what the `completed === rows.length` branch below was always for.
   const isPro = hasProAccess(useWorkspaceSession());
   const rows = [
-    { label: t("cvAnalyzed"), done: data.setup.hasAnalyzedCv, href: "/app/resumes" },
-    { label: t("preferencesAdded"), done: data.setup.hasPreferences, href: "/app/job-preferences" },
-    { label: t("firstSearch"), done: data.setup.hasCompletedScrape, href: "/app/listings" },
+    { label: t("cvAnalyzed"), done: data.setup.hasAnalyzedCv, href: "/workspace/resumes" },
+    { label: t("preferencesAdded"), done: data.setup.hasPreferences, href: "/workspace/job-preferences" },
+    { label: t("firstSearch"), done: data.setup.hasCompletedScrape, href: "/workspace/listings" },
     ...(isPro
-      ? [{ label: t("applicationsConnected"), done: data.applications.length > 0, href: "/app/applications" }]
+      ? [{ label: t("applicationsConnected"), done: data.applications.length > 0, href: "/workspace/applications" }]
       : [])
   ];
   const completed = rows.filter((row) => row.done).length;
@@ -235,7 +235,7 @@ function TopJobsCard({ listings }: { listings: JobListing[] }) {
             {listings.map((listing) => (
               <li key={listing.id}>
                 <Link
-                  href="/app/listings"
+                  href="/workspace/listings"
                   className="flex items-start justify-between gap-3 rounded-xl border border-border p-3.5 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                 >
                   <span className="min-w-0">

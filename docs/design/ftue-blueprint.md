@@ -14,9 +14,9 @@ Read alongside `apps/web/DESIGN.md` (system of record), `docs/design/workspace-r
 
 ## 1. What happens today
 
-A new signup lands on `/app` — the dashboard — with no CV, no preferences, and no listings.
+A new signup lands on `/workspace` — the dashboard — with no CV, no preferences, and no listings.
 
-The layout chain in `app/app/layout.tsx` is:
+The layout chain in `app/workspace/layout.tsx` is:
 
 ```
 AppAuthGate → LegalAcceptanceGate → ProductTour → children
@@ -30,9 +30,9 @@ preferences are the thing that makes the product work.
 Both onboarding routes are dead:
 
 - `app/onboarding/page.tsx` renders `<JobPreferencesForm />` inside `AppFrame` — but
-  `next.config.mjs` redirects `/onboarding` → `/app/job-preferences`, so it never renders.
+  `next.config.mjs` redirects `/onboarding` → `/workspace/job-preferences`, so it never renders.
   It is a verbatim duplicate of the page it redirects to.
-- `app/onboarding-guide/page.tsx` calls `redirect("/app")` on its first line.
+- `app/onboarding-guide/page.tsx` calls `redirect("/workspace")` on its first line.
 
 **There is no completion flag anywhere.** No `setup_completed`, `onboarding_completed`, or
 equivalent exists in the API models or the web types. This is the single most important
@@ -79,18 +79,18 @@ AppAuthGate → LegalAcceptanceGate → SetupGate → ProductTour → children
 ```
 
 `SetupGate` does not render the wizard inline. It reads the session, and if setup is
-incomplete and the current path is not already the wizard, it redirects to `/app/welcome`.
+incomplete and the current path is not already the wizard, it redirects to `/workspace/welcome`.
 Rendering a multi-step flow as an invisible gate would break the back button and give every
 step the same URL.
 
-`/app/welcome` lives under `app/app/` so it inherits auth and legal for free, but it renders
+`/workspace/welcome` lives under `app/workspace/` so it inherits auth and legal for free, but it renders
 **full-bleed** — no `AppSidebar`, no `AppTopbar`, no `AppFrame`. A first-run user has nothing
 to navigate to; showing them a nav rail of empty pages is noise that competes with the one
-thing you want them to do. On completion it redirects to `/app/listings`, not `/app` (see §4).
+thing you want them to do. On completion it redirects to `/workspace/listings`, not `/workspace` (see §4).
 
 The two dead routes are resolved as follows: **delete both.** `/onboarding` is a duplicate
 page behind a redirect, and `/onboarding-guide` is a one-line redirect to a route that
-already exists. Neither carries anything `/app/welcome` needs. Remove the `/onboarding`
+already exists. Neither carries anything `/workspace/welcome` needs. Remove the `/onboarding`
 redirect from `next.config.mjs` at the same time so the path 404s honestly instead of
 silently landing somewhere unrelated.
 
@@ -117,7 +117,7 @@ and a quiet inline prompt offers to add a CV later.
 **Step 3 — Preferences.** The narrow path only: target titles, locations, skills, contract
 type. `JobPreferencesForm` in its full form is long — correct for the settings page, wrong
 for a first run. Extract the four fields into the wizard rather than reusing the whole form,
-and leave the full form untouched at `/app/job-preferences` for editing later. Submit with
+and leave the full form untouched at `/workspace/job-preferences` for editing later. Submit with
 `PUT /v1/profile/setup`, which is already built for exactly this.
 
 France-first defaults apply: locations pre-filled with nothing, but contract type offering
@@ -125,7 +125,7 @@ CDI / CDD / alternance / stage as first-class options, not buried behind "other"
 
 **Step 4 — First scrape.** Call `startJobSearch` and show live progress. This is the payoff
 step and it must not look like a spinner: name the sources as they are checked, since that
-is both honest and reassuring. Redirect to `/app/listings` on completion — the user should
+is both honest and reassuring. Redirect to `/workspace/listings` on completion — the user should
 land on results, not on a dashboard summarising results they have not seen.
 
 Then hand off to `ProductTour`, which now has real data to point at.
@@ -177,7 +177,7 @@ Unchanged from Phase 4, restated because a wizard is where they get broken:
 
 ## 7. Done when
 
-1. A brand-new account is routed into `/app/welcome` and cannot reach an empty dashboard by
+1. A brand-new account is routed into `/workspace/welcome` and cannot reach an empty dashboard by
    accident.
 2. The flow completes end to end in **both** locales and lands on populated listings.
 3. Skipping the CV step produces a working run without match scores.
@@ -191,7 +191,7 @@ Unchanged from Phase 4, restated because a wizard is where they get broken:
 ## 8. Built so far
 
 - **Step 1 — legal gate** rebuilt on the primitives (`4023f9b`).
-- **Step 2 — `SetupGate`** routes incomplete accounts to `/app/welcome`; completion derived
+- **Step 2 — `SetupGate`** routes incomplete accounts to `/workspace/welcome`; completion derived
   from `preferences.target_titles` (`051c705`).
 - **Step 3 — the wizard**: three steps (essentials → CV → first search) with a progress
   indicator, both locales at full parity.

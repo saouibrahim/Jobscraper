@@ -428,7 +428,7 @@ PECR applies to the UK cookie/ad behaviour on the same terms as B5; fixing B5 fi
 `services/api/app/api/v1/router.py:270-283`;
 `apps/web/messages/extended/en.json:175-176`.
 
-The blueprint's plan — render the same acceptance controls as step 1 of `/app/welcome`
+The blueprint's plan — render the same acceptance controls as step 1 of `/workspace/welcome`
 instead of a separate modal — is, on its own, **neutral to GDPR validity**. Nothing in
 Art. 7 requires consent to be collected in a modal rather than a wizard step. The wizard is
 arguably better: it is a distinct, named step rather than a dialog the user dismisses to get

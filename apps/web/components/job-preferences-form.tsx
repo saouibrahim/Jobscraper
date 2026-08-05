@@ -144,7 +144,7 @@ export function JobPreferencesForm() {
       });
       if (isFirstSave) {
         setIsFirstSave(false);
-        router.push("/app/listings");
+        router.push("/workspace/listings");
       }
     } catch (error) {
       notify({
@@ -176,7 +176,7 @@ export function JobPreferencesForm() {
                 {t("intro")}
               </p>
             </div>
-            <Link className="inline-flex h-11 w-fit items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" href="/app/resumes">
+            <Link className="inline-flex h-11 w-fit items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" href="/workspace/resumes">
               {t("cvButton")}
             </Link>
           </div>

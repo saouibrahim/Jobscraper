@@ -17,19 +17,19 @@ been operated and its effect confirmed.
 
 ## Scope — the real inventory
 
-Twenty-six routes exist. Eight `/app/*` pages are duplicated at the bare path (`/listings`,
+Twenty-six routes exist. Eight `/workspace/*` pages are duplicated at the bare path (`/listings`,
 `/profile`, `/settings`, `/resumes`, `/applications`, `/job-preferences`) — the bare ones
 re-export the same component, so they are one screen each, but **both URLs must be opened
-once**: a signed-out visit to `/listings` versus `/app/listings` is a different redirect path.
+once**: a signed-out visit to `/listings` versus `/workspace/listings` is a different redirect path.
 
 ### Marketing / unauthenticated
 `/`, `/about`, `/pricing`, `/contact`, `/login`, `/signup`,
 `/legal-notice`, `/privacy`, `/terms`, `/cookies`, `/refund-policy`
 
 ### Workspace
-`/app` (dashboard), `/app/welcome` (FTUE), `/app/listings`, `/app/job-preferences`,
-`/app/resumes` (CV Studio), `/app/applications` (tracker), `/app/profile`, `/app/settings`,
-`/app/admin` (platform admin — currently unreachable, see Blocked)
+`/workspace` (dashboard), `/workspace/welcome` (FTUE), `/workspace/listings`, `/workspace/job-preferences`,
+`/workspace/resumes` (CV Studio), `/workspace/applications` (tracker), `/workspace/profile`, `/workspace/settings`,
+`/workspace/admin` (platform admin — currently unreachable, see Blocked)
 
 ### Settings is five panels, not one screen
 `AppearanceSettings`, `GuidanceSettings`, `PrivacySettings`, `AccountSettingsPanel`,
@@ -94,12 +94,12 @@ Each line is one result row: **pass / fail / blocked**, with evidence.
 - Five legal pages render and are reachable from the footer
 - `/login` and `/signup` render; **the "Development mode" Clerk badge is expected** and is a
   known launch blocker, not a new finding
-- Signed-out visits to `/app`, `/app/listings`, `/listings` all redirect sensibly
+- Signed-out visits to `/workspace`, `/workspace/listings`, `/listings` all redirect sensibly
 
 ### Pass 2 — Signup and first run
 - Create the account; note every validation message on bad input
 - Legal-acceptance gate (`legal-acceptance-gate.tsx`)
-- `/app/welcome` three-step wizard (`setup-wizard.tsx`) — forward, back, skip, and what
+- `/workspace/welcome` three-step wizard (`setup-wizard.tsx`) — forward, back, skip, and what
   happens on reload mid-wizard
 - Product tour (`product-tour.tsx`) — start, advance, dismiss, and whether it can be reopened
   from Settings → Guidance
@@ -133,7 +133,7 @@ Everything in Pass 3 that differs, plus:
   confirm), stage filters, "next step" column
 - **Billing**: current plan, renewal date, manage/cancel, and the **downgrade end-date bug**
   recorded in `billing-and-settings-plans.md` — confirm whether it still shows the wrong date
-- **Admin** (`/app/admin`): expect 403/redirect, since no one can currently be an admin
+- **Admin** (`/workspace/admin`): expect 403/redirect, since no one can currently be an admin
 
 ### Pass 5 — Cross-cutting
 - Dark mode on every workspace screen — the header opacity fix (`b00c94e`) especially

@@ -148,7 +148,7 @@ components:
 
 > **Scope.** This system describes the **public surfaces only**: landing (`app/page.tsx`), auth (`app/login`, `app/signup`, `components/auth-panel.tsx`, the Clerk appearance in `components/providers.tsx`), marketing (`app/pricing`, `app/about`, `app/contact`), the shared chrome (`components/site-header.tsx`, `components/site-footer.tsx`), the live demo (`components/landing-demo.tsx`) and the product tour (`components/product-tour.tsx`).
 >
-> The authenticated workspace under `app/app/**` inherited the tokens and the font automatically because they are global — it has **not** been redesigned. **Do not read workspace code as exemplary.** Its migration is specified in `docs/design/workspace-redesign-blueprint.md` and executes in a later phase. When building a new workspace surface, follow this document, not the workspace's current markup.
+> The authenticated workspace under `app/workspace/**` inherited the tokens and the font automatically because they are global — it has **not** been redesigned. **Do not read workspace code as exemplary.** Its migration is specified in `docs/design/workspace-redesign-blueprint.md` and executes in a later phase. When building a new workspace surface, follow this document, not the workspace's current markup.
 
 ## Overview
 
@@ -343,4 +343,4 @@ To change a color safely: edit `app/globals.css` first, then update the matching
 - **Don't** invent commercial proof: no testimonials, no customer logos, no metrics the product cannot substantiate. The logo strip lists sources JobScraper genuinely reads.
 - **Don't** convert `app/page.tsx` to a client component.
 - **Don't** use `shadow-soft` or `shadow-panel` in new public surfaces; they are legacy and workspace-scoped respectively.
-- **Don't** copy patterns out of `app/app/**`. The workspace has not been redesigned yet.
+- **Don't** copy patterns out of `app/workspace/**`. The workspace has not been redesigned yet.

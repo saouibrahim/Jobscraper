@@ -27,7 +27,7 @@ Use this as the source list for the Linear `JobScraper` workspace.
   - `JOBSCRAPER_API_AUTH_REQUIRED=true` blocks unauthenticated API access.
   - API maps Clerk subjects to users and tenants.
   - Admin access is granted only through `JOBSCRAPER_API_PLATFORM_ADMIN_EMAILS`.
-  - Login and signup redirect to `/app`.
+  - Login and signup redirect to `/workspace`.
 
 ### Issue: Add Stripe subscriptions and customer portal
 

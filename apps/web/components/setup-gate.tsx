@@ -8,7 +8,7 @@ import { WorkspaceLoading } from "@/components/workspace-loading";
 import { useWorkspaceSession } from "@/components/workspace-session";
 
 /** The wizard's own route, which must render rather than redirect to itself. */
-export const setupRoute = "/app/welcome";
+export const setupRoute = "/workspace/welcome";
 
 /**
  * The fourth gate: `AppAuthGate` → `LegalAcceptanceGate` → `SetupGate` →
