@@ -304,6 +304,30 @@ class JobSearchWorkflowTests(unittest.TestCase):
         # authorization metadata above still has to be present, because it is
         # what an operator needs in order to obtain real access.
 
+    def test_a_stored_catalog_does_not_pin_candidates_to_their_old_activation(self) -> None:
+        """Activating the catalog in code has to reach an existing database.
+
+        The catalog is persisted, and on load the stored row won every field.
+        So switching the 320 market candidates on changed nothing in
+        production: every stored row still said is_active false, and the
+        defaults only ever seed a fresh database. The run kept selecting 21
+        sources and the deploy looked like a no-op.
+        """
+        repo = InMemoryRepository()
+        snapshot = repo.snapshot()
+        candidate_id = next(
+            source.id
+            for source in repo.list_catalog_sources()
+            if "catalog-candidate" in source.tags
+        )
+        # Simulate the production rows, written before the activation shipped.
+        snapshot["source_catalog"][candidate_id]["is_active"] = False
+
+        restored = InMemoryRepository()
+        restored.load_snapshot(snapshot)
+
+        self.assertTrue(restored.get_catalog_source(candidate_id).is_active)
+
     def test_existing_catalog_snapshot_receives_new_authorization_metadata(self) -> None:
         repo = InMemoryRepository()
         snapshot = repo.snapshot()

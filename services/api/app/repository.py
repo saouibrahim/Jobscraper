@@ -191,6 +191,21 @@ class InMemoryRepository:
                     "terms_url": loaded_source.terms_url or default_source.terms_url,
                     "setup_steps": loaded_source.setup_steps or default_source.setup_steps,
                 }
+                # Catalog candidates take their activation from the code, not
+                # from what was stored. These are the bulk market sites, and
+                # whether they may run is a product decision that ships with a
+                # release — robots.txt then decides consent per site at fetch
+                # time. Without this the stored row wins and the decision never
+                # reaches production: activating all 320 in the catalog changed
+                # nothing, because every persisted row still said is_active
+                # false and the defaults only ever seed a fresh database.
+                #
+                # Scoped to catalog-candidate entries so that the hand-managed
+                # sources, which an operator may legitimately have switched off
+                # through /v1/admin/source-catalog, keep whatever they were set
+                # to.
+                if "catalog-candidate" in (default_source.tags or []):
+                    metadata_defaults["is_active"] = default_source.is_active
                 default_catalog[source_id] = _copy_model(
                     loaded_source,
                     update=metadata_defaults,
