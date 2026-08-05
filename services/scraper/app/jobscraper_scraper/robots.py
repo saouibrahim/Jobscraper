@@ -53,6 +53,16 @@ FETCH_TIMEOUT_SECONDS = 10
 _NO_ROBOTS = "\x00none"
 
 
+class RobotsDisallowedError(PermissionError):
+    """The site's robots.txt refused this fetch.
+
+    A distinct type because it is not a failure: the source behaved correctly and
+    so did we. The run records it against that source and carries on, which is
+    what makes activating the whole catalog safe — sites that do not want to be
+    crawled opt themselves out and simply contribute nothing.
+    """
+
+
 @dataclass(frozen=True)
 class RobotsDecision:
     allowed: bool

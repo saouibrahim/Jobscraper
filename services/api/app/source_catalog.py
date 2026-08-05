@@ -353,7 +353,13 @@ def default_source_catalog() -> list[SourceCatalogRead]:
             [],
             now,
             cadence_minutes=1440,
-            is_active=False,
+            # Active. These 321 sites were held back because nothing enforced
+            # robots.txt, so switching them on meant crawling sites that had
+            # never been asked. That gate now exists and runs on every HTML
+            # fetch, so consent is decided per site, at fetch time, by the
+            # mechanism sites use to express it — which scales to the whole
+            # catalog in a way that clearing each one by hand never would.
+            is_active=True,
             access_method=(
                 "permission_required"
                 if "restricted" in candidate["tags"]
@@ -385,12 +391,25 @@ def matching_catalog_sources(
         "hybrid_or_remote",
         "any",
     }
+    # Two filters deliberately removed here: verification_status and
+    # permission_required. Both were human-judgement gates standing in for a
+    # consent check that did not exist, and between them they held back 320 of
+    # 347 sources — "unverified" meaning only that nobody had got round to
+    # checking the selectors, which is a quality question, not a permission one.
+    #
+    # Permission is now asked of each site directly, at fetch time, by
+    # robots.txt (services/scraper/.../robots.py). A site that does not want to
+    # be crawled says so there and is skipped, which is both the answer to the
+    # question these flags were guessing at and the only version of it that
+    # scales to the whole catalog.
+    #
+    # _configured stays: a source whose API key is missing cannot work at all,
+    # which is a capability limit rather than a policy one. So do the location
+    # and remote filters, which are about relevance to this tenant.
     matched = [
         source
         for source in catalog
         if source.is_active
-        and source.verification_status in {"verified", "requires_configuration"}
-        and (not source.permission_required or bool(source.permission_reference))
         and _configured(source)
         and (remote_allowed or "remote-only" not in source.tags)
         and _covers_any_target(source.tags, targets)

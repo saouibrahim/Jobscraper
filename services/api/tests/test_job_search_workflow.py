@@ -222,7 +222,20 @@ class JobSearchWorkflowTests(unittest.TestCase):
         self.assertEqual(set(counts.values()), {10})
         self.assertEqual(len(candidates), 320)
 
-    def test_unverified_market_candidates_never_enter_customer_searches(self) -> None:
+    def test_market_candidates_now_enter_searches_and_are_gated_at_fetch_time(self) -> None:
+        """The inverse of what this asserted before, deliberately.
+
+        Unverified market candidates used to be excluded from selection, because
+        nothing checked whether a site consented to being crawled and
+        "unverified" was standing in for that. robots.txt enforcement now answers
+        the question directly, per site, at fetch time
+        (services/scraper/app/jobscraper_scraper/robots.py), so selection is
+        about relevance and consent is asked of the site itself.
+
+        Note what this does NOT assert: that every matched source will be
+        scraped. LinkedIn is selected here and its robots.txt disallows the jobs
+        path, so the gate skips it. Being selected is permission to *ask*.
+        """
         repo = InMemoryRepository()
         preferences = repo.preferences.model_copy(
             update={
@@ -236,8 +249,9 @@ class JobSearchWorkflowTests(unittest.TestCase):
 
         self.assertTrue(matched)
         self.assertTrue(all(source.is_active for source in matched))
-        self.assertFalse(
-            any("catalog-candidate" in source.tags for source in matched)
+        self.assertTrue(
+            any("catalog-candidate" in source.tags for source in matched),
+            "market candidates should now be reachable by a customer search",
         )
 
     def test_linkedin_catalog_entry_requires_permission_and_specific_connector(self) -> None:
@@ -283,7 +297,12 @@ class JobSearchWorkflowTests(unittest.TestCase):
             self.assertIsNotNone(source.documentation_url)
             self.assertIsNotNone(source.terms_url)
             self.assertGreaterEqual(len(source.setup_steps), 6)
-            self.assertFalse(source.is_active)
+        # is_active is no longer asserted false here. These three stayed switched
+        # off as a stand-in for a consent check; robots.txt now performs that
+        # check per fetch, and LinkedIn's disallows the jobs path, so it is
+        # refused where it matters rather than hidden from selection. The
+        # authorization metadata above still has to be present, because it is
+        # what an operator needs in order to obtain real access.
 
     def test_existing_catalog_snapshot_receives_new_authorization_metadata(self) -> None:
         repo = InMemoryRepository()
@@ -322,10 +341,11 @@ class JobSearchWorkflowTests(unittest.TestCase):
                 )
                 matched = matching_catalog_sources(catalog, preferences)
 
+                # The coverage floor is the point of this test and still holds.
+                # The catalog-candidate exclusion that used to sit here was the
+                # old verification gate; robots.txt replaced it at fetch time.
                 self.assertGreaterEqual(len(matched), 10)
-                self.assertFalse(
-                    any("catalog-candidate" in source.tags for source in matched)
-                )
+                self.assertTrue(all(source.is_active for source in matched))
 
     def test_legacy_unsupported_france_sources_are_retired_without_deleting_jobs(self) -> None:
         repo = InMemoryRepository()

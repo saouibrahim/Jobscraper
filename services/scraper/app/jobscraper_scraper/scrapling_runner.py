@@ -17,6 +17,7 @@ from .fetchers import LayeredScraplingFetcher
 from .models import RawJobListing, ScrapeRequest, SourceConfig, SourceType
 from .normalization import normalize_employment_type
 from .provider_coordination import ProviderCoordinator, provider_coordinator
+from .robots import RobotsDisallowedError, robots_decision, wait_for_crawl_delay
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,23 @@ class ScraplingJobRunner:
         return ScrapePreviewResult(jobs=kept[: request.limit], fetched_count=fetched)
 
     def _fetch(self, source: SourceConfig) -> Any:
+        """The single HTML entry point, and therefore the single robots gate.
+
+        Deliberately not applied to the official API connectors above
+        (_fetch_official_api_jobs): France Travail, Adzuna, Reed, Jooble,
+        Careerjet, USAJOBS and the public job APIs are contracted endpoints with
+        their own keys and terms. robots.txt governs crawling a site's pages, not
+        calling an API it published for the purpose, and gating those on the
+        host's robots file would switch off sources we are explicitly licensed
+        to use.
+        """
+
+        decision = robots_decision(str(source.url))
+        if not decision.allowed:
+            raise RobotsDisallowedError(
+                f"{source.url}: {decision.reason}. Not fetched."
+            )
+        wait_for_crawl_delay(decision)
         return LayeredScraplingFetcher().fetch(source)
 
     def _select_listing_cards(self, page: Any, source: SourceConfig) -> Iterable[Any]:
