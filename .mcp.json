@@ -17,7 +17,11 @@
     },
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
+      "args": [
+        "-y", "@playwright/mcp@latest",
+        "--browser", "firefox",
+        "--user-data-dir", "C:\\Users\\ibrsa\\AppData\\Local\\ms-playwright-profiles\\firefox-jobscraper"
+      ]
     }
   }
 }
