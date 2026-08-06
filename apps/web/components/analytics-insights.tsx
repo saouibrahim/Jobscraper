@@ -38,7 +38,11 @@ export function AnalyticsInsights({ data }: AnalyticsInsightsProps) {
 
   return (
     <div className="grid gap-5">
-      <MotionStagger className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Two-up from the narrowest width, not from `sm`. Stacked one per row a
+          390px-wide phone spent about a screen and a half on four stat tiles
+          before the first thing that can be acted on — the checklist and the
+          jobs list — came into view. The tiles are a glance, not the page. */}
+      <MotionStagger className="grid gap-3 grid-cols-2 sm:gap-5 xl:grid-cols-4">
         <MotionStaggerItem>
           <MetricCard
             label={t("jobsFound")}
@@ -101,19 +105,26 @@ function MetricCard({
   body: string;
   icon: LucideIcon;
 }) {
+  // Two of these sit side by side on a 390px phone, which leaves each one about
+  // 140px of usable width. At the desktop padding and type size the number and
+  // its icon could not share a row, so both step down below `sm`.
   return (
     <MotionCard className="h-full">
-      <Card className="h-full p-6">
-        <div className="flex items-start justify-between gap-3">
+      <Card className="h-full p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="mt-2 text-3xl font-medium tracking-tighter tabular-nums">{value}</p>
+            <p className="text-[13px] text-muted-foreground sm:text-sm">{label}</p>
+            <p className="mt-1.5 text-2xl font-medium tracking-tighter tabular-nums sm:mt-2 sm:text-3xl">
+              {value}
+            </p>
           </div>
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent-border bg-accent text-accent-foreground">
-            <Icon className="size-5" aria-hidden="true" />
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-accent-border bg-accent text-accent-foreground sm:size-10 sm:rounded-xl">
+            <Icon className="size-4 sm:size-5" aria-hidden="true" />
           </span>
         </div>
-        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{body}</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-sm">
+          {body}
+        </p>
       </Card>
     </MotionCard>
   );
@@ -240,7 +251,11 @@ function TopJobsCard({ listings }: { listings: JobListing[] }) {
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium tracking-tight">{listing.title}</span>
-                    <span className="mt-1 block text-[13px] text-muted-foreground">
+                    {/* truncate, like the title above it: a French listing's
+                        location runs "Boulogne-Billancourt, Île-de-France,
+                        France", which wrapped to three lines on a phone and
+                        made one row taller than the card's other two. */}
+                    <span className="mt-1 block truncate text-[13px] text-muted-foreground">
                       {listing.company} · {listing.location}
                     </span>
                   </span>
