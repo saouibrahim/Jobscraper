@@ -312,18 +312,7 @@ function isRelevantToPreferences(job: ApiJob, preferences: ApiPreferences): bool
 
   const title = normalizeText(job.title);
   const searchable = normalizeText(`${job.title} ${job.description} ${job.tags.join(" ")}`);
-  const titleMatches = preferences.target_titles.some((target) => {
-    const normalizedTarget = normalizeText(target);
-    if (normalizedTarget && title.includes(normalizedTarget)) {
-      return true;
-    }
-    const targetTokens = roleTokens(normalizedTarget);
-    const titleTokens = new Set(roleTokens(title));
-    return (
-      targetTokens.length > 0 &&
-      targetTokens.every((token) => tokenSatisfiedBy(token, titleTokens))
-    );
-  });
+  const titleMatches = preferences.target_titles.some((target) => titleSatisfiesTarget(title, target));
   const skillHits = preferences.skills.filter((skill) => containsPhrase(searchable, keywordSet(searchable), skill));
   const skillInTitle = preferences.skills.some((skill) => containsPhrase(title, keywordSet(title), skill));
   if (!titleMatches && !(skillInTitle && skillHits.length >= 2)) {
@@ -337,14 +326,57 @@ function isRelevantToPreferences(job: ApiJob, preferences: ApiPreferences): bool
     return true;
   }
   const jobLocation = normalizeText(job.location);
-  return preferences.target_locations.some((targetLocation) => {
-    const parts = targetLocation
-      .split(",")
-      .map((part) => normalizeText(part))
-      .filter(Boolean);
-    const mostSpecificPart = parts[0];
-    return Boolean(mostSpecificPart && jobLocation.includes(mostSpecificPart));
-  });
+  return preferences.target_locations.some((targetLocation) =>
+    locationParts(targetLocation).some((part) => jobLocation.includes(part))
+  );
+}
+
+/**
+ * Mirrors `_role_match_score` in `scrapling_runner.py`, which accepts a partial
+ * token overlap rather than demanding every target token.
+ *
+ * The previous version required `targetTokens.every(...)`, which made this
+ * filter strictly stricter than the one that decided what to store in the first
+ * place. Every listing in the pool already passed the scraper, so the only
+ * effect of being stricter here is to delete listings the product had already
+ * judged relevant — with no control anywhere in the UI to get them back.
+ */
+function titleSatisfiesTarget(title: string, target: string): boolean {
+  const normalizedTarget = normalizeText(target);
+  if (!normalizedTarget) {
+    return false;
+  }
+  if (title.includes(normalizedTarget)) {
+    return true;
+  }
+  const targetTokens = roleTokens(normalizedTarget);
+  if (!targetTokens.length) {
+    return false;
+  }
+  const titleTokens = new Set(roleTokens(title));
+  const satisfied = targetTokens.filter((token) => tokenSatisfiedBy(token, titleTokens)).length;
+  if (satisfied === targetTokens.length) {
+    return true;
+  }
+  // Two thirds, the scraper's threshold. "Alternance Cybersécurité" keeps
+  // "Alternance Analyste Cybersécurité"; a one-word target still needs its word.
+  return targetTokens.length >= 2 && satisfied / targetTokens.length >= 0.66;
+}
+
+/**
+ * Every level of a saved location, not only the most specific one.
+ *
+ * `"Paris, France"` used to be reduced to `"paris"`, so a listing whose location
+ * read `"Île-de-France, France"` was discarded, and a country-only target of
+ * `"France"` discarded every listing located `"Paris"`. Both are the same
+ * mistake: the saved location and the listing's location are written at
+ * different levels of detail, so a match at *any* level is a match.
+ */
+function locationParts(targetLocation: string): string[] {
+  return targetLocation
+    .split(",")
+    .map((part) => normalizeText(part))
+    .filter(Boolean);
 }
 
 /**

@@ -76,6 +76,29 @@ The client filter now mirrors `ROLE_TOKEN_ALIASES` and `ROLE_FAMILIES`, which fi
 symptom. **It does not fix the cause.** Two hand-synced copies of the same rules will
 diverge again the moment either side changes.
 
+**It diverged again, and the same bug came back — 2026-08-06.** A free tenant reported
+listings that matched their saved filters not appearing. Two more places where the browser
+copy was stricter than the scraper:
+
+- **Location was compared at one level of detail only.** The saved location was reduced to
+  its first comma part, so `"Paris, France"` became `"paris"` and every listing whose own
+  location read `"Boulogne-Billancourt, France"` or `"Île-de-France, France"` was thrown
+  away — Paris-area jobs, discarded from a Paris search. A country-only saved location was
+  the mirror image: `"France"` discarded everything located `"Paris"`.
+- **Titles required *every* target token.** The scraper accepts a two-thirds overlap; the
+  browser demanded all of them, so a saved target of "Alternance Cybersécurité Réseau"
+  discarded "Alternance Cybersécurité".
+
+Measured on seven representative listings, the browser copy hid **six**, of which four were
+genuine matches. Both defects fixed by matching the scraper's rules (any location level;
+the same 0.66 threshold), verified before and after against the real `composeDashboardData`.
+
+**A third defect remains open, and is the ordering.** `/v1/jobs` applies the plan cap
+(10 for `starter`) *before* the browser filter runs, so anything the browser then hides
+is subtracted from an already-capped list with no replacement drawn from the pool. A free
+tenant can be shown seven listings while the pool holds two hundred. Harmless only while
+the two filters agree — which is precisely what cannot be relied on.
+
 *The real fix:* `/v1/jobs` filters by the caller's preferences server-side, and this
 function is deleted. It exists because `/v1/jobs` returns every job for the tenant,
 including ones from earlier searches under different preferences — so deleting it today
