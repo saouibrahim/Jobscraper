@@ -162,6 +162,12 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
         })}
       </div>
 
+      {/* The stage tiles above are the filter. This row used to repeat every one
+          of them as a button directly underneath — the same four controls twice,
+          which on a phone meant four full-width tiles followed by five more
+          buttons that did nothing new. Only "all stages" was ever unique to this
+          row, because the tiles have no way to express "none selected", so that
+          is all that is left of it. */}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -172,18 +178,6 @@ export function ApplicationKanban({ applications, onChanged }: ApplicationKanban
         >
           {t("allStages")}
         </Button>
-        {stages.map((stage) => (
-          <Button
-            key={stage.id}
-            type="button"
-            size="sm"
-            variant={selectedStage === stage.id ? "primary" : "outline"}
-            onClick={() => setSelectedStage(stage.id)}
-            aria-pressed={selectedStage === stage.id}
-          >
-            {stage.label}
-          </Button>
-        ))}
       </div>
 
       <Card className="overflow-hidden">
