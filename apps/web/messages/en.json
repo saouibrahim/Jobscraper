@@ -74,6 +74,25 @@
       "sourcesValue": "30+"
     },
     "sourcesStrip": "Live listings, pulled from the places employers actually publish",
+    "proof": {
+      "eyebrow": "Check us on this",
+      "title": "No testimonials. No invented numbers. Just things you can verify.",
+      "body": "We are new, and we would rather say so than fake a wall of five-star reviews. So here is what JobScraper actually does — and how you can confirm each one yourself, before you pay anything.",
+      "verifyLabel": "Verify it",
+      "title1": "The sources are named, not counted",
+      "body1": "France Travail, Adzuna, Reed, Jooble and USAJOBS through their official APIs. Greenhouse, Lever, Ashby and SmartRecruiters through the boards companies publish themselves. Not “millions of jobs” — a list you can read.",
+      "check1": "Every result above shows the feed it came from.",
+      "title2": "Every link goes to the employer",
+      "body2": "JobScraper never re-hosts a posting and never puts itself between you and the company. Apply opens the original page on the employer's own board, exactly as they published it.",
+      "check2": "Open any result above — it leaves for the employer's site.",
+      "title3": "Our crawler says who it is",
+      "body3": "Requests go out identified as JobScraper/1.0, with a contact address attached, and every robots.txt gets the final word. A site that does not want to be read says so, and we stop reading it. Nothing is taken from behind a login or a paywall.",
+      "check3": "Nothing here depends on your accounts or your credentials.",
+      "title4": "It keeps working when you stop",
+      "body4": "On Pro, every saved search re-runs on a three-hour cadence, around the clock. A role posted at 7am Tuesday is in your inbox before lunch — whether or not you opened the tab.",
+      "check4": "Free runs on demand; Pro runs without you.",
+      "footnote": "If any of this stops being true, it comes off this page."
+    },
     "progressTitle": "Everything a serious job search needs. None of the busywork.",
     "progressBody": "Most job searches fail on stamina, not talent. JobScraper takes the repetitive half — finding the openings, filtering the noise, ranking the fit, remembering who you already contacted — so the energy you have left goes into the applications that deserve it.",
     "capabilities": {
@@ -99,8 +118,8 @@
     "closingBody": "Set your targets once and JobScraper will keep looking for it — long after you have closed the tab."
   },
   "LandingDemo": {
-    "eyebrow": "Running live, right now",
-    "title": "Not a screenshot. Real jobs, fetched as you watch.",
+    "eyebrow": "Running on real feeds",
+    "title": "Not a screenshot. Real openings, open right now.",
     "description": "Pick a role and a country. This runs the same public feeds your account would, and every link goes straight to the employer's live posting — try it before you sign up for anything.",
     "jobType": "Type of job",
     "country": "Country",

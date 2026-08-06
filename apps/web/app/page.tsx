@@ -61,6 +61,13 @@ export default async function Home() {
       body: t("capabilities.assistantBody")
     }
   ];
+  /** Each point states something the visitor can confirm from this page or the product itself. */
+  const proofPoints = [
+    { title: t("proof.title1"), body: t("proof.body1"), check: t("proof.check1") },
+    { title: t("proof.title2"), body: t("proof.body2"), check: t("proof.check2") },
+    { title: t("proof.title3"), body: t("proof.body3"), check: t("proof.check3") },
+    { title: t("proof.title4"), body: t("proof.body4"), check: t("proof.check4") }
+  ];
   const workflow = [
     t("workflow.step1"),
     t("workflow.step2"),
@@ -126,7 +133,7 @@ export default async function Home() {
               <span className="size-2.5 rounded-full bg-border" />
               <span className="size-2.5 rounded-full bg-border" />
               <span className="ml-3 rounded-lg bg-muted px-3 py-1 font-mono text-[11.5px] text-muted-foreground">
-                dashboard.jobscraper.app/listings
+                jobscraper.app/workspace/listings
               </span>
             </div>
 
@@ -186,6 +193,8 @@ export default async function Home() {
         </MotionReveal>
       </section>
 
+      <LandingDemo />
+
       <section className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
         <p className="text-sm text-muted-foreground">{t("sourcesStrip")}</p>
         <MotionStagger className="mt-6 flex flex-wrap justify-center gap-2.5">
@@ -199,7 +208,44 @@ export default async function Home() {
         </MotionStagger>
       </section>
 
-      <LandingDemo />
+      <section className="border-y border-border bg-muted/30">
+        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+          <MotionReveal className="max-w-2xl">
+            <Badge variant="neutral">{t("proof.eyebrow")}</Badge>
+            <h2 className="mt-6 text-balance text-4xl font-semibold tracking-tighter sm:text-[3rem] sm:leading-[1.08]">
+              {t("proof.title")}
+            </h2>
+            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t("proof.body")}</p>
+          </MotionReveal>
+
+          <MotionStagger className="mt-12 grid gap-5 sm:grid-cols-2">
+            {proofPoints.map((point) => (
+              <MotionStaggerItem key={point.title}>
+                <Card className="flex h-full flex-col gap-4 p-8">
+                  <h3 className="text-xl font-medium tracking-tighter">{point.title}</h3>
+                  <p className="leading-relaxed text-muted-foreground">{point.body}</p>
+                  <p className="mt-auto flex items-start gap-2.5 border-t border-border pt-4 text-[13px] leading-relaxed text-muted-foreground">
+                    <CheckCircle2
+                      className="mt-px size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <span className="font-medium text-foreground/80">
+                        {t("proof.verifyLabel")}
+                      </span>{" "}
+                      — {point.check}
+                    </span>
+                  </p>
+                </Card>
+              </MotionStaggerItem>
+            ))}
+          </MotionStagger>
+
+          <MotionReveal>
+            <p className="mt-8 text-[13.5px] text-muted-foreground/80">{t("proof.footnote")}</p>
+          </MotionReveal>
+        </div>
+      </section>
 
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
         <MotionReveal className="max-w-2xl">

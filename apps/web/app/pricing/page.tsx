@@ -71,6 +71,13 @@ export default async function PricingPage() {
     }
   ];
 
+  const comparison = [
+    { label: t("compare.row1"), free: t("compare.row1Free"), pro: t("compare.row1Pro") },
+    { label: t("compare.row2"), free: t("compare.row2Free"), pro: t("compare.row2Pro") },
+    { label: t("compare.row3"), free: t("compare.row3Free"), pro: t("compare.row3Pro") },
+    { label: t("compare.row4"), free: t("compare.row4Free"), pro: t("compare.row4Pro") }
+  ];
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -148,6 +155,54 @@ export default async function PricingPage() {
             </Card>
           ))}
         </div>
+
+        {/* The three cards list what each plan has; only a side-by-side says what
+            free actually costs you. Every figure here is a real limit in the API. */}
+        <Card className="mt-6 p-8">
+          <h2 className="text-2xl font-medium tracking-tighter">{t("compare.title")}</h2>
+          <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
+            {t("compare.body")}
+          </p>
+
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[34rem] border-collapse text-left text-[14.5px]">
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="pb-3 pr-4 font-medium tracking-tight">
+                    <span className="sr-only">{t("compare.title")}</span>
+                  </th>
+                  <th
+                    scope="col"
+                    className="pb-3 pr-4 font-medium tracking-tight text-muted-foreground"
+                  >
+                    {t("compare.columnFree")}
+                  </th>
+                  <th scope="col" className="pb-3 font-medium tracking-tight text-primary">
+                    {t("compare.columnPro")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparison.map((row) => (
+                  <tr key={row.label} className="border-b border-border last:border-b-0">
+                    <th
+                      scope="row"
+                      className="py-4 pr-4 align-top font-medium tracking-tight text-foreground"
+                    >
+                      {row.label}
+                    </th>
+                    <td className="py-4 pr-4 align-top text-muted-foreground">{row.free}</td>
+                    <td className="py-4 align-top text-foreground">{row.pro}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="mt-7 border-t border-border pt-6 text-[15px] leading-relaxed">
+            {t("compare.kicker")}
+          </p>
+        </Card>
 
         <Card className="mt-6 p-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">

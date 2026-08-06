@@ -74,6 +74,25 @@
       "sourcesValue": "30+"
     },
     "sourcesStrip": "Des offres en direct, là où les employeurs publient vraiment",
+    "proof": {
+      "eyebrow": "Vérifiez-nous",
+      "title": "Aucun témoignage. Aucun chiffre inventé. Uniquement des faits vérifiables.",
+      "body": "Nous débutons, et nous préférons le dire plutôt que d'aligner de faux avis cinq étoiles. Voici donc ce que JobScraper fait réellement — et comment le vérifier vous-même, avant de payer quoi que ce soit.",
+      "verifyLabel": "À vérifier",
+      "title1": "Nos sources sont nommées, pas comptées",
+      "body1": "France Travail, Adzuna, Jooble, Reed et USAJOBS via leurs API officielles. Greenhouse, Lever, Ashby et SmartRecruiters via les tableaux que les entreprises alimentent elles-mêmes. Pas « des millions d'offres » : une liste que vous pouvez lire.",
+      "check1": "Chaque résultat ci-dessus affiche le flux dont il provient.",
+      "title2": "Chaque lien mène à l'employeur",
+      "body2": "JobScraper ne réhéberge aucune annonce et ne s'interpose jamais entre vous et l'entreprise. « Ouvrir l'offre » vous emmène sur la page d'origine, sur le site de l'employeur, telle qu'il l'a publiée.",
+      "check2": "Ouvrez n'importe quel résultat ci-dessus : il quitte notre site.",
+      "title3": "Notre robot dit qui il est",
+      "body3": "Nos requêtes s'identifient comme JobScraper/1.0, avec une adresse de contact, et chaque fichier robots.txt a le dernier mot. Un site qui refuse d'être lu le dit, et nous cessons de le lire. Rien n'est récupéré derrière une connexion ou un paywall.",
+      "check3": "Rien ici ne dépend de vos comptes ni de vos identifiants.",
+      "title4": "Il travaille quand vous vous arrêtez",
+      "body4": "Avec Pro, chaque recherche enregistrée est relancée toutes les trois heures, jour et nuit. Un poste publié mardi à 7 h est dans votre boîte avant midi — que vous ayez ouvert l'onglet ou non.",
+      "check4": "Le gratuit tourne à la demande ; Pro tourne sans vous.",
+      "footnote": "Si l'une de ces affirmations cesse d'être vraie, elle disparaît de cette page."
+    },
     "progressTitle": "Tout ce qu'exige une vraie recherche. Rien du travail ingrat.",
     "progressBody": "Une recherche d'emploi échoue rarement par manque de talent : elle échoue par épuisement. JobScraper prend en charge la moitié répétitive — trouver les annonces, écarter le bruit, classer par pertinence, se souvenir de qui vous avez déjà contacté — pour que l'énergie qu'il vous reste aille aux candidatures qui le méritent.",
     "capabilities": {
@@ -99,8 +118,8 @@
     "closingBody": "Définissez vos critères une fois : JobScraper continuera de le chercher, bien après que vous ayez fermé l'onglet."
   },
   "LandingDemo": {
-    "eyebrow": "En direct, maintenant",
-    "title": "Pas une capture d'écran. De vraies offres, récupérées sous vos yeux.",
+    "eyebrow": "Branché sur de vrais flux",
+    "title": "Pas une capture d'écran. De vraies offres, ouvertes en ce moment.",
     "description": "Choisissez un métier et un pays. Cet aperçu interroge les mêmes flux publics que votre compte le ferait, et chaque lien mène à l'annonce en ligne de l'employeur — essayez avant même de créer un compte.",
     "jobType": "Type de poste",
     "country": "Pays",
